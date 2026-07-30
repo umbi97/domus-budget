@@ -1,0 +1,31 @@
+# Your household's actual data: budgets, access codes, device sessions.
+# Never commit this — see docs/INSTALL.md, "Backup".
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Spreadsheets you may drop in while migrating from one
+*.xlsx
+*.xlsm
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local agent / editor scratch, machine-specific
+CLAUDE.md
+.claude/
+.impeccable/
+.vscode/
+.idea/
+
+# Screenshots taken from a real budget rather than the demo one
+docs/screenshots/*.local.png
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store

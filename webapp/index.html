@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<!-- lang is corrected by the inline script below before the first paint;
+     "en" is the fallback the markup ships with. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <title>Household Ledger</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <!-- Text nodes carrying data-i18n are placeholders: app.js overwrites them
+       with the active catalogue at boot. They are written in English so a
+       load that stops before the module graph runs still reads sensibly. -->
+  <div class="app">
+    <header class="header">
+      <h1 class="header-title">
+        <button id="budget-switch" class="budget-switch" type="button"
+                aria-haspopup="dialog">
+          <span id="budget-name">Household Ledger</span>
+          <span class="budget-caret" aria-hidden="true"></span>
+        </button>
+        <span id="budget-role" class="budget-role hidden-block"
+              data-i18n="role.viewer">Read-only</span>
+      </h1>
+      <button id="sync-pill" class="sync-pill sync-off" type="button">…</button>
+    </header>
+
+    <main id="view" class="view"></main>
+
+    <nav class="nav">
+      <a class="nav-item" data-route="add" href="#/add">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="nav-label" data-i18n="nav.add">Add</span>
+      </a>
+      <a class="nav-item" data-route="movements" href="#/movements">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span><span class="nav-label" data-i18n="nav.movements">Movements</span>
+      </a>
+      <a class="nav-item" data-route="stats" href="#/stats">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></span><span class="nav-label" data-i18n="nav.stats">Statistics</span>
+      </a>
+      <a class="nav-item" data-route="settings" href="#/settings">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span><span class="nav-label" data-i18n="nav.settings">Settings</span>
+      </a>
+    </nav>
+  </div>
+  <!-- Classic script, deliberately outside the module graph: it has to keep
+       working when that graph is what broke. It owns the service worker, so
+       an app that cannot start can still receive the update that fixes it. -->
+  <script>
+    (function () {
+      // The document language, before anything paints. i18n.js resolves the
+      // same preference by the same rules; this is only the head start, and
+      // a disagreement self-corrects the moment app.js runs.
+      try {
+        var stored = localStorage.getItem('lang');
+        if (stored === 'en' || stored === 'it') {
+          document.documentElement.lang = stored;
+        } else if ((navigator.language || '').toLowerCase().indexOf('it') === 0) {
+          document.documentElement.lang = 'it';
+        }
+      } catch (e) { /* storage blocked: the markup default stands */ }
+
+      if (!('serviceWorker' in navigator)) return;
+
+      // With no controller yet — first install, or the moment after a repair —
+      // this document already came straight from the network, so letting the
+      // new worker claim it changes nothing worth a reload.
+      var hadController = !!navigator.serviceWorker.controller;
+      var reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController || reloading) return; // one reload, never a loop
+        reloading = true;
+        location.reload();
+      });
+      navigator.serviceWorker.register('/sw.js').catch(function () {});
+
+      // Last resort. If app.js has not reported for duty, the cached shell is
+      // inconsistent — most likely a mix of module versions, which does not
+      // fail gracefully: it fails to link and leaves a blank screen. Drop the
+      // caches and start over. IndexedDB is never touched, so the local
+      // replica and anything pending in it survive.
+      // Once per session: if the reload does not help, stop rather than spin.
+      setTimeout(function () {
+        if (window.__appBooted) return;
+        // Only a *cached* shell can be inconsistent. An uncontrolled load came
+        // from the network, so slowness there is slowness, not corruption —
+        // and on a phone on a bad connection a first load can well exceed this
+        // timer. If that load does leave a broken cache, the next launch is
+        // controlled and repairs it then.
+        if (!hadController) return;
+        // Offline the caches cannot be refilled: throwing them away would turn
+        // a broken app into an absent one. Wait for a launch with a network.
+        if (navigator.onLine === false) return;
+        if (sessionStorage.getItem('shell-repair')) return;
+        sessionStorage.setItem('shell-repair', '1');
+        navigator.serviceWorker.getRegistrations()
+          .then(function (regs) {
+            return Promise.all(regs.map(function (r) { return r.unregister(); }));
+          })
+          .then(function () { return caches.keys(); })
+          .then(function (keys) {
+            return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          })
+          .then(function () { location.reload(); })
+          .catch(function () {});
+      }, 8000);
+    }());
+  </script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "Alloggio":  { "icon": "🏠", "subcategories": ["Affitto", "Telefono", "Elettricità", "Gas", "Acqua", "Pay-TV", "Manutenzione/Arredo", "Spesa", "Animali"] },
+  "Svago":     { "icon": "🎭", "subcategories": ["Musica", "Cinema", "Musei", "Eventi sportivi", "Teatro", "Bar/Ristorante", "Shopping", "Divertimento"] },
+  "Trasporti": { "icon": "🚗", "subcategories": ["Acquisto veicolo", "Trasporto pubblico", "Assicurazione", "Parcheggio", "Carburante", "Manutenzione", "Pedaggi", "Multa", "Sharing"] },
+  "Viaggi":    { "icon": "✈️", "subcategories": ["Trasporti", "Cibo", "Alloggio", "Svago", "Regali", "Shopping"] },
+  "Regali":    { "icon": "🎁", "subcategories": ["Natale", "Compleanno", "Pensiero", "Anniversario", "Matrimonio", "Diploma/Laurea"] },
+  "Salute":    { "icon": "💚", "subcategories": ["Sport", "Farmaci", "Estetista/Parrucchiere", "Prestazione sanitaria", "Prestazione sanitaria animali"] },
+  "Tasse":     { "icon": "🧾", "subcategories": ["Bolli", "Studio/Scuola", "Professionale", "Stipendio", "Rifiuti"] },
+  "Lavoro":    { "icon": "💼", "subcategories": ["Assicurazione", "Trasferta", "Materiale", "Commercialista"] }
+}

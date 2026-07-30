@@ -1,0 +1,177 @@
+"""FastAPI entry point: serves the PWA static files and the sync API.
+
+Run with:  uvicorn main:app --host 0.0.0.0 --port 8321
+(0.0.0.0 so phones on the home Wi-Fi can reach it)
+
+One server hosts several budgets, one SQLite file each. A request never names
+a budget: it carries a bearer token, and the token decides both which budget
+it reaches and whether it may write to it. Tokens are traded for an access
+code once, at pairing (POST /api/pair), and last until revoked.
+"""
+
+import time
+from pathlib import Path
+
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+import registry
+from db import budget_db_path, get_connection
+from sync import handle_sync
+
+WEBAPP_DIR = Path(__file__).resolve().parent.parent / "webapp"
+
+# --- app identity -------------------------------------------------------
+# PLACEHOLDER NAME: pick the real one before publishing. Three spellings have
+# to agree and none of them can import the others, so change them together:
+#   - APP_ID here, returned by /api/health
+#   - APP_ID in webapp/js/config.js, which compares the two so the pairing
+#     screen can tell "wrong address" from "wrong code"
+#   - the CACHE prefix in webapp/sw.js
+APP_ID = "household-ledger"
+APP_NAME = "Household Ledger"
+
+app = FastAPI(title=APP_NAME, docs_url=None, redoc_url=None)
+
+registry.init_registry()
+
+# The PWA is installed from one server but may be paired with budgets on
+# others, so those requests are cross-origin. Allowing any origin is safe
+# here precisely because authentication is a bearer token and not a cookie:
+# a hostile page can send a request but has no token to send with it, and
+# the browser will not attach one. `allow_credentials` must stay False —
+# Starlette forbids combining it with "*", and nothing here needs cookies.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+# --- brute-force protection ---------------------------------------------
+# Access codes are short enough to be worth guessing, so failed pairings are
+# counted per client address and every answer is slowed to a floor.
+# The state is in-process: the server must run as a single worker (it does —
+# see run_server.bat). A second worker would halve the effective limit.
+PAIR_MAX_FAILURES = 5
+PAIR_WINDOW_SECONDS = 15 * 60
+PAIR_MIN_SECONDS = 0.7
+_pair_failures: dict = {}
+
+# One registry write per device per hour is enough to answer "when was this
+# phone last seen"; without the throttle every sync would write, every 30s.
+TOUCH_INTERVAL_SECONDS = 3600
+_last_touch: dict = {}
+
+
+class SyncRequest(BaseModel):
+    device_id: str
+    last_seq: int = Field(ge=0)
+    changes: list = Field(default_factory=list)
+
+
+class PairRequest(BaseModel):
+    code: str
+    device_id: str = ""
+    device_name: str = ""
+
+
+def _client_key(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _pair_retry_after(key: str) -> int:
+    """Seconds the caller must wait, or 0 if it may try now."""
+    now = time.monotonic()
+    failures = [t for t in _pair_failures.get(key, ())
+                if now - t < PAIR_WINDOW_SECONDS]
+    if failures:
+        _pair_failures[key] = failures
+    else:
+        _pair_failures.pop(key, None)
+    if len(failures) < PAIR_MAX_FAILURES:
+        return 0
+    return int(PAIR_WINDOW_SECONDS - (now - failures[0])) + 1
+
+
+def _session_or_401(authorization: str):
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(status_code=401, detail="missing token")
+    session = registry.resolve_token(token.strip())
+    if session is None:
+        raise HTTPException(status_code=401, detail="invalid token")
+    return session
+
+
+# --- API ----------------------------------------------------------------
+# Everything here must stay above the static mount at the bottom of the file:
+# it catches every path, and a route registered after it silently 404s.
+
+@app.get("/api/health")
+def health() -> dict:
+    # `app` lets the pairing screen tell "wrong address" from "wrong code".
+    return {"status": "ok", "app": APP_ID}
+
+
+@app.post("/api/pair")
+def pair(request: PairRequest, http_request: Request) -> dict:
+    started = time.monotonic()
+    key = _client_key(http_request)
+
+    retry_after = _pair_retry_after(key)
+    if retry_after:
+        raise HTTPException(status_code=429, detail="too many attempts",
+                            headers={"Retry-After": str(retry_after)})
+
+    match = registry.verify_code(request.code)
+    if match is None:
+        _pair_failures.setdefault(key, []).append(time.monotonic())
+        elapsed = time.monotonic() - started
+        if elapsed < PAIR_MIN_SECONDS:
+            time.sleep(PAIR_MIN_SECONDS - elapsed)
+        raise HTTPException(status_code=401, detail="invalid code")
+
+    budget_id, code_id, role = match
+    _pair_failures.pop(key, None)
+    budget = registry.get_budget(budget_id)
+    token = registry.create_session(budget_id, code_id, role,
+                                    request.device_id, request.device_name)
+    return {"token": token, "budget_id": budget_id,
+            "budget_uid": budget["uid"], "budget_name": budget["name"],
+            "role": role}
+
+
+@app.get("/api/session")
+def session_info(authorization: str = Header(None)) -> dict:
+    """Re-check a token: how a device notices a revocation or a role change."""
+    session = _session_or_401(authorization)
+    return {"budget_id": session["budget_id"],
+            "budget_uid": session["budget_uid"],
+            "budget_name": session["budget_name"],
+            "role": session["role"]}
+
+
+@app.post("/api/sync")
+def sync(request: SyncRequest, authorization: str = Header(None)) -> dict:
+    session = _session_or_401(authorization)
+
+    token_hash = session["token_hash"]
+    now = time.monotonic()
+    if now - _last_touch.get(token_hash, 0) > TOUCH_INTERVAL_SECONDS:
+        _last_touch[token_hash] = now
+        registry.touch_session(token_hash)
+
+    conn = get_connection(budget_db_path(session["budget_id"]))
+    try:
+        return handle_sync(conn, request.last_seq, request.changes,
+                           session["role"])
+    finally:
+        conn.close()
+
+
+# Mounted last so /api/* wins; html=True serves index.html at /
+app.mount("/", StaticFiles(directory=WEBAPP_DIR, html=True), name="webapp")

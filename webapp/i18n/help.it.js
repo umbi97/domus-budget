@@ -1,0 +1,166 @@
+// Il manuale utente, in italiano. Caricato su richiesta da js/views/help.js.
+// I blocchi sono dati, mai markup — vedi la nota in cima a quel file.
+
+export default [
+  {
+    id: 'getting-started',
+    title: 'Per cominciare',
+    blocks: [
+      { type: 'p', text: 'Il bilancio vive su un server gestito da qualcuno della famiglia — di solito il PC di casa. Questa app ne tiene una copia completa sul tuo dispositivo, quindi funziona con o senza rete e si sincronizza da sola quando il server è raggiungibile.' },
+      { type: 'steps', items: [
+        'Chiedi un codice di accesso a chi gestisce il server.',
+        'Inserisci l’indirizzo del server (lo stesso con cui apri l’app in casa) e il codice.',
+        'Da quel momento questo dispositivo ha la sua copia completa del bilancio.',
+      ] },
+      { type: 'p', text: 'Il codice si inserisce una volta sola, quando aggiungi il bilancio. Su quel dispositivo non serve più.' },
+      { type: 'note', text: 'Installa l’app nella schermata home per l’esperienza migliore: si apre come qualsiasi altra app, a tutto schermo, e parte subito anche offline.' },
+    ],
+  },
+  {
+    id: 'add-movement',
+    title: 'Registrare un’entrata o un’uscita',
+    blocks: [
+      { type: 'p', text: 'La schermata Inserisci è la porta d’ingresso ed è fatta per essere veloce: importo, data, categoria, per chi. Tutto il resto è facoltativo.' },
+      { type: 'steps', items: [
+        'Apri Inserisci.',
+        'Scrivi l’importo e scegli se è denaro in entrata o in uscita.',
+        'Scegli la data — Oggi e Ieri sono a un tocco.',
+        'Scegli categoria e sottocategoria. Compare un suggerimento basato su cosa scegli di solito per un inserimento simile.',
+        'Scegli chi riguarda. Con più persone selezionate l’importo viene diviso in parti uguali.',
+        'Salva.',
+      ] },
+      { type: 'p', text: 'Il movimento è salvato subito sul tuo dispositivo, che il server sia raggiungibile o no. Arriva agli altri alla sincronizzazione successiva.' },
+    ],
+  },
+  {
+    id: 'amount-formulas',
+    title: 'Importi: formule e divisione',
+    blocks: [
+      { type: 'h3', text: 'Formule' },
+      { type: 'p', text: 'Il campo dell’importo fa i conti, così puoi sommare uno scontrino senza uscire dall’app. Scrivi un’espressione e il risultato compare sotto mentre digiti.' },
+      { type: 'ul', items: [
+        'Somma, sottrazione, moltiplicazione e divisione: 12,50 + 3 + 7,20',
+        'Moltiplicazione per articoli ripetuti: 4 * 2,50',
+        'Parentesi quando servono: (30 + 12) / 2',
+      ] },
+      { type: 'h3', text: 'Dividere fra più persone' },
+      { type: 'p', text: 'Seleziona più di una persona e l’importo viene diviso in parti uguali. I centesimi dispari vanno alle prime persone dell’elenco, così le parti sommano sempre esattamente al totale — mai un centesimo in più o in meno.' },
+    ],
+  },
+  {
+    id: 'edit-delete',
+    title: 'Modificare o eliminare',
+    blocks: [
+      { type: 'steps', items: [
+        'Apri Movimenti.',
+        'Tocca la voce da modificare.',
+        'Cambia i campi e salva, oppure eliminala.',
+      ] },
+      { type: 'p', text: 'Dopo l’eliminazione compare per qualche secondo un pulsante Annulla. Passato quello, la voce sparisce da tutti i dispositivi alla sincronizzazione successiva — ma niente viene mai cancellato del tutto dal file sul server, quindi un backup ce l’ha ancora.' },
+    ],
+  },
+  {
+    id: 'recurrences',
+    title: 'Spese fisse che si ripetono',
+    blocks: [
+      { type: 'p', text: 'Affitto, abbonamenti, assicurazioni: registrali una volta e l’app li inserisce al posto tuo, ogni settimana, ogni mese o ogni anno.' },
+      { type: 'steps', items: [
+        'Compila la voce come al solito nella schermata Inserisci.',
+        'Attiva Ripeti e scegli ogni quanto.',
+        'Se vuoi, imposta una data di fine. Lasciala vuota per ripetere senza scadenza.',
+        'Salva.',
+      ] },
+      { type: 'p', text: 'Le occorrenze vengono create quando scadono, comprese quelle scadute mentre l’app era chiusa. Compaiono come voci normali e si possono modificare o eliminare una per una senza toccare le altre.' },
+      { type: 'h3', text: 'Prolungare, sospendere, terminare' },
+      { type: 'p', text: 'Impostazioni elenca ogni ripetizione con la prossima occorrenza. Aprine una per cambiare l’importo, sospenderla, prolungarla o terminarla. Una ripetizione vicina alla data di fine viene segnalata in ambra qualche settimana prima, sia in Inserisci sia in Impostazioni, così un abbonamento non scade senza che te ne accorga.' },
+    ],
+  },
+  {
+    id: 'invoices-contracts',
+    title: 'Fatture e contratti',
+    blocks: [
+      { type: 'p', text: 'Oltre alle entrate e uscite normali, l’app tiene traccia di due cose che richiedono più di un numero.' },
+      { type: 'h3', text: 'Fatture' },
+      { type: 'p', text: 'Una fattura ha anno e numero, e l’app propone il primo numero libero per persona e per anno. Resta segnata come non pagata finché non inserisci una data di pagamento, così quello che ti devono ancora è sempre visibile.' },
+      { type: 'h3', text: 'Contratti' },
+      { type: 'p', text: 'Un contratto registra un pagamento con il nome della controparte ed eventuali note, senza la numerazione che serve a una fattura.' },
+      { type: 'note', text: 'Due persone non possono ritrovarsi con lo stesso numero di fattura: il server rifiuta il secondo e l’app te lo dice.' },
+    ],
+  },
+  {
+    id: 'search-filter',
+    title: 'Trovare qualcosa',
+    blocks: [
+      { type: 'p', text: 'Movimenti mostra tutto, dal più recente, con il totale di quello che stai guardando in quel momento.' },
+      { type: 'ul', items: [
+        'Cerca per testo fra soggetto e descrizione.',
+        'Filtra per periodo, categoria, persona, entrata/uscita o fascia di importo.',
+        'Ordina per data o per importo.',
+        'I filtri attivi sono elencati come etichette che puoi togliere una alla volta.',
+      ] },
+      { type: 'p', text: 'Il totale in alto riflette sempre i filtri attivi, quindi risponde direttamente a «quanto abbiamo speso per questa cosa».' },
+    ],
+  },
+  {
+    id: 'statistics',
+    title: 'Leggere i numeri',
+    blocks: [
+      { type: 'p', text: 'Statistiche riassume un periodo che scegli tu: ultima settimana, ultimo mese, quest’anno, o date impostate a mano.' },
+      { type: 'ul', items: [
+        'Entrate contro uscite, e il saldo.',
+        'La ripartizione per categoria, con il peso di ognuna e come si è mossa rispetto al periodo precedente.',
+        'L’andamento nel tempo, per mese o per quadrimestre.',
+        'La vista per persona, per vedere la quota di ciascuno.',
+      ] },
+      { type: 'p', text: 'Ogni numero viene dalle stesse voci che vedi in Movimenti. Niente è stimato o proiettato.' },
+    ],
+  },
+  {
+    id: 'categories',
+    title: 'Categorie',
+    blocks: [
+      { type: 'p', text: 'Il bilancio parte con un insieme di categorie e sottocategorie. Sono tue: rinominale, riordinale, aggiungile ed eliminale da Impostazioni.' },
+      { type: 'note', text: 'Rinominare una categoria riscrive anche le voci già registrate sotto di essa, e i modelli delle eventuali ripetizioni, così lo storico resta coerente. Una categoria ancora in uso non si può eliminare: prima sposta altrove quelle voci.' },
+      { type: 'p', text: 'Le modifiche alle categorie valgono per tutta la famiglia, non solo per il tuo dispositivo.' },
+    ],
+  },
+  {
+    id: 'language-currency',
+    title: 'Lingua e valuta',
+    blocks: [
+      { type: 'p', text: 'In Impostazioni c’è una scheda per lingua e valuta. Valgono solo per questo dispositivo: cambiarle non tocca nulla per gli altri, e vale per tutti i bilanci che segui.' },
+      { type: 'p', text: 'La lingua decide anche come vengono scritte date e numeri, e come il campo dell’importo interpreta quello che digiti.' },
+      { type: 'note', text: 'Cambiare valuta cambia solo come vengono mostrati gli importi. Non viene convertito niente: i numeri già registrati restano identici.' },
+      { type: 'p', text: 'I nomi delle categorie non vengono tradotti, perché sono dati e non etichette: li ha scritti qualcuno della famiglia e sono memorizzati dentro ogni voce. Se li preferisci in un’altra lingua, rinominali tu.' },
+    ],
+  },
+  {
+    id: 'offline-sync',
+    title: 'Offline e sincronizzazione',
+    blocks: [
+      { type: 'p', text: 'Essere offline è uno stato normale, non un guasto. Tutto quello che fai viene salvato prima sul tuo dispositivo e inviato quando il server torna raggiungibile — puoi registrare un’intera spesa senza campo.' },
+      { type: 'p', text: 'L’indicatore in alto dice a che punto sono le cose: sincronizzato, in corso, offline, o quante modifiche sono ancora in attesa. Toccalo per sincronizzare subito.' },
+      { type: 'p', text: 'Se la stessa voce viene modificata su due dispositivi nello stesso momento, vince la modifica più recente e l’altra viene segnalata perché tu possa guardarla.' },
+    ],
+  },
+  {
+    id: 'access',
+    title: 'Accesso, sola lettura e revoca',
+    blocks: [
+      { type: 'p', text: 'I codici di accesso si creano e si revocano sulla macchina che ospita il bilancio, da riga di comando. L’app non ha alcun modo di dare accesso a qualcuno — ed è esattamente per questo che niente sul tuo telefono può regalare il bilancio a nessuno.' },
+      { type: 'h3', text: 'Sola lettura' },
+      { type: 'p', text: 'Un codice in sola lettura dà il quadro completo — ogni voce, ogni statistica — ma non permette di aggiungere né modificare. È un modo vero di usare il bilancio, non uno mutilato: utile a chi consulta un bilancio che non tiene lui.' },
+      { type: 'h3', text: 'Quando un codice viene revocato' },
+      { type: 'p', text: 'La revoca impedisce a quel dispositivo di leggere e scrivere da quel momento. I dati già scaricati restano lì: revocare non è una cancellazione a distanza, e nessuno deve aspettarsi che lo sia.' },
+    ],
+  },
+  {
+    id: 'backup',
+    title: 'Mettere al sicuro i dati',
+    blocks: [
+      { type: 'p', text: 'Il database vero è il file sulla macchina che ospita il bilancio. Copialo altrove ogni tanto: quello è il backup che conta.' },
+      { type: 'p', text: 'Da Impostazioni puoi anche esportare il bilancio attivo come file JSON, come seconda copia trasportabile o per portare i numeri altrove.' },
+      { type: 'note', text: 'Qui dentro non esce mai niente da casa tua. Non c’è cloud, non c’è account, non c’è nessun terzo: l’unica macchina che i tuoi dati raggiungono è quella su cui hai scelto di far girare il server.' },
+    ],
+  },
+];
