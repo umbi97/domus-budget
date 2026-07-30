@@ -7,7 +7,6 @@
 
 export default {
   // --- app shell -------------------------------------------------------
-  'app.tagline': 'Private household budget: transactions, invoices, contracts and statistics.',
   'app.defaultBudgetName': 'Budget',
 
   'nav.add': 'Add',

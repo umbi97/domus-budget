@@ -1,4 +1,4 @@
-"""SQLite schema, connection handling and seed data for Bilancio Familiare.
+"""SQLite schema, connection handling and seed data.
 
 One budget = one SQLite file under data/budgets/<budget_id>.db, holding the
 schema below. Budgets never share a file, so they never share a sequence
@@ -148,6 +148,7 @@ CREATE TABLE IF NOT EXISTS sync_state (
     value INTEGER NOT NULL
 );
 """
+
 
 def valid_budget_id(budget_id: str) -> bool:
     return bool(BUDGET_ID_RE.match(budget_id or ""))

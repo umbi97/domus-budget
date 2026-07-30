@@ -3,7 +3,6 @@
 
 export default {
   // --- guscio dell'app -------------------------------------------------
-  'app.tagline': 'Bilancio familiare privato: movimenti, fatture, contratti e statistiche.',
   'app.defaultBudgetName': 'Bilancio',
 
   'nav.add': 'Inserisci',

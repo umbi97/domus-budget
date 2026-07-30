@@ -5,6 +5,6 @@
   "Travel":    { "icon": "✈️", "subcategories": ["Transport", "Food", "Accommodation", "Leisure", "Gifts", "Shopping"] },
   "Gifts":     { "icon": "🎁", "subcategories": ["Christmas", "Birthday", "Just because", "Anniversary", "Wedding", "Graduation"] },
   "Health":    { "icon": "💚", "subcategories": ["Sport", "Medicines", "Hairdresser/Beautician", "Medical care", "Veterinary care"] },
-  "Taxes":     { "icon": "🧾", "subcategories": ["Duties", "School/University", "Professional", "Income tax", "Waste collection"] },
+  "Taxes":     { "icon": "🧾", "subcategories": ["Duties", "School/University", "Professional", "Salary", "Waste collection"] },
   "Work":      { "icon": "💼", "subcategories": ["Insurance", "Business travel", "Supplies", "Accountant"] }
 }

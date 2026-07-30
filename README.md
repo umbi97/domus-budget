@@ -1,0 +1,154 @@
+# Household Ledger
+
+*[Leggi in italiano](README.it.md)*
+
+**A household budget that runs on your own computer.** No account with anyone,
+no subscription, no data on somebody else's server. It installs on every phone
+like an ordinary app and keeps working with no network at all: devices catch up
+by themselves when they are back on the home Wi‑Fi.
+
+Income and expenses, invoices and contracts, with statistics.
+
+Available in English and Italian, switchable in Settings.
+
+<p align="center">
+  <img src="docs/screenshots/add.png" alt="The entry screen" width="240">
+  <img src="docs/screenshots/movements.png" alt="The movements list" width="240">
+  <img src="docs/screenshots/stats.png" alt="Statistics" width="240">
+</p>
+
+## Why this rather than any budgeting app
+
+- **Your money stays your business.** One SQLite file on a machine you own: no
+  sign-up with a provider, no telemetry, no bank account linked. Getting in
+  needs an access code, but it is a code you generate yourself and can revoke
+  whenever you like. And no gamification: no badges, no streaks, no
+  notifications chasing you.
+- **Several budgets, separate permissions.** One server can host separate
+  budgets — your own, an elderly parent's — each with its own codes. A code
+  grants either editing or read-only access; without one there is no way in. A
+  phone can follow several budgets, even on different servers, and switches
+  between them from the header.
+- **Offline is the normal case, not a failure.** Every device holds a complete
+  copy of the data: you can record the shopping at the till with no signal, and
+  syncing happens by itself when you get home.
+- **Built for a household, not one person.** An expense can belong to several
+  people: the amount is split into shares, and per-person statistics use those.
+  Categories are shared by everyone.
+- **Entry in seconds.** The amount field takes formulas (`12.5+3.2`), subject
+  and description complete themselves from past entries, and category and
+  subcategory are proposed from the last time you used the same combination.
+- **Fixed costs record themselves.** Rent, subscriptions, insurance: weekly,
+  monthly or yearly repetition, catching up on days the app was closed, with a
+  notice when a repetition is about to end.
+- **Not only income and expenses.** It also handles invoices — sequential
+  numbering per person and year, payment status — and contracts, which is
+  useful to anyone with occasional freelance income.
+- **Nothing to build, nothing to lock you in.** The interface is plain
+  JavaScript: no libraries, no build step, no package updates to keep up with.
+  The server is Python with FastAPI and SQLite: two dependencies in total.
+  Backup is copying a folder, JSON export is one click, and the database opens
+  in any SQLite tool.
+
+## Compared with a cloud budgeting app
+
+|  | Household Ledger | Typical cloud budgeting app |
+|---|---|---|
+| Where the data lives | On your own machine, one SQLite file per budget | On the provider's servers |
+| Access | A code you generate, revocable | Mandatory account with the provider |
+| Cost | None | Subscription or advertising |
+| Offline use | Complete, including entry | Absent or read-only |
+| Shared household budget | Included, with per-person shares | Often paid |
+| Several separate budgets | Included, with per-budget permissions | Often paid |
+| Taking your data elsewhere | SQLite file + JSON export | Varies |
+
+The comparison is deliberately generic: commercial apps change their terms
+constantly, and a service named today may be gone tomorrow.
+
+## What it does not do
+
+Worth knowing before you download it:
+
+- **It needs a machine left running** for devices to sync with each other. If
+  it is off you keep working offline and everything lines up when it returns.
+- **No automatic connection to banks or cards**: entries are typed in by hand.
+  That is also why there is nothing to authorise with any outside service.
+- **Read-only prevents changes, it does not hide data.** A connected device
+  holds a complete copy of the budget: revoking its code stops its access from
+  that moment on, but erases nothing remotely. Give one only to someone who may
+  see those numbers.
+- **Away from home**, syncing needs
+  [Tailscale](docs/INSTALL.md#access-from-outside-the-house-optional); otherwise
+  changes wait on the phone until you are back.
+- **It installs from the browser** as a web app: there is no app store.
+- **Tested on Windows**, with Linux and macOS instructions provided but less
+  exercised.
+
+## Getting started
+
+```
+git clone <this repository>
+cd household-ledger
+pip install -r server/requirements.txt
+
+python server/seed_demo.py          # a demo budget with invented data
+cd server && python -m uvicorn main:app --host 0.0.0.0 --port 8321
+```
+
+Open `http://localhost:8321`, enter that address and the access code the seed
+script printed. Requires Python 3.11 or later.
+
+Then:
+
+- **[docs/INSTALL.md](docs/INSTALL.md)** — setting up the server for real, and
+  the app on phones, step by step.
+- The **Guide** inside the app (Settings → Guide) is the user manual: how to
+  record an expense, split it, set up fixed costs, read the statistics. It
+  works offline, in whichever language you have chosen.
+
+## How it is built
+
+- **Server**: Python FastAPI + **one SQLite file per budget** in
+  `data/budgets/`. That is the authoritative copy. A separate registry,
+  `data/registry.db`, holds budget names, access codes (hashed) and connected
+  devices: financial data never passes through it.
+- **Client**: a web app (PWA) served by the server, installable to the home
+  screen of phones and computers. Every device keeps a **complete replica** of
+  each budget it is connected to and works with no network; pending changes go
+  to the server as soon as it is reachable (last-write-wins merge).
+- **Access**: a request never names a budget. It carries a token, and the token
+  decides both which budget it reaches and whether it may write there. The
+  token is obtained once by trading an access code (`POST /api/pair`) and lasts
+  until revoked.
+- **Language** is a device preference, stored locally. It changes the interface
+  and how dates and numbers are written; currency is a separate setting, and
+  changing it converts nothing. Category names are data, not labels — they are
+  typed by someone in the household and stored inside every entry — so they are
+  never translated. New budgets are seeded from the language chosen at creation.
+
+```
+server/    FastAPI + SQLite (main.py, db.py, sync.py, registry.py, manage.py)
+webapp/    static PWA (vanilla HTML/CSS/JS, no external dependencies)
+tools/     consistency checks, run with node
+data/      registry.db + budgets/<id>.db (created by manage.py)
+```
+
+Inside `webapp/js/`: `i18n.js` and `i18n/` (translation and locale),
+`db.js` (the IndexedDB replica, partitioned per budget), `sync.js`,
+`pairing.js` (connecting to a budget), `recurring.js` (occurrences and
+expiries), `renewals.js` (which repetitions need a decision), `data.js`
+(suggestions and lookups over the replica), `components.js` (shared widgets),
+and one view per screen in `views/`.
+
+Administration — creating budgets, issuing and revoking codes — happens only on
+the machine hosting the server, with `python server/manage.py`. The app has no
+privileged surface at all.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). The one rule that matters: any change
+under `webapp/` must bump `CACHE` in `webapp/sw.js`.
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).
