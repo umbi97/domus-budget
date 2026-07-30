@@ -3,6 +3,9 @@
 // 2px lines, 2px surface gaps/rings, hairline solid grid, tooltips,
 // validated categorical palette with fixed slot order.
 
+import { t } from './i18n.js';
+import { formatPercent } from './util.js';
+
 const LIGHT = {
   slots: ['#2a78d6', '#14a06f', '#eda100', '#008300',
           '#4a3aa7', '#e34948', '#e87ba4', '#eb6834'],
@@ -151,7 +154,8 @@ export function pairedBars(buckets, fmt) {
         });
         hoverable(path, () =>
           `<strong>${b.label}</strong><br>` +
-          `${kind === 'income' ? 'Entrate' : 'Uscite'}: ${fmt.value(value)}`);
+          `${t(kind === 'income' ? 'stats.income' : 'stats.expenses')}: `
+          + `${fmt.value(value)}`);
         svg.append(path);
       }
     }
@@ -227,13 +231,13 @@ export function donut(items, centerLabel, centerValue, onSlice) {
       'stroke-width': 2, // surface gap between segments
       cursor: onSlice ? 'pointer' : 'default',
     });
-    const pct = ((item.value / total) * 100).toFixed(1).replace('.', ',');
+    const pct = formatPercent(item.value / total);
     hoverable(path, () =>
-      `<strong>${item.name}</strong><br>${item.fmtValue} · ${pct}%`);
+      `<strong>${item.name}</strong><br>${item.fmtValue} · ${pct}`);
     if (onSlice) {
       path.setAttribute('role', 'button');
       path.setAttribute('tabindex', '0');
-      path.setAttribute('aria-label', `${item.name}: ${item.fmtValue} · ${pct}%`);
+      path.setAttribute('aria-label', `${item.name}: ${item.fmtValue} · ${pct}`);
       path.addEventListener('click', () => onSlice(item));
       path.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {

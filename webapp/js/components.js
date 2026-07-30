@@ -3,6 +3,7 @@
 
 import { parseAmount } from './formula.js';
 import { formatMoney, todayIso, escapeHtml } from './util.js';
+import { t, decimalSeparator } from './i18n.js';
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -273,7 +274,7 @@ export function amountField(initial = '') {
   const input = el('input', 'input input-amount');
   input.type = 'text';
   input.inputMode = 'decimal';
-  input.placeholder = '0,00  (anche formule: 12,5+3)';
+  input.placeholder = t('common.amountPlaceholder', { sep: decimalSeparator });
   input.value = initial;
   const preview = el('div', 'amount-preview');
   const ops = el('div', 'amount-ops');
@@ -294,7 +295,7 @@ export function amountField(initial = '') {
     const cents = parseAmount(input.value);
     const isFormula = /[+\-*/×÷()]/.test(input.value.replace(/^-/, ''));
     if (cents === null) {
-      preview.textContent = input.value.trim() ? 'Formula non valida' : '';
+      preview.textContent = input.value.trim() ? t('common.invalidFormula') : '';
       preview.className = 'amount-preview invalid';
     } else {
       preview.textContent = isFormula ? `= ${formatMoney(cents)}` : '';
@@ -334,7 +335,7 @@ export function dateField(value = todayIso(), { quickChips = true } = {}) {
       });
       return b;
     };
-    chips.append(mk('Oggi', 0), mk('Ieri', -1));
+    chips.append(mk(t('common.today'), 0), mk(t('common.yesterday'), -1));
     wrap.append(chips);
   }
   wrap.input = input;
@@ -349,7 +350,7 @@ export function openSheet(title, contentEl, { onClose } = {}) {
   header.append(el('div', 'sheet-grab'), el('h2', 'sheet-title', title));
   const closeBtn = el('button', 'sheet-close', '✕');
   closeBtn.type = 'button';
-  closeBtn.setAttribute('aria-label', 'Chiudi');
+  closeBtn.setAttribute('aria-label', t('common.close'));
   closeBtn.addEventListener('click', () => dialog.close());
   header.append(closeBtn);
   const body = el('div', 'sheet-body');

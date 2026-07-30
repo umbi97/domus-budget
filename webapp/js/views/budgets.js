@@ -9,24 +9,26 @@ import {
 import { el, field, openSheet } from '../components.js';
 import { pairBudget, attachCode, PairError } from '../pairing.js';
 import { toast } from '../util.js';
+import { t } from '../i18n.js';
 
-const ROLE_LABEL = { editor: 'Modifica', viewer: 'Sola lettura' };
-
+// Shown to whoever administers the server, in `manage.py devices`. It is
+// sent at pairing time, so it is spelled in the language this device is set
+// to and does not follow later changes.
 function deviceName() {
   const ua = navigator.userAgent;
-  if (/iPhone/.test(ua)) return 'iPhone';
-  if (/iPad/.test(ua)) return 'iPad';
-  if (/Android/.test(ua)) return 'Android';
-  if (/Windows/.test(ua)) return 'PC Windows';
-  if (/Mac/.test(ua)) return 'Mac';
-  return 'Dispositivo';
+  if (/iPhone/.test(ua)) return t('budgets.device.iphone');
+  if (/iPad/.test(ua)) return t('budgets.device.ipad');
+  if (/Android/.test(ua)) return t('budgets.device.android');
+  if (/Windows/.test(ua)) return t('budgets.device.windows');
+  if (/Mac/.test(ua)) return t('budgets.device.mac');
+  return t('budgets.device.other');
 }
 
 // --- the pairing form, shared by the sheet and the first-run screen -------
 
 function buildPairForm({
   onDone, submit: doPair = pairBudget, address = '',
-  submitLabel = 'Collega bilancio',
+  submitLabel = t('budgets.connect'),
 }) {
   const wrap = el('div');
 
@@ -37,8 +39,8 @@ function buildPairForm({
   addressInput.autocapitalize = 'off';
   addressInput.autocorrect = 'off';
   addressInput.spellcheck = false;
-  const addressField = field('Indirizzo del server', addressInput,
-    'Lo stesso indirizzo con cui apri l\'app in casa.');
+  const addressField = field(t('budgets.addressLabel'), addressInput,
+    t('budgets.addressHint'));
 
   const codeInput = el('input', 'input');
   codeInput.type = 'text';
@@ -46,8 +48,8 @@ function buildPairForm({
   codeInput.autocapitalize = 'characters';
   codeInput.autocorrect = 'off';
   codeInput.spellcheck = false;
-  const codeField = field('Codice di accesso', codeInput,
-    'Te lo consegna chi amministra il bilancio.');
+  const codeField = field(t('budgets.codeLabel'), codeInput,
+    t('budgets.codeHint'));
 
   const submit = el('button', 'btn btn-primary btn-block', submitLabel);
   submit.type = 'submit';
@@ -61,7 +63,7 @@ function buildPairForm({
     addressField.clearError();
     codeField.clearError();
     submit.disabled = true;
-    submit.textContent = 'Collegamento…';
+    submit.textContent = t('budgets.connecting');
     try {
       const budget = await doPair(
         addressInput.value, codeInput.value, deviceName());
@@ -69,7 +71,7 @@ function buildPairForm({
     } catch (err) {
       const target = err instanceof PairError && err.kind === 'code'
         ? codeField : addressField;
-      target.setError(err.message || 'Collegamento non riuscito.');
+      target.setError(err.message || t('pairing.failed'));
       target.focusControl();
     } finally {
       submit.disabled = false;
@@ -85,7 +87,7 @@ export function openAddBudgetSheet() {
   const content = buildPairForm({
     onDone: (budget) => setActiveBudget(budget.key),
   });
-  const dialog = openSheet('Aggiungi bilancio', content);
+  const dialog = openSheet(t('budgets.addTitle'), content);
   content.focusFirst();
   return dialog;
 }
@@ -98,20 +100,16 @@ export async function openAttachCodeSheet(budget = null) {
   const content = el('div');
   const intro = el('p', 'muted small');
   intro.textContent = target.revoked
-    ? 'L\'accesso di questo dispositivo è stato revocato. Inserisci un codice '
-      + 'valido per riprendere la sincronizzazione: i dati già presenti qui '
-      + 'restano al loro posto.'
-    : 'Questo bilancio è già su questo dispositivo ma non ha ancora un codice '
-      + 'di accesso. Inseriscilo per riprendere a sincronizzare: i dati già '
-      + 'presenti qui restano al loro posto.';
+    ? t('budgets.revokedIntro')
+    : t('budgets.noCodeIntro');
   const form = buildPairForm({
     address: new URL(target.base_url).host,
     submit: (base, code, name) => attachCode(target, base, code, name),
-    submitLabel: 'Collega bilancio',
+    submitLabel: t('budgets.connect'),
     onDone: () => location.reload(),
   });
   content.append(intro, form);
-  const dialog = openSheet('Inserisci il codice', content);
+  const dialog = openSheet(t('budgets.enterCodeTitle'), content);
   form.focusFirst(); // the address is already known: land on the code
   return dialog;
 }
@@ -133,13 +131,13 @@ export async function openBudgetSwitcher() {
       const pick = el('button', 'budget-pick');
       pick.type = 'button';
       const name = el('div', 'row-title');
-      name.textContent = budget.name || 'Bilancio';
+      name.textContent = budget.name || t('app.defaultBudgetName');
       const sub = el('div', 'row-sub');
       const pending = await pendingCountFor(budget.key);
-      const bits = [ROLE_LABEL[budget.role] || 'Modifica'];
-      if (!budget.token) bits.push('codice richiesto');
-      else if (budget.revoked) bits.push('accesso revocato');
-      if (pending > 0) bits.push(`${pending} in attesa`);
+      const bits = [t(`role.${budget.role || 'editor'}`)];
+      if (!budget.token) bits.push(t('budgets.codeRequired'));
+      else if (budget.revoked) bits.push(t('budgets.accessRevoked'));
+      if (pending > 0) bits.push(t('budgets.pending', { count: pending }));
       bits.push(new URL(budget.base_url).host);
       sub.textContent = bits.join(' · ');
       pick.append(name, sub);
@@ -152,7 +150,8 @@ export async function openBudgetSwitcher() {
 
       row.append(pick);
       if (!budget.token || budget.revoked) {
-        const attach = el('button', 'btn btn-ghost btn-small', 'Inserisci codice');
+        const attach = el('button', 'btn btn-ghost btn-small',
+          t('budgets.enterCode'));
         attach.type = 'button';
         attach.addEventListener('click', () => {
           dialog.close();
@@ -160,7 +159,8 @@ export async function openBudgetSwitcher() {
         });
         row.append(attach);
       }
-      const remove = el('button', 'btn btn-ghost btn-small', 'Rimuovi');
+      const remove = el('button', 'btn btn-ghost btn-small',
+        t('budgets.remove'));
       remove.type = 'button';
       remove.addEventListener('click', () => confirmRemove(budget, paint));
       row.append(remove);
@@ -170,12 +170,10 @@ export async function openBudgetSwitcher() {
   await paint();
 
   const note = el('p', 'muted small');
-  note.textContent =
-    'Ogni bilancio tiene una copia dei propri dati su questo dispositivo. '
-    + 'Rimuoverlo cancella quella copia da qui, non dal server.';
+  note.textContent = t('budgets.switcherNote');
 
   const addBtn = el('button', 'btn btn-secondary btn-block',
-    '+ Aggiungi bilancio');
+    t('budgets.addAnother'));
   addBtn.type = 'button';
   addBtn.addEventListener('click', () => {
     dialog.close();
@@ -183,22 +181,19 @@ export async function openBudgetSwitcher() {
   });
 
   content.append(note, addBtn);
-  const dialog = openSheet('Bilanci', content);
+  const dialog = openSheet(t('budgets.switcherTitle'), content);
   return dialog;
 }
 
 function confirmRemove(budget, onDone) {
   const content = el('div');
   const text = el('p');
-  text.textContent =
-    `Rimuovere «${budget.name}» da questo dispositivo? I dati scaricati `
-    + 'vengono cancellati da qui. Il bilancio resta intatto sul server e '
-    + 'potrai ricollegarlo con lo stesso codice.';
+  text.textContent = t('budgets.removeConfirm', { name: budget.name });
   const actions = el('div', 'form-actions');
-  const cancel = el('button', 'btn btn-secondary', 'Annulla');
+  const cancel = el('button', 'btn btn-secondary', t('common.cancel'));
   cancel.type = 'button';
   cancel.addEventListener('click', () => dialog.close());
-  const confirm = el('button', 'btn btn-danger', 'Rimuovi');
+  const confirm = el('button', 'btn btn-danger', t('budgets.remove'));
   confirm.type = 'button';
   confirm.addEventListener('click', async () => {
     const active = await activeBudget();
@@ -208,12 +203,12 @@ function confirmRemove(budget, onDone) {
       return;
     }
     dialog.close();
-    toast(`${budget.name} rimosso`);
+    toast(t('budgets.removed', { name: budget.name }));
     onDone();
   });
   actions.append(cancel, confirm);
   content.append(text, actions);
-  const dialog = openSheet('Rimuovi bilancio', content);
+  const dialog = openSheet(t('budgets.removeTitle'), content);
 }
 
 // --- first run ------------------------------------------------------------
@@ -222,12 +217,9 @@ function confirmRemove(budget, onDone) {
 // there is nothing behind this one to go back to.
 export function renderOnboarding(container) {
   const wrap = el('div', 'onboarding');
-  wrap.append(el('h2', 'onboarding-title', 'Collega un bilancio'));
+  wrap.append(el('h2', 'onboarding-title', t('budgets.onboardingTitle')));
   const intro = el('p', 'muted');
-  intro.textContent =
-    'I dati vivono sul server di casa. Indica dove si trova e inserisci il '
-    + 'codice di accesso che hai ricevuto: da quel momento questo '
-    + 'dispositivo ne tiene una copia completa e funziona anche senza rete.';
+  intro.textContent = t('budgets.onboardingIntro');
   wrap.append(intro);
 
   const form = buildPairForm({ onDone: (b) => setActiveBudget(b.key) });

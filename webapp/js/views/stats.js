@@ -1,16 +1,19 @@
-// Interfaccia 3 — Statistiche: shared user+period selector, saldo overview
-// with previous-period deltas, unpaid invoices, category donut + sorted
+// Statistics: shared person+period selector, balance overview with
+// previous-period deltas, unpaid invoices, category donut + sorted
 // expandable table, multi-series trend (chart + table).
 //
-// Money flow rules: Fatture count as income on their payment date (unpaid
-// ones appear in the dedicated widget instead); Contratti count as income
+// Money flow rules: invoices count as income on their payment date (unpaid
+// ones appear in the dedicated widget instead); contracts count as income
 // on their payment date; per-user figures use the equal-split shares.
 
 import { getLive } from '../db.js';
 import { getTaxonomy, getCategoryMeta, orphanSlot } from '../taxonomy.js';
 import { el, field, segmented, openSheet } from '../components.js';
 import { pairedBars, donut, multiLine, palette } from '../charts.js';
-import { formatMoney, todayIso, addDays, escapeHtml } from '../util.js';
+import {
+  formatMoney, todayIso, addDays, escapeHtml, formatMonthShort, formatPercent,
+} from '../util.js';
+import { t, getLocale } from '../i18n.js';
 
 const state = {
   preset: '30g',
@@ -26,17 +29,12 @@ const state = {
 // Fixed color slots per trend series (color follows the entity).
 const slotBySeries = new Map();
 
-const PRESETS = [
-  ['7g', 'Ultima settimana'],
-  ['30g', 'Ultimo mese'],
-  ['90g', 'Ultimo trimestre'],
-  ['12m', 'Ultimo anno'],
-  ['ytd', 'Anno corrente'],
-  ['prev', 'Anno precedente'],
-  ['custom', 'Personalizzato'],
-];
+// Preset ids are state, not text: they stay as they are in every language.
+const PRESETS = ['7g', '30g', '90g', '12m', 'ytd', 'prev', 'custom'];
+const PRESET_KEY = { '7g': '7d', '30g': '30d', '90g': '90d' };
+const presetLabel = (id) => t(`stats.period.${PRESET_KEY[id] || id}`);
 
-const axisFmt = new Intl.NumberFormat('it-IT', {
+const axisFmt = new Intl.NumberFormat(getLocale(), {
   notation: 'compact', maximumFractionDigits: 1,
 });
 const FMT = {
@@ -68,13 +66,13 @@ export async function renderStats(container) {
   const inPrevious = flows.filter((f) => f.date >= previous.from && f.date <= previous.to);
 
   // ---- 1. riepilogo saldo --------------------------------------------------
-  container.append(el('h2', 'section-title', 'Riepilogo'));
+  container.append(el('h2', 'section-title', t('stats.summary')));
   container.append(buildTiles(inPeriod, inPrevious));
 
   const monthly = bucketize(inPeriod, period, 'month');
   if (monthly.length > 1) {
     const card = el('div', 'card');
-    card.append(el('h3', 'card-title', 'Entrate e uscite per mese'));
+    card.append(el('h3', 'card-title', t('stats.byMonth')));
     const scroll = el('div', 'chart-scroll');
     scroll.append(pairedBars(monthly.map((b) => ({
       label: b.label,
@@ -92,7 +90,7 @@ export async function renderStats(container) {
     (!state.userId || i.user_id === state.userId));
   if (unpaid.length) {
     const card = el('div', 'card');
-    card.append(el('h3', 'card-title', 'Fatture non pagate'));
+    card.append(el('h3', 'card-title', t('stats.unpaidInvoices')));
     const byUser = new Map();
     for (const inv of unpaid) {
       const cur = byUser.get(inv.user_id) || { count: 0, total: 0 };
@@ -104,19 +102,20 @@ export async function renderStats(container) {
       const row = el('div', 'summary-strip');
       row.style.marginBottom = '6px';
       row.innerHTML =
-        `<span>${escapeHtml(userName.get(uid) || '?')} · ${count} fattur${count === 1 ? 'a' : 'e'}</span>` +
-        `<strong>${formatMoney(total)}</strong>`;
+        `<span>${escapeHtml(userName.get(uid) || '?')} · `
+        + `${escapeHtml(t('stats.unpaidCount', { count }))}</span>`
+        + `<strong>${formatMoney(total)}</strong>`;
       card.append(row);
     }
     container.append(card);
   }
 
-  // ---- 3. analisi per categoria ---------------------------------------------
-  container.append(el('h2', 'section-title', 'Analisi per categoria'));
+  // ---- 3. analysis by category ----------------------------------------------
+  container.append(el('h2', 'section-title', t('stats.byCategory')));
   container.append(buildCategoryCard(inPeriod, inPrevious, taxonomy, catMeta, redraw));
 
-  // ---- 4. andamento nel tempo -------------------------------------------------
-  container.append(el('h2', 'section-title', 'Andamento nel tempo'));
+  // ---- 4. trend over time ---------------------------------------------------
+  container.append(el('h2', 'section-title', t('stats.overTime')));
   container.append(buildTrendCard(flows, period, taxonomy, catMeta, redraw));
 }
 
@@ -127,7 +126,7 @@ function buildControls(users, period, redraw) {
 
   const userSel = el('select', 'input');
   for (const [value, label] of
-    [['', 'Tutta la famiglia'], ...users.map((u) => [u.id, u.name])]) {
+    [['', t('stats.user.everyone')], ...users.map((u) => [u.id, u.name])]) {
     const opt = el('option', '', label);
     opt.value = value;
     userSel.append(opt);
@@ -139,13 +138,13 @@ function buildControls(users, period, redraw) {
   });
 
   const chips = el('div', 'chips');
-  for (const [value, label] of PRESETS) {
-    const chip = el('button', 'chip chip-small', label);
+  for (const value of PRESETS) {
+    const chip = el('button', 'chip chip-small', presetLabel(value));
     chip.type = 'button';
     chip.classList.toggle('selected', state.preset === value);
     chip.addEventListener('click', () => {
       // The window on screen becomes the starting point of the custom one:
-      // switching to «Personalizzato» keeps what the user is looking at.
+      // switching to "custom" keeps what the user is looking at.
       state.customFrom = period.from;
       state.customTo = period.to;
       state.preset = value;
@@ -170,8 +169,8 @@ function buildControls(users, period, redraw) {
     dates.append(wrap);
     return input;
   };
-  const from = mkDate('Dal', period.from);
-  const to = mkDate('Al', period.to);
+  const from = mkDate(t('stats.period.from'), period.from);
+  const to = mkDate(t('stats.period.to'), period.to);
 
   const error = el('span', 'field-error');
   error.classList.add('hidden-block');
@@ -180,7 +179,7 @@ function buildControls(users, period, redraw) {
   const onDateChange = () => {
     if (!from.value || !to.value) return;
     if (from.value > to.value) {
-      error.textContent = 'La data di inizio deve precedere la data di fine.';
+      error.textContent = t('stats.period.order');
       error.classList.remove('hidden-block');
       return;
     }
@@ -194,7 +193,8 @@ function buildControls(users, period, redraw) {
 
   const periodWrap = el('div');
   periodWrap.append(chips, dates, error);
-  card.append(field('Utente', userSel), field('Periodo', periodWrap));
+  card.append(field(t('stats.user.label'), userSel),
+    field(t('stats.period.label'), periodWrap));
   return card;
 }
 
@@ -274,36 +274,37 @@ function buildTiles(current, previous) {
 
   const tiles = el('div', 'tiles');
   tiles.append(
-    tile('Saldo', income - expense, null,
+    tile(t('stats.balance'), income - expense, null,
       delta(income - expense, prevIncome - prevExpense, true)),
-    tile('Entrate', income, 'income', delta(income, prevIncome, true)),
-    tile('Uscite', expense, 'expense', delta(expense, prevExpense, false)),
+    tile(t('stats.income'), income, 'income', delta(income, prevIncome, true)),
+    tile(t('stats.expenses'), expense, 'expense',
+      delta(expense, prevExpense, false)),
   );
   return tiles;
 }
 
 function tile(label, cents, kind, deltaEl) {
-  const t = el('div', 'tile');
-  t.append(el('div', 'tile-label', label));
-  const value = el('div', `tile-value ${kind || ''}`, formatMoney(cents));
-  t.append(value);
-  if (deltaEl) t.append(deltaEl);
-  return t;
+  const box = el('div', 'tile');
+  box.append(el('div', 'tile-label', label));
+  box.append(el('div', `tile-value ${kind || ''}`, formatMoney(cents)));
+  if (deltaEl) box.append(deltaEl);
+  return box;
 }
 
 // upIsGood: whether an increase is good (income/saldo) or bad (expense).
 function delta(current, previous, upIsGood) {
   const d = el('div', 'tile-delta');
   if (!previous) {
-    d.textContent = 'vs periodo prec.: —';
+    d.textContent = t('stats.vsPreviousNone');
     d.classList.add('flat');
     return d;
   }
   const pct = ((current - previous) / Math.abs(previous)) * 100;
   const arrow = pct > 0.5 ? '▲' : pct < -0.5 ? '▼' : '＝';
   const good = pct > 0.5 ? upIsGood : pct < -0.5 ? !upIsGood : null;
-  d.textContent =
-    `${arrow} ${Math.abs(pct).toFixed(0)}% vs periodo prec.`;
+  d.textContent = t('stats.vsPrevious', {
+    arrow, percent: formatPercent(Math.abs(pct) / 100),
+  });
   d.classList.add(good === null ? 'flat' : good ? 'up' : 'down');
   return d;
 }
@@ -312,7 +313,8 @@ function buildBarsLegend() {
   const P = palette();
   const legend = el('div', 'legend');
   for (const [color, label] of
-    [[P.income, 'Entrate'], [P.expense, 'Uscite'], [P.line, 'Saldo']]) {
+    [[P.income, t('stats.income')], [P.expense, t('stats.expenses')],
+      [P.line, t('stats.balance')]]) {
     const item = el('span', 'legend-item');
     const swatch = el('span', 'legend-swatch');
     swatch.style.background = color;
@@ -325,13 +327,15 @@ function buildBarsLegend() {
 function buildMonthlyTable(buckets) {
   const details = el('details');
   details.style.marginTop = '10px';
-  const summary = el('summary', 'muted small', 'Vedi tabella');
+  const summary = el('summary', 'muted small', t('stats.showTable'));
   summary.style.cursor = 'pointer';
   const scroll = el('div', 'table-scroll');
   const table = el('table', 'stat-table');
   table.innerHTML =
-    '<thead><tr><th>Mese</th><th class="num">Entrate</th>' +
-    '<th class="num">Uscite</th><th class="num">Saldo</th></tr></thead>';
+    `<thead><tr><th>${escapeHtml(t('stats.col.month'))}</th>`
+    + `<th class="num">${escapeHtml(t('stats.income'))}</th>`
+    + `<th class="num">${escapeHtml(t('stats.expenses'))}</th>`
+    + `<th class="num">${escapeHtml(t('stats.balance'))}</th></tr></thead>`;
   const tbody = el('tbody');
   for (const b of buckets) {
     const tr = el('tr');
@@ -349,8 +353,6 @@ function buildMonthlyTable(buckets) {
 
 // --- bucketing --------------------------------------------------------------------
 
-const monthShort = new Intl.DateTimeFormat('it-IT', { month: 'short' });
-
 function bucketKey(date, granularity) {
   if (granularity === 'year') return date.slice(0, 4);
   if (granularity === 'quad') {
@@ -364,10 +366,9 @@ function bucketLabel(key, granularity, multiYear) {
   if (granularity === 'year') return key;
   if (granularity === 'quad') {
     const [year, q] = key.split('-Q');
-    const names = ['gen–apr', 'mag–ago', 'set–dic'];
-    return `${names[Number(q) - 1]} ${year.slice(2)}`;
+    return `${t(`stats.quad.${q}`)} ${year.slice(2)}`;
   }
-  const label = monthShort.format(new Date(`${key}-01T00:00:00`));
+  const label = formatMonthShort(Number(key.slice(5, 7)));
   return multiYear ? `${label} ${key.slice(2, 4)}` : label;
 }
 
@@ -406,12 +407,13 @@ function bucketize(flows, period, granularity) {
   }));
 }
 
-// --- analisi per categoria ----------------------------------------------------------
+// --- analysis by category ---------------------------------------------------
 
 function buildCategoryCard(current, previous, taxonomy, catMeta, redraw) {
   const card = el('div', 'card');
   card.append(segmented(
-    [{ value: 'expense', label: 'Uscite' }, { value: 'income', label: 'Entrate' }],
+    [{ value: 'expense', label: t('stats.expenses') },
+      { value: 'income', label: t('stats.income') }],
     state.catKind,
     (v) => { state.catKind = v; redraw(); },
     'segmented-inout',
@@ -435,7 +437,8 @@ function buildCategoryCard(current, previous, taxonomy, catMeta, redraw) {
   const total = [...totals.values()].reduce((a, b) => a + b, 0);
   if (!total) {
     const empty = el('div', 'empty-state');
-    empty.innerHTML = '<div class="empty-icon" aria-hidden="true">📊</div>Nessun dato nel periodo selezionato.';
+    empty.innerHTML = '<div class="empty-icon" aria-hidden="true">📊</div>'
+      + escapeHtml(t('stats.noData'));
     card.append(empty);
     return card;
   }
@@ -456,30 +459,37 @@ function buildCategoryCard(current, previous, taxonomy, catMeta, redraw) {
 
   const layout = el('div', 'donut-layout');
   const donutHost = el('div', 'donut-host');
-  donutHost.append(donut(sorted, state.catKind === 'expense' ? 'Uscite' : 'Entrate',
-    formatMoney(total), (item) => toggleRow(item.name)));
+  donutHost.append(donut(
+    sorted,
+    t(state.catKind === 'expense' ? 'stats.expenses' : 'stats.income'),
+    formatMoney(total),
+    (item) => toggleRow(item.name),
+  ));
   layout.append(donutHost);
 
   const scroll = el('div', 'table-scroll');
   const table = el('table', 'stat-table');
   table.innerHTML =
-    '<thead><tr><th>Categoria</th><th class="num">Importo</th>' +
-    '<th class="num">%</th><th class="num">Δ prec.</th></tr></thead>';
+    `<thead><tr><th>${escapeHtml(t('stats.col.category'))}</th>`
+    + `<th class="num">${escapeHtml(t('stats.col.amount'))}</th>`
+    + `<th class="num">${escapeHtml(t('stats.col.share'))}</th>`
+    + `<th class="num">${escapeHtml(t('stats.col.delta'))}</th></tr></thead>`;
   const tbody = el('tbody');
 
   const rowByName = new Map();
   for (const item of sorted) {
     const tr = el('tr', 'expandable');
-    const pct = ((item.value / total) * 100).toFixed(1).replace('.', ',');
+    const pct = formatPercent(item.value / total);
     const prev = prevTotals.get(item.name) || 0;
     const deltaText = prev
-      ? `${item.value >= prev ? '+' : '−'}${Math.abs(((item.value - prev) / prev) * 100).toFixed(0)}%`
-      : '—';
+      ? `${item.value >= prev ? '+' : '−'}`
+        + formatPercent(Math.abs((item.value - prev) / prev))
+      : t('common.emptyValue');
     tr.innerHTML =
       `<td><button type="button" class="row-toggle" aria-expanded="false">` +
       `<span class="legend-swatch" style="background:${item.color}" aria-hidden="true"></span>` +
       `${catMeta.get(item.name)?.icon || ''} ${escapeHtml(item.name)}</button></td>` +
-      `<td class="num">${item.fmtValue}</td><td class="num">${pct}%</td>` +
+      `<td class="num">${item.fmtValue}</td><td class="num">${pct}</td>` +
       `<td class="num muted">${deltaText}</td>`;
     tbody.append(tr);
     const btn = tr.querySelector('.row-toggle');
@@ -517,11 +527,11 @@ function buildCategoryCard(current, previous, taxonomy, catMeta, redraw) {
       .sort((a, b) => b.value - a.value);
     for (const sub of subs.reverse()) {
       const tr = el('tr', 'subrow');
-      const pct = ((sub.value / total) * 100).toFixed(1).replace('.', ',');
+      const pct = formatPercent(sub.value / total);
       tr.innerHTML =
         `<td>${escapeHtml(sub.name)}</td>` +
         `<td class="num">${formatMoney(sub.value)}</td>` +
-        `<td class="num">${pct}%</td><td></td>`;
+        `<td class="num">${pct}</td><td></td>`;
       entry.tr.after(tr);
       entry.subRows.push(tr);
     }
@@ -557,9 +567,9 @@ function buildTrendCard(flows, period, taxonomy, catMeta, redraw) {
   const header = el('div', 'toolbar');
   header.append(segmented(
     [
-      { value: 'month', label: 'Mensile' },
-      { value: 'quad', label: 'Quadrimestrale' },
-      { value: 'year', label: 'Annuale' },
+      { value: 'month', label: t('stats.granularity.month') },
+      { value: 'quad', label: t('stats.granularity.quarter') },
+      { value: 'year', label: t('stats.granularity.year') },
     ],
     state.granularity,
     (v) => { state.granularity = v; redraw(); },
@@ -573,7 +583,7 @@ function buildTrendCard(flows, period, taxonomy, catMeta, redraw) {
     const name = key.replace('||', ' · ');
     const chip = el('button', 'chip chip-small selected chip-removable', name);
     chip.type = 'button';
-    chip.setAttribute('aria-label', `Rimuovi serie: ${name}`);
+    chip.setAttribute('aria-label', t('stats.removeSeries', { name }));
     chip.style.borderColor = seriesColor(key, P);
     chip.addEventListener('click', () => {
       state.trendSeries = state.trendSeries.filter((k) => k !== key);
@@ -581,7 +591,7 @@ function buildTrendCard(flows, period, taxonomy, catMeta, redraw) {
     });
     chipRow.append(chip);
   }
-  const totalChip = el('button', 'chip chip-small', 'Totale uscite');
+  const totalChip = el('button', 'chip chip-small', t('stats.totalExpenses'));
   totalChip.type = 'button';
   totalChip.classList.toggle('selected', state.showTotal);
   totalChip.setAttribute('aria-pressed', String(state.showTotal));
@@ -590,7 +600,7 @@ function buildTrendCard(flows, period, taxonomy, catMeta, redraw) {
     redraw();
   });
   chipRow.append(totalChip);
-  const addChip = el('button', 'chip chip-small', '+ Aggiungi serie');
+  const addChip = el('button', 'chip chip-small', t('stats.addSeries'));
   addChip.type = 'button';
   addChip.addEventListener('click', () => openSeriesSheet(taxonomy, catMeta, redraw));
   chipRow.append(addChip);
@@ -624,7 +634,7 @@ function buildTrendCard(flows, period, taxonomy, catMeta, redraw) {
   });
   if (state.showTotal) {
     seriesList.push({
-      name: 'Totale uscite',
+      name: t('stats.totalExpenses'),
       color: P.context,
       values: seriesValues(() => true),
       context: true,
@@ -634,8 +644,8 @@ function buildTrendCard(flows, period, taxonomy, catMeta, redraw) {
 
   if (!seriesList.length || keys.length < 2) {
     const empty = el('div', 'empty-state');
-    empty.innerHTML =
-      '<div class="empty-icon" aria-hidden="true">📈</div>Seleziona almeno una serie e un periodo con più intervalli.';
+    empty.innerHTML = '<div class="empty-icon" aria-hidden="true">📈</div>'
+      + escapeHtml(t('stats.pickSeries'));
     card.append(empty);
     return card;
   }
@@ -659,8 +669,8 @@ function buildTrendCard(flows, period, taxonomy, catMeta, redraw) {
   tScroll.style.marginTop = '12px';
   const table = el('table', 'stat-table');
   const head = el('tr');
-  head.innerHTML = '<th>Serie</th>' +
-    labels.map((l) => `<th class="num">${escapeHtml(l)}</th>`).join('');
+  head.innerHTML = `<th>${escapeHtml(t('stats.col.series'))}</th>`
+    + labels.map((l) => `<th class="num">${escapeHtml(l)}</th>`).join('');
   const thead = el('thead');
   thead.append(head);
   const tbody = el('tbody');
@@ -730,11 +740,11 @@ function openSeriesSheet(taxonomy, catMeta, redraw) {
   }
   refresh();
 
-  const apply = el('button', 'btn btn-primary', 'Applica');
+  const apply = el('button', 'btn btn-primary', t('stats.apply'));
   apply.type = 'button';
   apply.style.marginTop = '14px';
   content.append(apply);
-  const sheet = openSheet('Serie del grafico', content);
+  const sheet = openSheet(t('stats.seriesSheet'), content);
   apply.addEventListener('click', () => {
     state.trendSeries = [...selected];
     sheet.close();

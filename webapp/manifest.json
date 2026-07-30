@@ -1,8 +1,8 @@
 {
-  "name": "Bilancio Familiare",
-  "short_name": "Bilancio",
-  "description": "Bilancio familiare privato: movimenti, fatture, contratti e statistiche.",
-  "lang": "it",
+  "name": "Household Ledger",
+  "short_name": "Ledger",
+  "description": "Private household budget: transactions, invoices, contracts and statistics.",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

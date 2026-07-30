@@ -1,5 +1,5 @@
-// Interfaccia 1 — Inserimento: Entrata/Uscita, Fattura, Contratto.
-// Form builders are exported so Movimenti reuses them for editing.
+// Add: income/expense, invoice, contract.
+// Form builders are exported so the Movements view reuses them for editing.
 
 import { getLive, putLocal, deviceId, canEdit } from '../db.js';
 import { requestSync } from '../sync.js';
@@ -15,13 +15,15 @@ import {
 } from '../data.js';
 import { buildRenewalBanner } from './recurrences.js';
 import { uuid, nowIso, todayIso, splitEqually, toast } from '../util.js';
+import { formatAmountInput } from '../formula.js';
+import { t } from '../i18n.js';
 
 let activeType = 'movimento'; // remembered within the session
 
 const TYPE_OPTIONS = [
-  { value: 'movimento', label: 'Entrata/Uscita' },
-  { value: 'fattura', label: 'Fattura' },
-  { value: 'contratto', label: 'Contratto' },
+  { value: 'movimento', label: t('recordType.transaction') },
+  { value: 'fattura', label: t('recordType.invoice') },
+  { value: 'contratto', label: t('recordType.contract') },
 ];
 
 export async function renderAdd(container) {
@@ -33,9 +35,9 @@ export async function renderAdd(container) {
 
   if (users.length === 0) {
     const banner = el('div', 'banner');
-    banner.innerHTML =
-      'Per iniziare, aggiungi i membri della famiglia in ' +
-      '<a href="#/settings">Impostazioni</a>.';
+    const link = el('a', '', t('add.noMembersBanner'));
+    link.href = '#/settings';
+    banner.append(link);
     container.append(banner);
   }
 
@@ -54,7 +56,7 @@ export async function renderAdd(container) {
   const drawForm = async () => {
     formHost.innerHTML = '';
     const form = await buildRecordForm(activeType, null, (message) => {
-      toast(message || 'Salvato ✓');
+      toast(message || t('add.saved'));
       drawForm(); // fresh form for the next entry
     });
     formHost.append(form);
@@ -74,13 +76,9 @@ export async function renderAdd(container) {
 // The data is all there to consult — only writing is somebody else's.
 function buildReadOnlyCard() {
   const card = el('div', 'card');
-  card.append(el('h2', 'card-title', 'Bilancio in sola lettura'));
+  card.append(el('h2', 'card-title', t('add.readOnly.title')));
   card.append(Object.assign(el('p', 'muted'), {
-    textContent:
-      'Il codice con cui questo dispositivo è collegato consente di '
-      + 'consultare il bilancio, non di modificarlo. Movimenti e statistiche '
-      + 'restano completi e aggiornati. Per registrare movimenti serve un '
-      + 'codice con permesso di modifica.',
+    textContent: t('add.readOnly.body'),
   }));
   return card;
 }
@@ -143,15 +141,14 @@ function repeatControl() {
   const endDate = dateField('', { quickChips: false });
   const endHost = el('div', 'hidden-block');
   endHost.style.marginTop = '8px';
-  endHost.append(field('Fine ripetizione (opzionale)', endDate,
-    'Lascia vuoto per ripetere senza scadenza. Le prossime occorrenze ' +
-    'verranno registrate automaticamente.'));
+  endHost.append(field(t('add.repeat.endLabel'), endDate,
+    t('add.repeat.endHint')));
   wrap.append(segmented(
     [
       { value: 'none', label: 'No' },
-      { value: 'weekly', label: 'Settimanale' },
-      { value: 'monthly', label: 'Mensile' },
-      { value: 'annual', label: 'Annuale' },
+      { value: 'weekly', label: t('add.repeat.weekly') },
+      { value: 'monthly', label: t('add.repeat.monthly') },
+      { value: 'annual', label: t('add.repeat.annual') },
     ],
     state.frequency,
     (v) => {
@@ -160,7 +157,7 @@ function repeatControl() {
     },
   ), endHost);
   return {
-    field: field('Ripeti', wrap),
+    field: field(t('add.repeat'), wrap),
     state,
     endDate,
     validEnd: (startDate) => state.frequency === 'none'
@@ -208,8 +205,8 @@ async function buildMovimentoForm(existing, onSaved) {
 
   const directionCtl = segmented(
     [
-      { value: 'expense', label: 'Uscita' },
-      { value: 'income', label: 'Entrata' },
+      { value: 'expense', label: t('add.expense') },
+      { value: 'income', label: t('add.income') },
     ],
     state.direction,
     (v) => { state.direction = v; },
@@ -217,18 +214,18 @@ async function buildMovimentoForm(existing, onSaved) {
   );
 
   const amount = amountField(
-    existing ? String(existing.amount_cents / 100).replace('.', ',') : '',
+    existing ? formatAmountInput(existing.amount_cents) : '',
   );
   const date = dateField(existing ? existing.date : todayIso());
 
   const subject = autocomplete({
-    placeholder: 'es. Esselunga',
+    placeholder: t('add.subjectPlaceholder'),
     value: existing ? existing.subject : '',
     getSuggestions: (q) => transactionSubjects(q),
     onPick: () => suggestCategory(),
   });
   const description = autocomplete({
-    placeholder: 'es. Spesa settimanale',
+    placeholder: t('add.descriptionPlaceholder'),
     value: existing ? existing.description : '',
     getSuggestions: (q) =>
       subject.input.value.trim()
@@ -247,7 +244,7 @@ async function buildMovimentoForm(existing, onSaved) {
     subcatHost.innerHTML = '';
     fSubcat = null;
     if (!state.category) return;
-    fSubcat = field('Sottocategoria', chipSelect({
+    fSubcat = field(t('add.subcategory'), chipSelect({
       options: taxonomy[state.category].map((s) => ({ value: s, label: s })),
       value: state.subcategory,
       onChange: (v) => {
@@ -283,15 +280,14 @@ async function buildMovimentoForm(existing, onSaved) {
     },
   });
 
-  const fImporto = field('Importo', amount);
-  const fData = field('Data', date);
-  const fCategoria = field('Categoria', categoryCtl);
-  const fUtente = field('Utente', usersCtl,
-    'Con più utenti l’importo è diviso in parti uguali.');
+  const fImporto = field(t('add.amount'), amount);
+  const fData = field(t('add.date'), date);
+  const fCategoria = field(t('add.category'), categoryCtl);
+  const fUtente = field(t('add.person'), usersCtl, t('add.peopleHint'));
   amount.input.addEventListener('input', () => fImporto.clearError());
   date.input.addEventListener('change', () => fData.clearError());
 
-  // --- Categoria suggerita dalla coppia Soggetto + Descrizione ---------------
+  // --- Category suggested from the Subject + Description pair ---------------
   // Whenever the user settles on a Subject+Description pair already used
   // before, category and subcategory are filled in with the ones chosen last
   // time. It runs on user action only (a pick from the list, or text committed
@@ -337,26 +333,26 @@ async function buildMovimentoForm(existing, onSaved) {
     drawSubcats();
 
     clearSuggestionNote();
-    suggestionNote = el('span', 'field-hint',
-      'Suggerita dall’ultimo movimento con lo stesso soggetto e descrizione.');
+    suggestionNote = el('span', 'field-hint', t('add.suggested'));
     fCategoria.append(suggestionNote);
   }
 
   const repeat = existing ? null : repeatControl();
 
-  const save = el('button', 'btn btn-primary', existing ? 'Salva modifiche' : 'Salva');
+  const save = el('button', 'btn btn-primary',
+    existing ? t('add.saveChanges') : t('common.save'));
   save.type = 'button';
   save.disabled = users.length === 0;
   guardedSave(save, async () => {
     const cents = amount.getCents();
     const ok = validate([
-      [fImporto, cents !== null && cents > 0, 'Inserisci un importo maggiore di zero.'],
-      [fData, !!date.input.value, 'Seleziona la data.'],
-      [fCategoria, !!state.category, 'Seleziona una categoria.'],
-      [fSubcat, !!state.subcategory, 'Seleziona una sottocategoria.'],
-      [fUtente, state.userIds.length > 0, 'Seleziona almeno un utente.'],
+      [fImporto, cents !== null && cents > 0, t('add.error.amount')],
+      [fData, !!date.input.value, t('add.error.date')],
+      [fCategoria, !!state.category, t('add.error.category')],
+      [fSubcat, !!state.subcategory, t('add.error.subcategory')],
+      [fUtente, state.userIds.length > 0, t('add.error.people')],
       [repeat?.field, !repeat || repeat.validEnd(date.input.value),
-        'La fine ripetizione deve essere successiva alla data.'],
+        t('add.error.endAfterDate')],
     ]);
     if (!ok) return;
 
@@ -370,7 +366,7 @@ async function buildMovimentoForm(existing, onSaved) {
         subcategory: state.subcategory,
         user_ids: state.userIds,
       });
-      onSaved('Ricorrenza creata ✓');
+      onSaved(t('add.recurrenceCreated'));
       return;
     }
 
@@ -391,11 +387,11 @@ async function buildMovimentoForm(existing, onSaved) {
   });
 
   card.append(
-    field('Entrata / Uscita', directionCtl),
+    field(t('add.direction'), directionCtl),
     fImporto,
     fData,
-    field('Soggetto', subject),
-    field('Descrizione', description),
+    field(t('add.subject'), subject),
+    field(t('add.description'), description),
     fCategoria,
     subcatHost,
     fUtente,
@@ -453,13 +449,13 @@ async function buildFatturaForm(existing, onSaved) {
   issueDate.input.addEventListener('change', proposeNumber);
 
   const subject = autocomplete({
-    placeholder: 'Destinatario della fattura',
+    placeholder: t('add.invoice.recipient'),
     value: existing ? existing.subject : '',
     getSuggestions: (q) =>
       state.userId ? invoiceSubjectsForUser(state.userId, q) : [],
   });
   const notes = autocomplete({
-    placeholder: 'Note',
+    placeholder: t('common.notes'),
     value: existing ? existing.notes : '',
     getSuggestions: (q) =>
       state.userId ? invoiceNotesForUser(state.userId, q) : [],
@@ -477,23 +473,23 @@ async function buildFatturaForm(existing, onSaved) {
 
   const typeCtl = segmented(
     [
-      { value: 'electronic', label: 'Elettronica' },
-      { value: 'manual', label: 'Manuale' },
+      { value: 'electronic', label: t('movements.invoiceType.electronic') },
+      { value: 'manual', label: t('movements.invoiceType.manual') },
     ],
     state.invoiceType,
     (v) => { state.invoiceType = v; },
   );
 
   const amount = amountField(
-    existing ? String(existing.amount_cents / 100).replace('.', ',') : '',
+    existing ? formatAmountInput(existing.amount_cents) : '',
   );
 
   // Payment: unpaid by default; the date appears when "Pagata" is on.
   const paidWrap = el('div');
   const paidToggle = segmented(
     [
-      { value: 'unpaid', label: 'Non pagata' },
-      { value: 'paid', label: 'Pagata' },
+      { value: 'unpaid', label: t('add.invoice.unpaid') },
+      { value: 'paid', label: t('add.invoice.paid') },
     ],
     existing && existing.payment_date ? 'paid' : 'unpaid',
     (v) => paymentHost.classList.toggle('hidden-block', v === 'unpaid'),
@@ -510,19 +506,20 @@ async function buildFatturaForm(existing, onSaved) {
   }
   paidWrap.append(paidToggle, paymentHost);
 
-  const fUtente = field('Utente', usersCtl);
-  const fEmissione = field('Data di emissione', issueDate);
-  const fNumero = field('Numero fattura', numberInput,
-    'Proposto automaticamente: progressivo per utente e anno.');
-  const fImporto = field('Importo', amount);
-  const fPagamento = field('Pagamento', paidWrap);
+  const fUtente = field(t('add.person'), usersCtl);
+  const fEmissione = field(t('add.invoice.issueDate'), issueDate);
+  const fNumero = field(t('add.invoice.number'), numberInput,
+    t('add.invoice.numberHint'));
+  const fImporto = field(t('add.amount'), amount);
+  const fPagamento = field(t('add.invoice.payment'), paidWrap);
   issueDate.input.addEventListener('change', () => fEmissione.clearError());
   amount.input.addEventListener('input', () => fImporto.clearError());
   paymentDate.input.addEventListener('change', () => fPagamento.clearError());
 
   const repeat = existing ? null : repeatControl();
 
-  const save = el('button', 'btn btn-primary', existing ? 'Salva modifiche' : 'Salva');
+  const save = el('button', 'btn btn-primary',
+    existing ? t('add.saveChanges') : t('common.save'));
   save.type = 'button';
   save.disabled = users.length === 0;
   guardedSave(save, async () => {
@@ -530,13 +527,15 @@ async function buildFatturaForm(existing, onSaved) {
     const number = Number(numberInput.value);
     const isPaid = paidWrap.querySelector('.segment.active').dataset.value === 'paid';
     const ok = validate([
-      [fUtente, !!state.userId, 'Seleziona l’utente.'],
-      [fNumero, Number.isInteger(number) && number > 0, 'Inserisci un numero fattura valido.'],
-      [fEmissione, !!issueDate.input.value, 'Seleziona la data di emissione.'],
-      [fImporto, cents !== null && cents > 0, 'Inserisci un importo maggiore di zero.'],
-      [fPagamento, !isPaid || !!paymentDate.input.value, 'Seleziona la data di pagamento.'],
+      [fUtente, !!state.userId, t('add.invoice.errorPerson')],
+      [fNumero, Number.isInteger(number) && number > 0,
+        t('add.invoice.errorNumber')],
+      [fEmissione, !!issueDate.input.value, t('add.invoice.errorIssueDate')],
+      [fImporto, cents !== null && cents > 0, t('add.error.amount')],
+      [fPagamento, !isPaid || !!paymentDate.input.value,
+        t('add.invoice.errorPaymentDate')],
       [repeat?.field, !repeat || repeat.validEnd(issueDate.input.value),
-        'La fine ripetizione deve essere successiva alla data di emissione.'],
+        t('add.error.endAfterIssue')],
     ]);
     if (!ok) return;
 
@@ -550,7 +549,7 @@ async function buildFatturaForm(existing, onSaved) {
         subject: subject.input.value.trim(),
         notes: notes.input.value.trim(),
       });
-      onSaved('Ricorrenza creata ✓');
+      onSaved(t('add.recurrenceCreated'));
       return;
     }
 
@@ -575,11 +574,11 @@ async function buildFatturaForm(existing, onSaved) {
     fUtente,
     fEmissione,
     fNumero,
-    field('Tipo di fattura', typeCtl),
+    field(t('add.invoice.type'), typeCtl),
     fImporto,
-    field('Soggetto', subject),
+    field(t('add.subject'), subject),
     fPagamento,
-    field('Note', notes),
+    field(t('common.notes'), notes),
   );
   if (repeat) card.append(repeat.field);
   card.append(save);
@@ -607,39 +606,40 @@ async function buildContrattoForm(existing, onSaved) {
   });
   const paymentDate = dateField(existing ? existing.payment_date : todayIso());
   const amount = amountField(
-    existing ? String(existing.amount_cents / 100).replace('.', ',') : '',
+    existing ? formatAmountInput(existing.amount_cents) : '',
   );
   const contractor = autocomplete({
-    placeholder: 'Contraente',
+    placeholder: t('add.contract.contractor'),
     value: existing ? existing.contractor : '',
     getSuggestions: (q) =>
       state.userId ? contractorsForUser(state.userId, q) : [],
   });
   const notes = autocomplete({
-    placeholder: 'Note',
+    placeholder: t('common.notes'),
     value: existing ? existing.notes : '',
     getSuggestions: (q) =>
       state.userId ? contractNotesForUser(state.userId, q) : [],
   });
 
-  const fUtente = field('Utente', usersCtl);
-  const fData = field('Data di pagamento', paymentDate);
-  const fImporto = field('Importo', amount);
+  const fUtente = field(t('add.person'), usersCtl);
+  const fData = field(t('add.contract.paymentDate'), paymentDate);
+  const fImporto = field(t('add.amount'), amount);
   paymentDate.input.addEventListener('change', () => fData.clearError());
   amount.input.addEventListener('input', () => fImporto.clearError());
   const repeat = existing ? null : repeatControl();
 
-  const save = el('button', 'btn btn-primary', existing ? 'Salva modifiche' : 'Salva');
+  const save = el('button', 'btn btn-primary',
+    existing ? t('add.saveChanges') : t('common.save'));
   save.type = 'button';
   save.disabled = users.length === 0;
   guardedSave(save, async () => {
     const cents = amount.getCents();
     const ok = validate([
-      [fUtente, !!state.userId, 'Seleziona l’utente.'],
-      [fData, !!paymentDate.input.value, 'Seleziona la data di pagamento.'],
-      [fImporto, cents !== null && cents > 0, 'Inserisci un importo maggiore di zero.'],
+      [fUtente, !!state.userId, t('add.invoice.errorPerson')],
+      [fData, !!paymentDate.input.value, t('add.invoice.errorPaymentDate')],
+      [fImporto, cents !== null && cents > 0, t('add.error.amount')],
       [repeat?.field, !repeat || repeat.validEnd(paymentDate.input.value),
-        'La fine ripetizione deve essere successiva alla data di pagamento.'],
+        t('add.error.endAfterPayment')],
     ]);
     if (!ok) return;
 
@@ -650,7 +650,7 @@ async function buildContrattoForm(existing, onSaved) {
         contractor: contractor.input.value.trim(),
         notes: notes.input.value.trim(),
       });
-      onSaved('Ricorrenza creata ✓');
+      onSaved(t('add.recurrenceCreated'));
       return;
     }
 
@@ -671,8 +671,8 @@ async function buildContrattoForm(existing, onSaved) {
     fUtente,
     fData,
     fImporto,
-    field('Contraente', contractor),
-    field('Note', notes),
+    field(t('add.contract.contractor'), contractor),
+    field(t('common.notes'), notes),
   );
   if (repeat) card.append(repeat.field);
   card.append(save);

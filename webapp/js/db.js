@@ -12,6 +12,7 @@
 
 import { uuid } from './util.js';
 import { APP_ID } from './config.js';
+import { t } from './i18n.js';
 
 // `categories` precedes `transactions` so a category created offline is
 // pushed before the movements that reference it in the same sync batch.
@@ -20,10 +21,8 @@ export const TABLES = [
 ];
 
 const DB_NAME = APP_ID;
-const DB_VERSION = 3;
+const DB_VERSION = 1;
 const BUDGET_INDEX = 'budget_id';
-// Partition key of the budget that existed before multi-budget support.
-const LEGACY_KEY = 'local';
 
 let dbPromise = null;
 let contextPromise = null;
@@ -35,8 +34,11 @@ function requestToPromise(request) {
   });
 }
 
-// v2 -> v3. Everything runs on plain IndexedDB requests: awaiting anything
-// else inside a versionchange transaction would let it commit underneath us.
+// Everything here runs on plain IndexedDB requests: awaiting anything else
+// inside a versionchange transaction would let it commit underneath us.
+//
+// One version, so far. When a second one is needed, branch on `oldVersion`
+// and leave the v0 path — a fresh install — creating everything outright.
 function upgrade(db, tx, oldVersion) {
   for (const table of TABLES) {
     const s = db.objectStoreNames.contains(table)
@@ -52,43 +54,6 @@ function upgrade(db, tx, oldVersion) {
   if (!db.objectStoreNames.contains('budgets')) {
     db.createObjectStore('budgets', { keyPath: 'key' });
   }
-  if (oldVersion === 0) return; // fresh install: no data, no budget yet
-
-  // An existing install already holds one budget's data. Adopt it under the
-  // legacy key; it has no access code yet, which the app reports as such.
-  tx.objectStore('budgets').put({
-    key: LEGACY_KEY,
-    remote_uid: null,
-    remote_id: null,
-    name: 'Bilancio Familiare',
-    base_url: location.origin,
-    token: null,
-    role: 'editor',
-    added_at: new Date().toISOString(),
-  });
-  for (const table of TABLES) {
-    const s = tx.objectStore(table);
-    const cursor = s.openCursor();
-    cursor.onsuccess = () => {
-      const c = cursor.result;
-      if (!c) return;
-      if (!c.value.budget_id) {
-        c.update({ ...c.value, budget_id: LEGACY_KEY });
-      }
-      c.continue();
-    };
-  }
-  // Every meta key except the device identity describes one budget.
-  const meta = tx.objectStore('meta');
-  const all = meta.getAll();
-  all.onsuccess = () => {
-    for (const row of all.result) {
-      if (row.key === 'device_id' || row.key.startsWith('b:')) continue;
-      meta.delete(row.key);
-      meta.put({ key: `b:${LEGACY_KEY}:${row.key}`, value: row.value });
-    }
-    meta.put({ key: 'active_budget', value: LEGACY_KEY });
-  };
 }
 
 function openDb() {
@@ -248,10 +213,10 @@ export async function getById(table, id) {
 // Local write: marks the row pending until the server acknowledges it.
 export async function putLocal(table, row) {
   const { key, budget } = await context();
-  if (!key) throw new Error('nessun bilancio attivo');
+  if (!key) throw new Error(t('error.noActiveBudget'));
   // Structural guard: a read-only device must never accumulate work the
   // server will refuse, whatever a view forgot to disable.
-  if (budget.role !== 'editor') throw new Error('bilancio in sola lettura');
+  if (budget.role !== 'editor') throw new Error(t('error.readOnlyBudget'));
   const flagged = { ...row, budget_id: key, _pending: 1 };
   delete flagged._conflict;
   await requestToPromise((await store(table, 'readwrite')).put(flagged));

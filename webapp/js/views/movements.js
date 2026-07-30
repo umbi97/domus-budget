@@ -1,6 +1,6 @@
-// Interfaccia 2 — Movimenti: per-type lists (Entrate/Uscite default),
-// newest-first, adaptive filter sheet, removable filter chips,
-// summary strip, tap-to-edit, soft-delete with undo.
+// Movements: per-type lists (income/expenses by default), newest-first,
+// adaptive filter sheet, removable filter chips, summary strip,
+// tap-to-edit, soft-delete with undo.
 
 import { getLive, putLocal, canEdit } from '../db.js';
 import { requestSync } from '../sync.js';
@@ -8,8 +8,9 @@ import { getTaxonomy, getCategoryMeta } from '../taxonomy.js';
 import { el, segmented, openSheet, field } from '../components.js';
 import { buildRecordForm } from './add.js';
 import {
-  formatMoney, formatDate, formatDateLong, nowIso, toast,
+  formatMoney, formatDate, formatDateLong, nowIso, toast, escapeHtml,
 } from '../util.js';
+import { t, currencySymbol } from '../i18n.js';
 
 // Session state: current list + per-type filters and sorting.
 const state = {
@@ -46,9 +47,9 @@ function resetVisible() {
 }
 
 const LIST_OPTIONS = [
-  { value: 'movimento', label: 'Entrate/Uscite' },
-  { value: 'fattura', label: 'Fatture' },
-  { value: 'contratto', label: 'Contratti' },
+  { value: 'movimento', label: t('movements.tab.transactions') },
+  { value: 'fattura', label: t('movements.tab.invoices') },
+  { value: 'contratto', label: t('movements.tab.contracts') },
 ];
 
 const TABLE_FOR = {
@@ -91,11 +92,11 @@ export async function renderMovements(container) {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"' +
     ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<path d="M22 4H2l8 9.5V19l4 2v-7.5L22 4z"/></svg>';
-  filterBtn.title = 'Filtri';
+  filterBtn.title = t('movements.filters');
   const activeFilters = currentFilterChips(users);
   filterBtn.setAttribute('aria-label', activeFilters.length
-    ? `Filtri, ${activeFilters.length} attivi`
-    : 'Filtri');
+    ? t('movements.filtersActive', { count: activeFilters.length })
+    : t('movements.filters'));
   if (activeFilters.length) {
     const badge = el('span', 'filter-badge', String(activeFilters.length));
     badge.setAttribute('aria-hidden', 'true');
@@ -112,7 +113,7 @@ export async function renderMovements(container) {
     for (const { key, label } of activeFilters) {
       const chip = el('button', 'chip chip-small selected chip-removable', label);
       chip.type = 'button';
-      chip.setAttribute('aria-label', `Rimuovi filtro: ${label}`);
+      chip.setAttribute('aria-label', t('movements.removeFilter', { label }));
       chip.addEventListener('click', () => {
         delete state.filters[state.list][key];
         resetVisible();
@@ -139,16 +140,19 @@ export async function renderMovements(container) {
     const sign = state.list === 'movimento' && r.direction === 'expense' ? -1 : 1;
     return sum + sign * r.amount_cents;
   }, 0);
-  const totalLabel = state.list === 'movimento' ? 'Saldo' : 'Totale';
+  const totalLabel = state.list === 'movimento'
+    ? t('stats.balance') : t('movements.total');
   const left = el('span');
   left.innerHTML =
-    `${filtered.length} element${filtered.length === 1 ? 'o' : 'i'}` +
-    ` · ${totalLabel} <strong>${formatMoney(total)}</strong>`;
+    `${escapeHtml(t('movements.count', { count: filtered.length }))}`
+    + ` · ${escapeHtml(totalLabel)} <strong>${formatMoney(total)}</strong>`;
   const sortSel = el('select', 'input sort-select');
-  sortSel.setAttribute('aria-label', 'Ordinamento');
+  sortSel.setAttribute('aria-label', t('movements.sortLabel'));
   for (const [value, label] of [
-    ['date-desc', 'Più recenti'], ['date-asc', 'Meno recenti'],
-    ['amount-desc', 'Importo ↓'], ['amount-asc', 'Importo ↑'],
+    ['date-desc', t('movements.sort.dateDesc')],
+    ['date-asc', t('movements.sort.dateAsc')],
+    ['amount-desc', t('movements.sort.amountDesc')],
+    ['amount-asc', t('movements.sort.amountAsc')],
   ]) {
     const opt = el('option', '', label);
     opt.value = value;
@@ -169,11 +173,11 @@ export async function renderMovements(container) {
     const empty = el('div', 'empty-state');
     empty.innerHTML = '<div class="empty-icon" aria-hidden="true">🗂️</div>';
     if (activeFilters.length) {
-      empty.append(document.createTextNode(
-        'Nessun elemento corrisponde ai filtri attivi.'));
+      empty.append(document.createTextNode(t('movements.noneMatching')));
       const clearWrap = el('div');
       clearWrap.style.marginTop = '14px';
-      const clearBtn = el('button', 'btn btn-secondary', 'Azzera filtri');
+      const clearBtn = el('button', 'btn btn-secondary',
+        t('movements.clearFilters'));
       clearBtn.type = 'button';
       clearBtn.addEventListener('click', () => {
         state.filters[state.list] = {};
@@ -183,7 +187,7 @@ export async function renderMovements(container) {
       clearWrap.append(clearBtn);
       empty.append(clearWrap);
     } else {
-      empty.append(document.createTextNode('Nessun elemento trovato.'));
+      empty.append(document.createTextNode(t('movements.noneAtAll')));
     }
     container.append(empty);
     return;
@@ -192,7 +196,7 @@ export async function renderMovements(container) {
   const listHost = el('div');
   const footer = el('div', 'list-footer');
   const footerInfo = el('span', 'muted small');
-  const moreBtn = el('button', 'btn btn-secondary', 'Mostra altri');
+  const moreBtn = el('button', 'btn btn-secondary', t('movements.showMore'));
   moreBtn.type = 'button';
   footer.append(footerInfo, moreBtn);
   const sentinel = el('div');
@@ -224,7 +228,9 @@ export async function renderMovements(container) {
       footer.remove();
       listObserver?.disconnect();
     } else {
-      footerInfo.textContent = `Mostrati ${rendered} di ${filtered.length}`;
+      footerInfo.textContent = t('movements.shownOf', {
+        shown: rendered, total: filtered.length,
+      });
     }
   };
   moreBtn.addEventListener('click', () => renderMore(CHUNK));
@@ -266,33 +272,37 @@ function buildRowCard(row, userName, redraw) {
     amount.classList.add(row.direction);
   } else if (state.list === 'fattura') {
     icon.textContent = '🧾';
-    title.textContent = `Fattura ${row.number}/${row.year}` +
-      (row.subject ? ` — ${row.subject}` : '');
+    title.textContent = row.subject
+      ? t('movements.invoiceTitled',
+        { number: row.number, year: row.year, subject: row.subject })
+      : t('movements.invoiceTitle', { number: row.number, year: row.year });
     sub.textContent = [
       userName.get(row.user_id) || '?',
-      row.invoice_type === 'electronic' ? 'Elettronica' : 'Manuale',
-      `emessa ${formatDate(row.issue_date)}`,
-      row.payment_date ? `pagata ${formatDate(row.payment_date)}` : null,
+      t(`movements.invoiceType.${row.invoice_type}`),
+      t('movements.issuedOn', { date: formatDate(row.issue_date) }),
+      row.payment_date
+        ? t('movements.paidOn', { date: formatDate(row.payment_date) })
+        : null,
     ].filter(Boolean).join(' · ');
     amount.textContent = formatMoney(row.amount_cents);
     amount.classList.add('income');
     if (!row.payment_date) {
-      right.append(badge('Non pagata', 'unpaid'));
+      right.append(badge(t('movements.unpaid'), 'unpaid'));
     }
   } else {
     icon.textContent = '📄';
-    title.textContent = row.contractor || 'Contratto';
+    title.textContent = row.contractor || t('recordType.contract');
     sub.textContent = [userName.get(row.user_id) || '?', row.notes]
       .filter(Boolean).join(' · ');
     amount.textContent = formatMoney(row.amount_cents);
     amount.classList.add('income');
   }
 
-  if (isRecurring(row)) sub.textContent += ' · ricorrente';
+  if (isRecurring(row)) sub.textContent += ` · ${t('movements.recurring')}`;
 
   right.prepend(amount);
-  if (row._conflict) right.append(badge('⚠ Numero già usato', 'conflict'));
-  else if (row._pending) right.append(badge('In attesa', 'pending'));
+  if (row._conflict) right.append(badge(t('movements.numberTaken'), 'conflict'));
+  else if (row._pending) right.append(badge(t('movements.pending'), 'pending'));
 
   card.append(icon, main, right);
   if (!editable) {
@@ -324,20 +334,18 @@ async function openEditSheet(row, redraw) {
   const content = el('div');
   if (row._conflict === 'invoice_number_conflict') {
     content.append(Object.assign(el('div', 'banner'), {
-      textContent:
-        'Questo numero di fattura è già stato usato per lo stesso utente e anno. ' +
-        'Modifica il numero e salva di nuovo.',
+      textContent: t('movements.conflictBanner'),
     }));
   }
-  const sheet = openSheet('Modifica', content);
+  const sheet = openSheet(t('movements.editTitle'), content);
   const form = await buildRecordForm(state.list, row, () => {
     sheet.close();
-    toast('Modifica salvata ✓');
+    toast(t('movements.saved'));
     redraw();
   });
   content.append(form);
 
-  const del = el('button', 'btn btn-danger', 'Elimina');
+  const del = el('button', 'btn btn-danger', t('common.delete'));
   del.type = 'button';
   del.style.width = '100%';
   del.style.marginTop = '10px';
@@ -347,8 +355,8 @@ async function openEditSheet(row, redraw) {
     await putLocal(TABLE_FOR[state.list], tombstone);
     requestSync();
     redraw();
-    toast('Eliminato', 'ok', {
-      label: 'Annulla',
+    toast(t('movements.deleted'), 'ok', {
+      label: t('common.undo'),
       fn: async () => {
         await putLocal(TABLE_FOR[state.list], {
           ...row, deleted: 0, updated_at: nowIso(),
@@ -401,20 +409,22 @@ function currentFilterChips(users) {
   const f = state.filters[state.list];
   const userName = (id) => users.find((u) => u.id === id)?.name || '?';
   const defs = {
-    dateFrom: (v) => `dal ${formatDate(v)}`,
-    dateTo: (v) => `al ${formatDate(v)}`,
-    direction: (v) => (v === 'income' ? 'Entrate' : 'Uscite'),
+    dateFrom: (v) => t('movements.chip.from', { date: formatDate(v) }),
+    dateTo: (v) => t('movements.chip.to', { date: formatDate(v) }),
+    direction: (v) => t(v === 'income' ? 'stats.income' : 'stats.expenses'),
     category: (v) => v,
     subcategory: (v) => v,
-    subject: (v) => `Soggetto: ${v}`,
-    contractor: (v) => `Contraente: ${v}`,
+    subject: (v) => t('movements.chip.subject', { value: v }),
+    contractor: (v) => t('movements.chip.contractor', { value: v }),
     userId: (v) => userName(v),
-    year: (v) => `Anno ${v}`,
-    number: (v) => `N. ${v}`,
-    invoiceType: (v) => (v === 'electronic' ? 'Elettronica' : 'Manuale'),
-    paidState: (v) => (v === 'paid' ? 'Pagate' : 'Non pagate'),
-    amountMin: (v) => `≥ ${v} €`,
-    amountMax: (v) => `≤ ${v} €`,
+    year: (v) => t('movements.chip.year', { value: v }),
+    number: (v) => t('movements.chip.number', { value: v }),
+    invoiceType: (v) => t(`movements.invoiceType.${v}`),
+    paidState: (v) => t(v === 'paid'
+      ? 'movements.filter.paid' : 'movements.filter.unpaid'),
+    // The symbol comes from the active currency, not a hardcoded euro.
+    amountMin: (v) => `${t('movements.chip.min', { value: v })} ${currencySymbol}`,
+    amountMax: (v) => `${t('movements.chip.max', { value: v })} ${currencySymbol}`,
     text: (v) => `"${v}"`,
   };
   return Object.entries(f)
@@ -459,35 +469,41 @@ function openFilterSheet(users, taxonomy, redraw) {
     wrap.append(from, to);
     controls.dateFrom = () => from.value;
     controls.dateTo = () => to.value;
-    content.append(field('Periodo (da / a)', wrap));
+    content.append(field(t('movements.filter.period'), wrap));
   };
   const addAmountRange = () => {
     const wrap = el('div', 'inline-fields');
     const min = el('input', 'input');
     min.type = 'number';
-    min.placeholder = 'min €';
+    min.placeholder = `${t('movements.filter.min')} ${currencySymbol}`;
     min.value = f.amountMin || '';
     const max = el('input', 'input');
     max.type = 'number';
-    max.placeholder = 'max €';
+    max.placeholder = `${t('movements.filter.max')} ${currencySymbol}`;
     max.value = f.amountMax || '';
     wrap.append(min, max);
     controls.amountMin = () => min.value;
     controls.amountMax = () => max.value;
-    content.append(field('Importo (min / max)', wrap));
+    content.append(field(t('movements.filter.amountRange'), wrap));
   };
-  const userOptions = [['', 'Tutti'], ...users.map((u) => [u.id, u.name])];
+  const all = t('movements.filter.all');
+  const userOptions = [['', all], ...users.map((u) => [u.id, u.name])];
 
   if (state.list === 'movimento') {
     addDateRange();
-    addSelect('direction', 'Tipo', [['', 'Tutti'], ['income', 'Entrate'], ['expense', 'Uscite']]);
-    const catSel = addSelect('category', 'Categoria',
-      [['', 'Tutte'], ...Object.keys(taxonomy).map((c) => [c, c])]);
-    const subSel = addSelect('subcategory', 'Sottocategoria', [['', 'Tutte']]);
+    addSelect('direction', t('movements.filter.kind'), [
+      ['', all],
+      ['income', t('stats.income')],
+      ['expense', t('stats.expenses')],
+    ]);
+    const catSel = addSelect('category', t('movements.filter.category'),
+      [['', all], ...Object.keys(taxonomy).map((c) => [c, c])]);
+    const subSel = addSelect('subcategory', t('movements.filter.subcategory'),
+      [['', all]]);
     const fillSubs = () => {
       const cat = catSel.value;
       subSel.innerHTML = '';
-      const opts = [['', 'Tutte'], ...(taxonomy[cat] || []).map((s) => [s, s])];
+      const opts = [['', all], ...(taxonomy[cat] || []).map((s) => [s, s])];
       for (const [value, label] of opts) {
         const opt = el('option', '', label);
         opt.value = value;
@@ -498,48 +514,56 @@ function openFilterSheet(users, taxonomy, redraw) {
     };
     fillSubs();
     catSel.addEventListener('change', fillSubs);
-    addSelect('userId', 'Utente', userOptions);
-    addInput('subject', 'Soggetto');
-    addInput('text', 'Testo nella descrizione');
+    addSelect('userId', t('movements.filter.person'), userOptions);
+    addInput('subject', t('movements.filter.subject'));
+    addInput('text', t('movements.filter.inDescription'));
     addAmountRange();
   } else if (state.list === 'fattura') {
     addSelect('userId', 'Utente', userOptions);
     const yearWrap = el('div', 'inline-fields');
     const year = el('input', 'input');
     year.type = 'number';
-    year.placeholder = 'Anno';
+    year.placeholder = t('movements.filter.year');
     year.value = f.year || '';
     const number = el('input', 'input');
     number.type = 'number';
-    number.placeholder = 'Numero';
+    number.placeholder = t('movements.filter.number');
     number.value = f.number || '';
     yearWrap.append(year, number);
     controls.year = () => year.value;
     controls.number = () => number.value;
-    content.append(field('Anno / Numero', yearWrap));
-    addSelect('invoiceType', 'Tipo', [['', 'Tutte'], ['electronic', 'Elettronica'], ['manual', 'Manuale']]);
+    content.append(field(t('movements.filter.yearNumber'), yearWrap));
+    addSelect('invoiceType', t('movements.filter.kind'), [
+      ['', all],
+      ['electronic', t('movements.invoiceType.electronic')],
+      ['manual', t('movements.invoiceType.manual')],
+    ]);
     addDateRange();
-    addSelect('paidState', 'Stato pagamento', [['', 'Tutte'], ['paid', 'Pagate'], ['unpaid', 'Non pagate']]);
-    addInput('subject', 'Soggetto');
-    addInput('text', 'Testo nelle note');
+    addSelect('paidState', t('movements.filter.paidState'), [
+      ['', all],
+      ['paid', t('movements.filter.paid')],
+      ['unpaid', t('movements.filter.unpaid')],
+    ]);
+    addInput('subject', t('movements.filter.subject'));
+    addInput('text', t('movements.filter.inNotes'));
     addAmountRange();
   } else {
     addSelect('userId', 'Utente', userOptions);
     addDateRange();
-    addInput('contractor', 'Contraente');
+    addInput('contractor', t('movements.filter.contractor'));
     addInput('text', 'Testo nelle note');
     addAmountRange();
   }
 
   const actions = el('div', 'form-actions');
-  const reset = el('button', 'btn btn-secondary', 'Azzera');
+  const reset = el('button', 'btn btn-secondary', t('movements.filter.reset'));
   reset.type = 'button';
-  const apply = el('button', 'btn btn-primary', 'Applica');
+  const apply = el('button', 'btn btn-primary', t('movements.filter.apply'));
   apply.type = 'button';
   actions.append(reset, apply);
   content.append(actions);
 
-  const sheet = openSheet('Filtri', content);
+  const sheet = openSheet(t('movements.filters'), content);
   reset.addEventListener('click', () => {
     state.filters[state.list] = {};
     resetVisible();

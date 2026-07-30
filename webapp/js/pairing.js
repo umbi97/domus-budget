@@ -5,7 +5,8 @@
 // where the server is, and the code — and the server answers with the rest.
 
 import { addBudget, updateBudget, deviceId } from './db.js';
-import { APP_ID } from './config.js';
+import { APP_ID, APP_NAME } from './config.js';
+import { t } from './i18n.js';
 
 // Accepts what a person types off a note: "192.168.1.50:8321",
 // "pc-casa.tailnet.ts.net", with or without scheme or trailing slash.
@@ -47,7 +48,7 @@ export class PairError extends Error {
 async function requestPairing(baseUrl, code, deviceName) {
   const base = normalizeBaseUrl(baseUrl);
   if (!base) {
-    throw new PairError('address', 'Indirizzo non valido.');
+    throw new PairError('address', t('pairing.invalidAddress'));
   }
   let response;
   try {
@@ -61,25 +62,24 @@ async function requestPairing(baseUrl, code, deviceName) {
       }),
     });
   } catch {
-    throw new PairError('unreachable',
-      'Server non raggiungibile a questo indirizzo.');
+    throw new PairError('unreachable', t('pairing.unreachable'));
   }
   if (response.status === 429) {
     const minutes = Math.max(
       1, Math.ceil(Number(response.headers.get('Retry-After') || 900) / 60));
     throw new PairError('rate',
-      `Troppi tentativi. Riprova fra ${minutes} minuti.`, minutes);
+      t('pairing.tooManyAttempts', { count: minutes }), minutes);
   }
   if (response.status === 401) {
     const reachable = await probeServer(base);
     throw reachable
-      ? new PairError('code', 'Codice non valido.')
+      ? new PairError('code', t('pairing.invalidCode'))
       : new PairError('address',
-        'A questo indirizzo non risponde Bilancio Familiare.');
+        t('pairing.notThisApp', { app: APP_NAME }));
   }
   if (!response.ok) {
     throw new PairError('unreachable',
-      `Il server ha risposto con un errore (${response.status}).`);
+      t('pairing.serverError', { status: response.status }));
   }
   const data = await response.json();
   return {
