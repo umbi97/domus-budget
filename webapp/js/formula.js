@@ -15,25 +15,42 @@ function isNumeric(ch) {
  * A numeric literal as typed -> a string Number() reads correctly.
  *
  * Both separators are accepted in either role, because people type what
- * their fingers know rather than what the app is set to. The rules:
+ * their fingers know rather than what the app is set to. Two rules, in
+ * order:
  *
- *  - The locale's decimal mark, when present, settles the question: it is
- *    the decimal point and every other separator is grouping.
- *  - Otherwise the separator present is doing one of two jobs. One
- *    occurrence followed by exactly three digits is grouping ("1,234");
- *    anything else is a decimal spelled the other way round ("12,50").
+ *  1. Both marks present: the rightmost is the decimal point. This holds in
+ *     every locale — no notation puts a grouping mark after the decimal one
+ *     — so "1,234.56" and "1.234,56" both read as 1234.56 whichever
+ *     language the app is in.
+ *  2. Only one mark present, so it is doing one of two jobs. If it is the
+ *     locale's decimal mark it is a decimal point. Otherwise it is grouping
+ *     when every group after it is exactly three digits ("1,234"), and a
+ *     decimal spelled the other way round when it is not ("12,50").
  *
- * That last rule is what keeps "1,234.56" from becoming 123456 — the bug
- * this replaces, which was silent: a hundredfold error with no complaint.
+ * The old code applied neither and read "1,234.56" as 123456 — a
+ * hundredfold error, accepted without a word. Anything genuinely malformed
+ * must stay malformed here so Number() rejects it and the field says so.
  */
 function normalizeNumber(raw) {
-  if (raw.includes(decimalSeparator)) {
-    return raw.split(groupSeparator).join('').split(decimalSeparator).join('.');
+  const lastDot = raw.lastIndexOf('.');
+  const lastComma = raw.lastIndexOf(',');
+
+  if (lastDot >= 0 && lastComma >= 0) {
+    const decimal = lastDot > lastComma ? '.' : ',';
+    const group = decimal === '.' ? ',' : '.';
+    return raw.split(group).join('').split(decimal).join('.');
   }
-  const other = decimalSeparator === '.' ? ',' : '.';
-  const parts = raw.split(other);
-  if (parts.length === 1) return raw;
-  const grouped = parts.slice(1).every((part) => /^\d{3}$/.test(part));
+
+  const sep = lastDot >= 0 ? '.' : (lastComma >= 0 ? ',' : null);
+  if (sep === null) return raw;
+
+  const parts = raw.split(sep);
+  if (sep === decimalSeparator) {
+    // More than one decimal point is not a number: leave it broken.
+    return parts.join('.');
+  }
+  const grouped = parts.length > 1
+    && parts.slice(1).every((part) => /^\d{3}$/.test(part));
   return grouped ? parts.join('') : parts.join('.');
 }
 

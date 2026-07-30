@@ -1,4 +1,4 @@
-// Recurrences: the edit sheet (shared by Impostazioni and the expiry notice)
+// Recurrences: the edit sheet (shared by Settings and the expiry notice)
 // and the notice itself.
 //
 // The sheet lives here rather than in settings.js so the notice can open
@@ -10,31 +10,34 @@ import { el, field, openSheet, dateField, amountField } from '../components.js';
 import {
   nowIso, todayIso, formatMoney, formatDate, addMonths, toast,
 } from '../util.js';
+import { formatAmountInput } from '../formula.js';
 import {
-  FREQUENCY_LABELS, nextOccurrence, lastOccurrence, needsRenewalReview,
+  frequencyLabel, nextOccurrence, lastOccurrence, needsRenewalReview,
   materializeDue,
 } from '../recurring.js';
 import {
   expiringRecurrences, snoozeRenewal, RENEWAL_ADVANCE_DAYS,
 } from '../renewals.js';
+import { t } from '../i18n.js';
 
-export const RECORD_TYPE_LABELS = {
-  transaction: 'Entrata/Uscita',
-  invoice: 'Fattura',
-  contract: 'Contratto',
-};
+export { frequencyLabel };
+
+export function recordTypeLabel(type) {
+  return t(`recordType.${type}`);
+}
 
 export function recurrenceTitle(rec, userName) {
-  const t = rec.template || {};
+  const tpl = rec.template || {};
   if (rec.record_type === 'transaction') {
-    return t.subject || t.description || `${t.category} · ${t.subcategory}`;
+    return tpl.subject || tpl.description
+      || `${tpl.category} · ${tpl.subcategory}`;
   }
   if (rec.record_type === 'invoice') {
-    return t.subject
-      ? `Fattura — ${t.subject}`
-      : `Fattura di ${userName.get(t.user_id) || '?'}`;
+    return tpl.subject
+      ? t('recurrence.invoiceTitled', { subject: tpl.subject })
+      : t('recurrence.invoiceOf', { name: userName.get(tpl.user_id) || '?' });
   }
-  return t.contractor || 'Contratto';
+  return tpl.contractor || t('recordType.contract');
 }
 
 // A recurrence is "expiring" when its end is due within the notice window.
@@ -56,23 +59,20 @@ export function openRecurrenceSheet(rec, userName, onChanged) {
   if (expiring) {
     const notice = el('div', 'banner');
     notice.textContent = last
-      ? `Ripetizione in scadenza: l’ultima occorrenza è il ${formatDate(last)}.`
-        + ' Prolunga la fine ripetizione oppure concludi la ricorrenza.'
-      : 'Questa ricorrenza non registrerà altre occorrenze.'
-        + ' Prolunga la fine ripetizione oppure concludila.';
+      ? t('recurrence.expiringWithDate', { date: formatDate(last) })
+      : t('recurrence.expiringNoDate');
     content.append(notice);
   }
   content.append(Object.assign(el('p', 'muted small'), {
-    textContent:
-      `${RECORD_TYPE_LABELS[rec.record_type]} · ${FREQUENCY_LABELS[rec.frequency]}`
-      + ` · dal ${formatDate(rec.start_date)}. Le modifiche valgono solo per le`
-      + ' occorrenze future; quelle già registrate non cambiano.',
+    textContent: t('recurrence.summary', {
+      type: recordTypeLabel(rec.record_type),
+      frequency: frequencyLabel(rec.frequency),
+      date: formatDate(rec.start_date),
+    }),
   }));
 
-  const amount = amountField(
-    String((rec.template?.amount_cents || 0) / 100).replace('.', ','),
-  );
-  const fImporto = field('Importo', amount);
+  const amount = amountField(formatAmountInput(rec.template?.amount_cents));
+  const fAmount = field(t('recurrence.amountLabel'), amount);
 
   // End date plus one-tap extensions: renewing is the common answer to the
   // notice, and it shouldn't require opening a date picker.
@@ -84,19 +84,21 @@ export function openRecurrenceSheet(rec, userName, onChanged) {
     b.type = 'button';
     b.addEventListener('click', () => {
       endDate.input.value = months === null ? '' : addMonths(extendFrom(), months);
-      fFine.clearError();
+      fEnd.clearError();
     });
     return b;
   };
   quickRow.append(
-    mkExtend('+6 mesi', 6), mkExtend('+1 anno', 12), mkExtend('Senza scadenza', null),
+    mkExtend(t('recurrence.extendMonths', { count: 6 }), 6),
+    mkExtend(t('recurrence.extendYear'), 12),
+    mkExtend(t('recurrence.noEnd'), null),
   );
   const endWrap = el('div');
   endWrap.append(endDate, quickRow);
   endWrap.input = endDate.input; // keeps the <label for> binding in field()
-  const fFine = field('Fine ripetizione (opzionale)', endWrap,
-    'Lascia vuoto per ripetere senza scadenza.');
-  content.append(fImporto, fFine);
+  const fEnd = field(t('recurrence.endLabel'), endWrap,
+    t('recurrence.endHint'));
+  content.append(fAmount, fEnd);
 
   const finish = async (message) => {
     requestSync();
@@ -106,17 +108,17 @@ export function openRecurrenceSheet(rec, userName, onChanged) {
     onChanged();
   };
 
-  const saveBtn = el('button', 'btn btn-primary', 'Salva');
+  const saveBtn = el('button', 'btn btn-primary', t('common.save'));
   saveBtn.type = 'button';
   saveBtn.addEventListener('click', async () => {
     const cents = amount.getCents();
     if (cents === null || cents <= 0) {
-      fImporto.setError('Inserisci un importo maggiore di zero.');
+      fAmount.setError(t('recurrence.amountPositive'));
       return;
     }
     const end = endDate.input.value || null;
     if (end && end < rec.start_date) {
-      fFine.setError('La fine deve essere successiva alla data di inizio.');
+      fEnd.setError(t('recurrence.endAfterStart'));
       return;
     }
     saveBtn.disabled = true;
@@ -127,12 +129,13 @@ export function openRecurrenceSheet(rec, userName, onChanged) {
       updated_at: nowIso(),
       device_id: await deviceId(),
     });
-    await finish('Ricorrenza aggiornata ✓');
+    await finish(t('recurrence.updated'));
   });
   content.append(saveBtn);
 
-  const toggleBtn = el('button', 'btn btn-secondary',
-    rec.active ? (atEnd ? 'Concludi ricorrenza' : 'Sospendi') : 'Riattiva');
+  const toggleBtn = el('button', 'btn btn-secondary', rec.active
+    ? (atEnd ? t('recurrence.close') : t('recurrence.suspend'))
+    : t('recurrence.resume'));
   toggleBtn.type = 'button';
   toggleBtn.style.marginTop = '8px';
   toggleBtn.addEventListener('click', async () => {
@@ -148,12 +151,12 @@ export function openRecurrenceSheet(rec, userName, onChanged) {
     });
     // Deactivating is synced, so the notice clears on every device at once.
     await finish(rec.active
-      ? (atEnd ? 'Ricorrenza conclusa ✓' : 'Ricorrenza sospesa ✓')
-      : 'Ricorrenza riattivata ✓');
+      ? (atEnd ? t('recurrence.closed') : t('recurrence.suspended'))
+      : t('recurrence.resumed'));
   });
   content.append(toggleBtn);
 
-  const deleteBtn = el('button', 'btn btn-danger', 'Elimina ricorrenza');
+  const deleteBtn = el('button', 'btn btn-danger', t('recurrence.delete'));
   deleteBtn.type = 'button';
   deleteBtn.style.marginTop = '8px';
   deleteBtn.addEventListener('click', async () => {
@@ -164,13 +167,13 @@ export function openRecurrenceSheet(rec, userName, onChanged) {
       updated_at: nowIso(),
       device_id: await deviceId(),
     });
-    await finish('Ricorrenza eliminata ✓');
+    await finish(t('recurrence.deleted'));
   });
   content.append(deleteBtn, Object.assign(el('p', 'muted small'), {
-    textContent: 'I movimenti già registrati non verranno eliminati.',
+    textContent: t('recurrence.deleteNote'),
   }));
 
-  const sheet = openSheet('Ricorrenza', content);
+  const sheet = openSheet(t('recurrence.sheetTitle'), content);
 }
 
 // --- expiry notice ---------------------------------------------------------------
@@ -193,26 +196,27 @@ export async function buildRenewalBanner(onChanged) {
   const userName = new Map(users.map((u) => [u.id, u.name]));
 
   const banner = el('div', 'banner');
-  banner.append(el('div', 'banner-title', expiring.length === 1
-    ? 'Una ripetizione sta per terminare'
-    : `${expiring.length} ripetizioni stanno per terminare`));
+  banner.append(el('div', 'banner-title',
+    t('recurrence.notice.title', { count: expiring.length })));
 
   for (const rec of expiring.slice(0, MAX_NOTICE_ITEMS)) {
     const last = lastOccurrence(rec);
     const item = el('div', 'banner-item');
     item.append(el('div', '', [
       recurrenceTitle(rec, userName),
-      FREQUENCY_LABELS[rec.frequency],
+      frequencyLabel(rec.frequency),
       formatMoney(rec.template?.amount_cents),
-      last ? `ultima occorrenza il ${formatDate(last)}` : 'nessuna occorrenza rimasta',
+      last
+        ? t('recurrence.notice.lastOn', { date: formatDate(last) })
+        : t('recurrence.notice.noneLeft'),
     ].join(' · ')));
 
     const actions = el('div', 'banner-actions');
-    const review = el('button', 'btn banner-btn', 'Rivedi');
+    const review = el('button', 'btn banner-btn', t('recurrence.notice.review'));
     review.type = 'button';
     review.addEventListener('click', () =>
       openRecurrenceSheet(rec, userName, onChanged));
-    const later = el('button', 'btn banner-btn', 'Più tardi');
+    const later = el('button', 'btn banner-btn', t('recurrence.notice.later'));
     later.type = 'button';
     later.addEventListener('click', async () => {
       await snoozeRenewal(rec.id);
@@ -225,9 +229,14 @@ export async function buildRenewalBanner(onChanged) {
 
   const rest = expiring.length - MAX_NOTICE_ITEMS;
   if (rest > 0) {
+    // Composed, not innerHTML: catalogue entries are plain text everywhere,
+    // so a translation can never smuggle markup in. The whole sentence is
+    // the link rather than a word inside it — one less thing to translate
+    // around.
     const more = el('div', 'banner-item');
-    more.innerHTML = `Altre ${rest} in `
-      + '<a href="#/settings">Impostazioni → Ricorrenze</a>.';
+    const link = el('a', '', t('recurrence.notice.more', { count: rest }));
+    link.href = '#/settings';
+    more.append(link);
     banner.append(more);
   }
   return banner;

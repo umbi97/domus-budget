@@ -1,17 +1,21 @@
-// Impostazioni: family members, categories, recurrences, sync status,
-// local data export.
+// Settings: budget, family members, categories, repetitions, language and
+// currency, sync status, local data export, and the way into the guide.
 
 import {
   getLive, getAll, putLocal, getMeta, deviceId, canEdit, activeBudget, TABLES,
 } from '../db.js';
 import { requestSync, syncNow } from '../sync.js';
-import { el, field, openSheet } from '../components.js';
+import { el, field, openSheet, segmented } from '../components.js';
 import { openBudgetSwitcher, openAttachCodeSheet } from './budgets.js';
 import { uuid, nowIso, todayIso, formatMoney, formatDate, toast } from '../util.js';
-import { getCategoryRows } from '../taxonomy.js';
-import { FREQUENCY_LABELS, nextOccurrence } from '../recurring.js';
 import {
-  RECORD_TYPE_LABELS, recurrenceTitle, openRecurrenceSheet, isExpiring,
+  t, LANGUAGES, CURRENCIES, getLanguage, getCurrency, setLanguage, setCurrency,
+} from '../i18n.js';
+import { getCategoryRows } from '../taxonomy.js';
+import { nextOccurrence } from '../recurring.js';
+import {
+  frequencyLabel, recordTypeLabel, recurrenceTitle, openRecurrenceSheet,
+  isExpiring,
 } from './recurrences.js';
 
 export async function renderSettings(container) {
@@ -23,7 +27,7 @@ export async function renderSettings(container) {
 
   // --- family members
   const usersCard = el('div', 'card');
-  usersCard.append(el('h2', 'card-title', 'Membri della famiglia'));
+  usersCard.append(el('h2', 'card-title', t('settings.members.title')));
 
   if (!editable) {
     usersCard.append(buildMembersList(users));
@@ -31,6 +35,8 @@ export async function renderSettings(container) {
       usersCard,
       await buildCategoriesCard(rerender, editable),
       await buildRecurrencesCard(rerender, users, editable),
+      buildPreferencesCard(),
+      buildHelpCard(),
       await buildSyncCard(rerender),
       buildBackupCard(),
     );
@@ -39,9 +45,7 @@ export async function renderSettings(container) {
 
   if (!users.length) {
     usersCard.append(Object.assign(el('p', 'muted small'), {
-      textContent:
-        'Aggiungi i membri che partecipano al bilancio. Serve almeno un membro ' +
-        'per registrare i movimenti.',
+      textContent: t('settings.members.empty'),
     }));
   }
 
@@ -49,16 +53,18 @@ export async function renderSettings(container) {
     const row = el('div', 'member-row');
     const input = el('input', 'input');
     input.value = user.name;
-    input.setAttribute('aria-label', `Nome del membro ${user.name}`);
-    const save = el('button', 'btn btn-secondary', 'Rinomina');
+    input.setAttribute('aria-label',
+      t('settings.members.nameAria', { name: user.name }));
+    const save = el('button', 'btn btn-secondary', t('common.rename'));
     save.type = 'button';
-    save.setAttribute('aria-label', `Rinomina ${user.name}`);
+    save.setAttribute('aria-label',
+      t('settings.members.renameAria', { name: user.name }));
     save.addEventListener('click', async () => {
       const name = input.value.trim();
       if (!name || name === user.name) return;
       await putLocal('users', { ...user, name, updated_at: nowIso() });
       requestSync();
-      toast('Nome aggiornato ✓');
+      toast(t('settings.members.renamed'));
     });
     row.append(input, save);
     usersCard.append(row);
@@ -67,9 +73,9 @@ export async function renderSettings(container) {
   const addRow = el('div', 'member-row');
   addRow.style.marginTop = '10px';
   const newName = el('input', 'input');
-  newName.placeholder = 'Nome del nuovo membro';
-  newName.setAttribute('aria-label', 'Nome del nuovo membro');
-  const addBtn = el('button', 'btn btn-primary', 'Aggiungi');
+  newName.placeholder = t('settings.members.newPlaceholder');
+  newName.setAttribute('aria-label', t('settings.members.newPlaceholder'));
+  const addBtn = el('button', 'btn btn-primary', t('common.add'));
   addBtn.type = 'button';
   const addUser = async () => {
     const name = newName.value.trim();
@@ -83,7 +89,7 @@ export async function renderSettings(container) {
       deleted: 0,
     });
     requestSync();
-    toast(`${name} aggiunto ✓`);
+    toast(t('settings.members.added', { name }));
     rerender();
   };
   addBtn.addEventListener('click', addUser);
@@ -97,18 +103,20 @@ export async function renderSettings(container) {
     usersCard,
     await buildCategoriesCard(rerender, editable),
     await buildRecurrencesCard(rerender, users, editable),
+    buildPreferencesCard(),
+    buildHelpCard(),
     await buildSyncCard(rerender),
     buildBackupCard(),
   );
 }
 
-// --- accesso --------------------------------------------------------------
+// --- access ---------------------------------------------------------------
 
 function buildMembersList(users) {
   const wrap = el('div');
   if (!users.length) {
     return Object.assign(el('p', 'muted small'),
-      { textContent: 'Nessun membro registrato in questo bilancio.' });
+      { textContent: t('settings.members.none') });
   }
   for (const user of users) {
     const row = el('div', 'row-card row-static');
@@ -121,17 +129,16 @@ function buildMembersList(users) {
 async function buildBudgetCard(editable) {
   const budget = await activeBudget();
   const card = el('div', 'card');
-  card.append(el('h2', 'card-title', 'Bilancio'));
+  card.append(el('h2', 'card-title', t('settings.budget.title')));
   const name = el('p');
   name.style.fontWeight = '700';
   // From a remote server: text, never markup.
-  name.textContent = budget.name || 'Bilancio';
+  name.textContent = budget.name || t('app.defaultBudgetName');
   const info = el('p', 'muted small');
+  const host = new URL(budget.base_url).host;
   info.textContent = editable
-    ? `${new URL(budget.base_url).host} · permesso di modifica.`
-    : `${new URL(budget.base_url).host} · sola lettura: puoi consultare tutto, `
-      + 'ma non registrare né modificare. I codici di accesso si generano sul '
-      + 'PC che ospita il bilancio.';
+    ? t('settings.budget.editor', { host })
+    : t('settings.budget.viewer', { host });
   card.append(name, info);
 
   // Without a code nothing leaves this device. Say so where it is noticed,
@@ -139,36 +146,95 @@ async function buildBudgetCard(editable) {
   if (!budget.token || budget.revoked) {
     const notice = el('div', 'banner');
     notice.textContent = budget.revoked
-      ? 'L\'accesso di questo dispositivo è stato revocato: i dati non vengono '
-        + 'più sincronizzati.'
-      : 'Questo bilancio non ha ancora un codice di accesso: i dati restano su '
-        + 'questo dispositivo e non vengono sincronizzati.';
-    const attach = el('button', 'btn btn-primary', 'Inserisci codice');
+      ? t('settings.budget.revoked')
+      : t('settings.budget.noCode');
+    const attach = el('button', 'btn btn-primary',
+      t('settings.budget.enterCode'));
     attach.type = 'button';
     attach.addEventListener('click', () => openAttachCodeSheet());
     card.append(notice, attach);
     return card;
   }
 
-  const switchBtn = el('button', 'btn btn-secondary', 'Cambia bilancio');
+  const switchBtn = el('button', 'btn btn-secondary',
+    t('settings.budget.switch'));
   switchBtn.type = 'button';
   switchBtn.addEventListener('click', openBudgetSwitcher);
   card.append(switchBtn);
   return card;
 }
 
-// --- sincronizzazione e backup --------------------------------------------
+// --- language and currency -------------------------------------------------
+// A device preference, not budget data — so it is offered to read-only
+// viewers too, and it is written to localStorage rather than through
+// putLocal, which would refuse the write. Both setters reload; see i18n.js.
+
+function buildPreferencesCard() {
+  const card = el('div', 'card');
+  card.append(
+    el('h2', 'card-title', t('settings.appearance.title')),
+    Object.assign(el('p', 'muted small'), {
+      textContent: t('settings.appearance.hint'),
+    }),
+  );
+
+  card.append(field(
+    t('settings.language.label'),
+    segmented(
+      LANGUAGES.map((entry) => ({ value: entry.code, label: entry.label })),
+      getLanguage(),
+      (code) => setLanguage(code),
+    ),
+  ));
+
+  const select = el('select', 'input');
+  for (const code of CURRENCIES) {
+    const option = document.createElement('option');
+    option.value = code;
+    // The code next to the symbol: "$" on its own does not say which dollar.
+    option.textContent = `${code} · ${symbolFor(code)}`;
+    if (code === getCurrency()) option.selected = true;
+    select.append(option);
+  }
+  select.addEventListener('change', () => setCurrency(select.value));
+  card.append(field(t('settings.currency.label'), select,
+    t('settings.currency.hint')));
+
+  return card;
+}
+
+function symbolFor(code) {
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency', currency: code, maximumFractionDigits: 0,
+  }).formatToParts(0).find((part) => part.type === 'currency')?.value || code;
+}
+
+function buildHelpCard() {
+  const card = el('div', 'card');
+  card.append(
+    el('h2', 'card-title', t('settings.help.title')),
+    Object.assign(el('p', 'muted small'), {
+      textContent: t('settings.help.body'),
+    }),
+  );
+  const open = el('a', 'btn btn-secondary', t('settings.help.open'));
+  open.href = '#/help';
+  card.append(open);
+  return card;
+}
+
+// --- syncing and backup ---------------------------------------------------
 
 async function buildSyncCard(rerender) {
   const card = el('div', 'card');
-  card.append(el('h2', 'card-title', 'Sincronizzazione'));
+  card.append(el('h2', 'card-title', t('settings.sync.title')));
   const lastSeq = await getMeta('last_seq', 0);
   const device = await deviceId();
   const info = el('p', 'muted small');
-  info.textContent =
-    `Dispositivo: ${device.slice(0, 8)} · Ultima sequenza ricevuta: ${lastSeq}. ` +
-    'I dati vengono sincronizzati automaticamente quando il server del bilancio è raggiungibile.';
-  const syncBtn = el('button', 'btn btn-secondary', 'Sincronizza ora');
+  info.textContent = t('settings.sync.info', {
+    device: device.slice(0, 8), seq: lastSeq,
+  });
+  const syncBtn = el('button', 'btn btn-secondary', t('settings.sync.now'));
   syncBtn.type = 'button';
   syncBtn.addEventListener('click', async () => {
     await syncNow();
@@ -180,14 +246,12 @@ async function buildSyncCard(rerender) {
 
 function buildBackupCard() {
   const card = el('div', 'card');
-  card.append(el('h2', 'card-title', 'Backup'));
+  card.append(el('h2', 'card-title', t('settings.backup.title')));
   card.append(Object.assign(el('p', 'muted small'), {
-    textContent:
-      'Scarica una copia dei dati del bilancio attivo in formato JSON. ' +
-      'Il database principale è il file SQLite sul PC che ospita il bilancio: ' +
-      'fanne una copia periodica.',
+    textContent: t('settings.backup.body'),
   }));
-  const exportBtn = el('button', 'btn btn-secondary', 'Esporta dati (JSON)');
+  const exportBtn = el('button', 'btn btn-secondary',
+    t('settings.backup.export'));
   exportBtn.type = 'button';
   exportBtn.addEventListener('click', async () => {
     const budget = await activeBudget();
@@ -200,7 +264,7 @@ function buildBackupCard() {
       { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `bilancio-backup-${nowIso().slice(0, 10)}.json`;
+    a.download = `${t('settings.backup.filename')}-${nowIso().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   });
@@ -208,7 +272,7 @@ function buildBackupCard() {
   return card;
 }
 
-// --- categorie ----------------------------------------------------------------
+// --- categories ------------------------------------------------------------
 
 // Rewrites every live transaction matched by `test` — and the templates of
 // transaction recurrences, so future occurrences follow — after a category
@@ -216,10 +280,10 @@ function buildBackupCard() {
 async function renameInRecords(test, patch) {
   const dev = await deviceId();
   let count = 0;
-  for (const t of await getLive('transactions')) {
-    if (!test(t)) continue;
+  for (const tx of await getLive('transactions')) {
+    if (!test(tx)) continue;
     await putLocal('transactions',
-      { ...t, ...patch, updated_at: nowIso(), device_id: dev });
+      { ...tx, ...patch, updated_at: nowIso(), device_id: dev });
     count += 1;
   }
   for (const r of await getLive('recurrences')) {
@@ -238,7 +302,7 @@ async function renameInRecords(test, patch) {
 
 async function buildCategoriesCard(rerender, editable) {
   const card = el('div', 'card');
-  card.append(el('h2', 'card-title', 'Categorie'));
+  card.append(el('h2', 'card-title', t('settings.categories.title')));
 
   const rows = await getCategoryRows();
   const synced = rows.length > 0 && rows[0].id !== null;
@@ -248,10 +312,10 @@ async function buildCategoriesCard(rerender, editable) {
       const icon = el('div', 'row-icon');
       icon.textContent = row.icon || '📁';
       const main = el('div', 'row-main');
-      const subs = row.subcategories.length;
       main.append(
         el('div', 'row-title', row.name),
-        el('div', 'row-sub', `${subs} sottocategori${subs === 1 ? 'a' : 'e'}`),
+        el('div', 'row-sub', t('settings.categories.count',
+          { count: row.subcategories.length })),
       );
       line.append(icon, main);
       card.append(line);
@@ -260,22 +324,18 @@ async function buildCategoriesCard(rerender, editable) {
   }
   if (!synced) {
     card.append(Object.assign(el('p', 'muted small'), {
-      textContent:
-        'Le categorie diventano modificabili dopo la prima sincronizzazione ' +
-        'con il server di casa.',
+      textContent: t('settings.categories.notSynced'),
     }));
     return card;
   }
 
   card.append(Object.assign(el('p', 'muted small'), {
-    textContent:
-      'Le modifiche valgono per tutta la famiglia. Rinominare una categoria ' +
-      'aggiorna anche i movimenti già registrati.',
+    textContent: t('settings.categories.hint'),
   }));
 
   const transactions = await getLive('transactions');
   const usageCount = (name, sub = null) => transactions.filter(
-    (t) => t.category === name && (sub === null || t.subcategory === sub),
+    (tx) => tx.category === name && (sub === null || tx.subcategory === sub),
   ).length;
 
   rows.forEach((row, index) => {
@@ -283,11 +343,10 @@ async function buildCategoriesCard(rerender, editable) {
     const icon = el('div', 'row-icon');
     icon.textContent = row.icon || '📁';
     const main = el('div', 'row-main');
-    const subs = row.subcategories.length;
     main.append(
       el('div', 'row-title', row.name),
-      el('div', 'row-sub',
-        `${subs} sottocategori${subs === 1 ? 'a' : 'e'}`),
+      el('div', 'row-sub', t('settings.categories.count',
+        { count: row.subcategories.length })),
     );
     const controls = el('div');
     controls.style.display = 'flex';
@@ -317,8 +376,10 @@ async function buildCategoriesCard(rerender, editable) {
       return b;
     };
     controls.append(
-      mkMove('▲', rows[index - 1], `Sposta ${row.name} più in alto`),
-      mkMove('▼', rows[index + 1], `Sposta ${row.name} più in basso`),
+      mkMove('▲', rows[index - 1],
+        t('settings.categories.moveUp', { name: row.name })),
+      mkMove('▼', rows[index + 1],
+        t('settings.categories.moveDown', { name: row.name })),
     );
     line.append(icon, main, controls);
     line.setAttribute('role', 'button');
@@ -337,15 +398,15 @@ async function buildCategoriesCard(rerender, editable) {
   const addRow = el('div', 'member-row');
   addRow.style.marginTop = '10px';
   const newName = el('input', 'input');
-  newName.placeholder = 'Nuova categoria';
-  newName.setAttribute('aria-label', 'Nome della nuova categoria');
-  const addBtn = el('button', 'btn btn-primary', 'Aggiungi');
+  newName.placeholder = t('settings.categories.newPlaceholder');
+  newName.setAttribute('aria-label', t('settings.categories.newAria'));
+  const addBtn = el('button', 'btn btn-primary', t('common.add'));
   addBtn.type = 'button';
   const addCategory = async () => {
     const name = newName.value.trim();
     if (!name) return;
     if (rows.some((r) => r.name === name)) {
-      toast('Esiste già una categoria con questo nome', 'err');
+      toast(t('settings.categories.duplicate'), 'err');
       return;
     }
     await putLocal('categories', {
@@ -360,7 +421,7 @@ async function buildCategoriesCard(rerender, editable) {
       deleted: 0,
     });
     requestSync();
-    toast(`${name} aggiunta ✓`);
+    toast(t('settings.categories.added', { name }));
     rerender();
   };
   addBtn.addEventListener('click', addCategory);
@@ -379,28 +440,29 @@ function openCategorySheet(row, allRows, usageCount, rerender) {
   nameInput.value = row.name;
   const iconInput = el('input', 'input');
   iconInput.value = row.icon || '';
-  const fName = field('Nome', nameInput);
-  const fIcon = field('Icona', iconInput, 'Un’emoji, es. 🏠');
+  const fName = field(t('common.name'), nameInput);
+  const fIcon = field(t('settings.categories.iconLabel'), iconInput,
+    t('settings.categories.iconHint'));
   content.append(fName, fIcon);
 
-  const saveBtn = el('button', 'btn btn-primary', 'Salva');
+  const saveBtn = el('button', 'btn btn-primary', t('common.save'));
   saveBtn.type = 'button';
   saveBtn.addEventListener('click', async () => {
     const newName = nameInput.value.trim();
     if (!newName) {
-      fName.setError('Il nome non può essere vuoto.');
+      fName.setError(t('settings.categories.nameEmpty'));
       return;
     }
     if (newName !== row.name
         && allRows.some((r) => r !== row && r.name === newName)) {
-      fName.setError('Esiste già una categoria con questo nome.');
+      fName.setError(t('settings.categories.duplicateInline'));
       return;
     }
     saveBtn.disabled = true;
     let touched = 0;
     if (newName !== row.name) {
       touched = await renameInRecords(
-        (t) => t.category === row.name, { category: newName },
+        (tx) => tx.category === row.name, { category: newName },
       );
     }
     await putLocal('categories', {
@@ -412,15 +474,15 @@ function openCategorySheet(row, allRows, usageCount, rerender) {
     });
     requestSync();
     toast(touched
-      ? `Categoria salvata · ${touched} movimenti aggiornati ✓`
-      : 'Categoria salvata ✓');
+      ? t('settings.categories.savedUpdated', { count: touched })
+      : t('settings.categories.saved'));
     sheet.close();
     rerender();
   });
   content.append(saveBtn);
 
   // --- subcategories
-  content.append(el('h3', 'card-title', 'Sottocategorie'));
+  content.append(el('h3', 'card-title', t('settings.subcategories.title')));
   const subHost = el('div');
   content.append(subHost);
 
@@ -430,38 +492,39 @@ function openCategorySheet(row, allRows, usageCount, rerender) {
       const line = el('div', 'member-row');
       const input = el('input', 'input');
       input.value = sub;
-      input.setAttribute('aria-label', `Sottocategoria ${sub}`);
-      const renameBtn = el('button', 'btn btn-secondary', 'Rinomina');
+      input.setAttribute('aria-label',
+        t('settings.subcategories.aria', { name: sub }));
+      const renameBtn = el('button', 'btn btn-secondary', t('common.rename'));
       renameBtn.type = 'button';
       renameBtn.addEventListener('click', async () => {
         const next = input.value.trim();
         if (!next || next === sub) return;
         if (row.subcategories.includes(next)) {
-          toast('Sottocategoria già presente', 'err');
+          toast(t('settings.subcategories.duplicate'), 'err');
           return;
         }
         const touched = await renameInRecords(
-          (t) => t.category === row.name && t.subcategory === sub,
+          (tx) => tx.category === row.name && tx.subcategory === sub,
           { subcategory: next },
         );
         row.subcategories = row.subcategories.map((s) => (s === sub ? next : s));
         await saveRow();
         toast(touched
-          ? `Sottocategoria salvata · ${touched} movimenti aggiornati ✓`
-          : 'Sottocategoria salvata ✓');
+          ? t('settings.subcategories.savedUpdated', { count: touched })
+          : t('settings.subcategories.saved'));
         drawSubs();
       });
-      const delBtn = el('button', 'btn btn-danger', 'Elimina');
+      const delBtn = el('button', 'btn btn-danger', t('common.delete'));
       delBtn.type = 'button';
       const used = usageCount(row.name, sub);
       if (used) {
         delBtn.disabled = true;
-        delBtn.title = `In uso in ${used} moviment${used === 1 ? 'o' : 'i'}`;
+        delBtn.title = t('settings.categories.inUse', { count: used });
       }
       delBtn.addEventListener('click', async () => {
         row.subcategories = row.subcategories.filter((s) => s !== sub);
         await saveRow();
-        toast('Sottocategoria eliminata ✓');
+        toast(t('settings.subcategories.deleted'));
         drawSubs();
       });
       line.append(input, renameBtn, delBtn);
@@ -471,20 +534,20 @@ function openCategorySheet(row, allRows, usageCount, rerender) {
     const addLine = el('div', 'member-row');
     addLine.style.marginTop = '10px';
     const newSub = el('input', 'input');
-    newSub.placeholder = 'Nuova sottocategoria';
-    newSub.setAttribute('aria-label', 'Nome della nuova sottocategoria');
-    const addBtn = el('button', 'btn btn-primary', 'Aggiungi');
+    newSub.placeholder = t('settings.subcategories.newPlaceholder');
+    newSub.setAttribute('aria-label', t('settings.subcategories.newAria'));
+    const addBtn = el('button', 'btn btn-primary', t('common.add'));
     addBtn.type = 'button';
     const addSub = async () => {
       const name = newSub.value.trim();
       if (!name) return;
       if (row.subcategories.includes(name)) {
-        toast('Sottocategoria già presente', 'err');
+        toast(t('settings.subcategories.duplicate'), 'err');
         return;
       }
       row.subcategories = [...row.subcategories, name];
       await saveRow();
-      toast(`${name} aggiunta ✓`);
+      toast(t('settings.subcategories.added', { name }));
       drawSubs();
     };
     addBtn.addEventListener('click', addSub);
@@ -507,15 +570,15 @@ function openCategorySheet(row, allRows, usageCount, rerender) {
   drawSubs();
 
   // --- delete category
-  const deleteBtn = el('button', 'btn btn-danger', 'Elimina categoria');
+  const deleteBtn = el('button', 'btn btn-danger',
+    t('settings.categories.delete'));
   deleteBtn.type = 'button';
   deleteBtn.style.marginTop = '16px';
   const usedTotal = usageCount(row.name);
   if (usedTotal) {
     deleteBtn.disabled = true;
     content.append(deleteBtn, Object.assign(el('p', 'muted small'), {
-      textContent: `In uso in ${usedTotal} moviment${usedTotal === 1 ? 'o' : 'i'}: `
-        + 'per eliminarla, sposta prima quei movimenti in un’altra categoria.',
+      textContent: t('settings.categories.inUseBlocked', { count: usedTotal }),
     }));
   } else {
     deleteBtn.addEventListener('click', async () => {
@@ -526,7 +589,7 @@ function openCategorySheet(row, allRows, usageCount, rerender) {
         device_id: await deviceId(),
       });
       requestSync();
-      toast('Categoria eliminata ✓');
+      toast(t('settings.categories.deleted'));
       sheet.close();
       rerender();
     });
@@ -536,20 +599,18 @@ function openCategorySheet(row, allRows, usageCount, rerender) {
   const sheet = openSheet(row.name, content, { onClose: rerender });
 }
 
-// --- ricorrenze ---------------------------------------------------------------
+// --- repetitions -----------------------------------------------------------
 // The edit sheet and the shared labels live in ./recurrences.js: the expiry
-// notice on the Inserisci view opens the very same sheet.
+// notice on the Add view opens the very same sheet.
 
 async function buildRecurrencesCard(rerender, users, editable) {
   const card = el('div', 'card');
-  card.append(el('h2', 'card-title', 'Ricorrenze'));
+  card.append(el('h2', 'card-title', t('settings.recurrences.title')));
 
   const recs = await getLive('recurrences');
   if (!recs.length) {
     card.append(Object.assign(el('p', 'muted small'), {
-      textContent:
-        'Nessuna ricorrenza attiva. Durante l’inserimento, imposta «Ripeti» ' +
-        'per registrare automaticamente affitto, abbonamenti e altre spese fisse.',
+      textContent: t('settings.recurrences.empty'),
     }));
     return card;
   }
@@ -566,20 +627,23 @@ async function buildRecurrencesCard(rerender, users, editable) {
     const main = el('div', 'row-main');
     const next = rec.active ? nextOccurrence(rec, today) : null;
     const status = !rec.active
-      ? 'sospesa'
+      ? t('settings.recurrences.paused')
       : next
-        ? `prossima: ${formatDate(next)}`
-        : 'terminata';
+        ? t('settings.recurrences.next', { date: formatDate(next) })
+        : t('settings.recurrences.ended');
     main.append(
       el('div', 'row-title', recurrenceTitle(rec, userName)),
       el('div', 'row-sub',
-        `${RECORD_TYPE_LABELS[rec.record_type]} · ${FREQUENCY_LABELS[rec.frequency]}`
+        `${recordTypeLabel(rec.record_type)} · ${frequencyLabel(rec.frequency)}`
         + ` · ${formatMoney(rec.template?.amount_cents)} · ${status}`),
     );
     line.append(icon, main);
-    // Same amber vocabulary as the notice on the Inserisci view.
+    // Same amber vocabulary as the notice on the Add view.
     const expiring = isExpiring(rec, today);
-    if (expiring) line.append(el('div', 'row-badge expiring', 'In scadenza'));
+    if (expiring) {
+      line.append(el('div', 'row-badge expiring',
+        t('settings.recurrences.expiring')));
+    }
     // Spent and suspended recurrences recede — unless they are the ones
     // waiting for a decision.
     if ((!rec.active || !next) && !expiring) line.style.opacity = '.6';

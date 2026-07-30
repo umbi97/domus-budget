@@ -10,12 +10,13 @@ import {
 import { requestSync } from './sync.js';
 import { nextInvoiceNumber } from './data.js';
 import { nowIso, todayIso, splitEqually, daysInMonth, addDays } from './util.js';
+import { t } from './i18n.js';
 
-export const FREQUENCY_LABELS = {
-  weekly: 'Ogni settimana',
-  monthly: 'Ogni mese',
-  annual: 'Ogni anno',
-};
+// A function rather than a map: the stored value is the identifier, the
+// label is looked up when it is about to be shown.
+export function frequencyLabel(frequency) {
+  return t(`frequency.${frequency}`);
+}
 
 export const TABLE_FOR = {
   transaction: 'transactions',
