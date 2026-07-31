@@ -412,6 +412,13 @@ export default {
   'settings.backup.export': 'Export data (JSON)',
   'settings.backup.filename': 'budget-backup',
 
+  // --- settings: about ---------------------------------------------------
+  'settings.about.title': 'About DOMUS',
+  'settings.about.body': 'Free and open-source software under the MIT licence. There is no account and no company behind it, and nothing about how you use it leaves your devices.',
+  'settings.about.repo': 'View the source on GitHub',
+  'settings.about.supportHint': 'DOMUS is free and stays that way: nothing is locked behind this, and the app will never ask again.',
+  'settings.about.support': 'Buy me a coffee',
+
   // --- help ------------------------------------------------------------
   'settings.help.title': 'Guide',
   'settings.help.body': 'How every screen works, and how to do the things you do often.',

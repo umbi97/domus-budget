@@ -167,6 +167,15 @@ privileged surface at all.
 See [CONTRIBUTING.md](CONTRIBUTING.md). The one rule that matters: any change
 under `webapp/` must bump `CACHE` in `webapp/sw.js`.
 
+## Support
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/umbymoscaq)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-ea4aaa?style=flat&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/umbi97)
+
+DOMUS is free and stays that way: no paid tier, no locked features, and nothing
+inside the app ever asks you for money. If it earned a place on your phone, you
+can offer a coffee — it is a thank-you, not a subscription.
+
 ## Security
 
 Found a vulnerability? Please report it privately — see

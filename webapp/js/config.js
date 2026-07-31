@@ -14,3 +14,10 @@
 
 export const APP_ID = 'domus';
 export const APP_NAME = 'DOMUS';
+
+// Where this build points for its source and for supporting the author. A fork
+// running on someone else's server changes them here — or empties SUPPORT_URL,
+// which drops the button and leaves the rest of the About card standing.
+// Neither is fetched: they are only ever the href of a link the user clicks.
+export const REPO_URL = 'https://github.com/umbi97/domus';
+export const SUPPORT_URL = 'https://buymeacoffee.com/umbymoscaq';

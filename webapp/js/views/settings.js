@@ -1,5 +1,6 @@
 // Settings: budget, family members, categories, repetitions, language and
-// currency, sync status, local data export, and the way into the guide.
+// currency, sync status, local data export, the way into the guide, and what
+// the app is.
 
 import {
   getLive, getAll, putLocal, getMeta, deviceId, canEdit, activeBudget, TABLES,
@@ -11,6 +12,7 @@ import { uuid, nowIso, todayIso, formatMoney, formatDate, toast } from '../util.
 import {
   t, LANGUAGES, CURRENCIES, getLanguage, getCurrency, setLanguage, setCurrency,
 } from '../i18n.js';
+import { REPO_URL, SUPPORT_URL } from '../config.js';
 import { getCategoryRows } from '../taxonomy.js';
 import { nextOccurrence } from '../recurring.js';
 import {
@@ -39,6 +41,7 @@ export async function renderSettings(container) {
       buildHelpCard(),
       await buildSyncCard(rerender),
       buildBackupCard(),
+      buildAboutCard(),
     );
     return;
   }
@@ -107,6 +110,7 @@ export async function renderSettings(container) {
     buildHelpCard(),
     await buildSyncCard(rerender),
     buildBackupCard(),
+    buildAboutCard(),
   );
 }
 
@@ -269,6 +273,43 @@ function buildBackupCard() {
     URL.revokeObjectURL(a.href);
   });
   card.append(exportBtn);
+  return card;
+}
+
+// --- about -----------------------------------------------------------------
+// The only place the app names anything outside itself. Both entries are plain
+// links: the server's CSP allows no third-party script or image, and following
+// one is a deliberate click, so a device that never taps them never speaks to
+// anyone but its own budget server.
+
+function externalLink(href, label) {
+  const link = el('a', 'btn btn-secondary', label);
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+function buildAboutCard() {
+  const card = el('div', 'card');
+  card.append(
+    el('h2', 'card-title', t('settings.about.title')),
+    Object.assign(el('p', 'muted small'), {
+      textContent: t('settings.about.body'),
+    }),
+    externalLink(REPO_URL, t('settings.about.repo')),
+  );
+
+  // Asking twice would be asking too much: one line, below everything else,
+  // and gone entirely from a build that cleared SUPPORT_URL.
+  if (SUPPORT_URL) {
+    card.append(
+      Object.assign(el('p', 'muted small'), {
+        textContent: t('settings.about.supportHint'),
+      }),
+      externalLink(SUPPORT_URL, t('settings.about.support')),
+    );
+  }
   return card;
 }
 

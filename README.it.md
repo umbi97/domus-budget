@@ -171,6 +171,16 @@ nessuna superficie privilegiata.
 Vedi [CONTRIBUTING.md](CONTRIBUTING.md). La regola che conta: ogni modifica
 sotto `webapp/` deve incrementare `CACHE` in `webapp/sw.js`.
 
+## Sostenere il progetto
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/umbymoscaq)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-ea4aaa?style=flat&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/umbi97)
+
+DOMUS è gratuito e resta così: nessuna versione a pagamento, nessuna funzione
+bloccata, e dentro l'app non c'è niente che ti chieda soldi. Se si è guadagnato
+un posto sul tuo telefono, puoi offrire un caffè — è un grazie, non un
+abbonamento.
+
 ## Licenza
 
 MIT — vedi [LICENSE](LICENSE).

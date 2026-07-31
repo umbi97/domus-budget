@@ -26,6 +26,10 @@ You will also want:
 - **Pillow**, only if you need to regenerate the icons with
   `python tools/make-icons.py`.
 
+Code is not the only way to help: a bug report with clear steps is worth as
+much, and if you would rather [buy a coffee](https://buymeacoffee.com/umbymoscaq),
+that works too.
+
 ## The one rule
 
 **Any change under `webapp/` must bump `CACHE` in `webapp/sw.js`, and any new
