@@ -86,7 +86,8 @@ Da fare una volta sola.
 
    - **Windows:** doppio clic su **`run_server.bat`**. Si apre una finestra nera
      che resta aperta: è il server in funzione, va lasciata lì (si può ridurre a
-     icona).
+     icona). Se l'antivirus mette il file in quarantena, vedi
+     [Se qualcosa non funziona](#se-qualcosa-non-funziona).
    - **Linux / macOS:** `./run_server.sh` dalla cartella del progetto.
 
    *Risultato atteso:* fra le righe compare
@@ -413,6 +414,7 @@ in attesa di sincronizzazione.
 | Dopo un aggiornamento si vedono solo intestazione e barra, il contenuto è vuoto | Un aggiornamento interrotto ha lasciato una versione incoerente sul dispositivo | Aspetta una decina di secondi: l'app si ripara e si ricarica da sola, senza perdere dati. Se insiste, su un computer: F12 → *Application* → *Service Workers* → *Unregister* → ricarica con Ctrl+Shift+R |
 | Una fattura ha l'etichetta **⚠ Numero già usato** | Due dispositivi offline hanno usato lo stesso numero | Aprila dalla lista *Movimenti* e cambia il numero |
 | `pip non è riconosciuto` | Python installato senza «Add Python to PATH» | Reinstalla Python spuntando quell'opzione |
+| L'antivirus mette in quarantena `run_server.bat` (Avast e AVG lo chiamano **IDP.generic**) | Un falso positivo di un'euristica di comportamento: il file avvia Python in ascolto sulla rete, ed è proprio lo schema che l'antivirus tiene d'occhio | Prima leggi il file: sono undici righe, tutte in chiaro. Poi ripristinalo dalla quarantena e aggiungi la cartella del progetto fra le eccezioni dell'antivirus |
 | Gli importi risultano sbagliati di cento volte | La lingua dell'app non corrisponde a come scrivi i numeri | *Impostazioni → Lingua e valuta*. Il campo importo legge sia `1.234,56` sia `1,234.56` in entrambe le lingue, ma un separatore da solo segue la lingua che hai scelto |
 
 ---

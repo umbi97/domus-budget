@@ -81,7 +81,8 @@ Once only.
 
    - **Windows:** double-click **`run_server.bat`**. A console window opens and
      stays open: that is the server running, leave it there (you can minimise
-     it).
+     it). If your antivirus quarantines the file, see
+     [Troubleshooting](#troubleshooting).
    - **Linux / macOS:** `./run_server.sh` from the project folder.
 
    *Expected:* among the lines, `Uvicorn running on http://0.0.0.0:8321`.
@@ -402,6 +403,7 @@ the device is never touched**, not even entries still waiting to sync.
 | After an update only the header and bar show, the content is empty | An interrupted update left an inconsistent version on the device | Wait ten seconds or so: the app repairs itself and reloads, without losing data. If it persists, on a computer: F12 → *Application* → *Service Workers* → *Unregister* → reload with Ctrl+Shift+R |
 | An invoice is labelled **⚠ Number already used** | Two offline devices used the same number | Open it from the *Movements* list and change the number |
 | `pip is not recognized` | Python installed without "Add Python to PATH" | Reinstall Python with that option ticked |
+| The antivirus quarantines `run_server.bat` (Avast and AVG call it **IDP.generic**) | A false positive from a behavioural heuristic: the file starts Python listening on the network, and that is the shape of thing it watches for | Read the file first — it is eleven lines, all of them in plain sight. Then restore it from the antivirus quarantine and add the project folder as an exception |
 | Amounts look wrong by a factor of 100 | The app's language does not match how you type numbers | *Settings → Language & currency*. The amount field reads `1,234.56` and `1.234,56` in either language, but a lone separator follows the language you have chosen |
 
 ---
