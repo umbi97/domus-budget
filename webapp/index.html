@@ -1,15 +1,42 @@
 <!DOCTYPE html>
-<!-- lang is corrected by the inline script below before the first paint;
+<!-- lang is corrected by js/boot.js before the first paint;
      "en" is the fallback the markup ships with. -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f766e">
-  <title>Household Ledger</title>
+  <!-- Category names and icons are free text that syncs from one device to
+       every other, and they reach innerHTML in the charts and chips. Each of
+       those sites escapes, and this is the second line: without
+       'unsafe-inline' in script-src, an onerror= that slipped through does
+       not run. No hashes to keep in step — js/boot.js is a real file.
+
+       The server sends the same policy as a header (CSP in server/main.py) and
+       that is the one that counts; this copy covers serving webapp/ some other
+       way. frame-ancestors is in the header only: a meta tag ignores it, so
+       listing it here would just log an error on every load.
+
+       connect-src has to stay open: a phone may follow budgets on several
+       servers, each an address only the user knows. -->
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self';
+    style-src 'self';
+    img-src 'self' data:;
+    connect-src *;
+    object-src 'none';
+    base-uri 'none';
+    form-action 'none'">
+  <!-- Matches the header's own background (--surface in css/style.css), so the
+       browser chrome continues the app rather than sitting on top of it. -->
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16233a">
+  <title>DOMUS</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <!-- iOS drops the alpha channel and composites on black, so this one is the
+       opaque full-bleed build, not the transparent-cornered squircle. -->
+  <link rel="apple-touch-icon" href="/icons/icon-180.png">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -21,7 +48,7 @@
       <h1 class="header-title">
         <button id="budget-switch" class="budget-switch" type="button"
                 aria-haspopup="dialog">
-          <span id="budget-name">Household Ledger</span>
+          <span id="budget-name">DOMUS</span>
           <span class="budget-caret" aria-hidden="true"></span>
         </button>
         <span id="budget-role" class="budget-role hidden-block"
@@ -47,69 +74,8 @@
       </a>
     </nav>
   </div>
-  <!-- Classic script, deliberately outside the module graph: it has to keep
-       working when that graph is what broke. It owns the service worker, so
-       an app that cannot start can still receive the update that fixes it. -->
-  <script>
-    (function () {
-      // The document language, before anything paints. i18n.js resolves the
-      // same preference by the same rules; this is only the head start, and
-      // a disagreement self-corrects the moment app.js runs.
-      try {
-        var stored = localStorage.getItem('lang');
-        if (stored === 'en' || stored === 'it') {
-          document.documentElement.lang = stored;
-        } else if ((navigator.language || '').toLowerCase().indexOf('it') === 0) {
-          document.documentElement.lang = 'it';
-        }
-      } catch (e) { /* storage blocked: the markup default stands */ }
-
-      if (!('serviceWorker' in navigator)) return;
-
-      // With no controller yet — first install, or the moment after a repair —
-      // this document already came straight from the network, so letting the
-      // new worker claim it changes nothing worth a reload.
-      var hadController = !!navigator.serviceWorker.controller;
-      var reloading = false;
-      navigator.serviceWorker.addEventListener('controllerchange', function () {
-        if (!hadController || reloading) return; // one reload, never a loop
-        reloading = true;
-        location.reload();
-      });
-      navigator.serviceWorker.register('/sw.js').catch(function () {});
-
-      // Last resort. If app.js has not reported for duty, the cached shell is
-      // inconsistent — most likely a mix of module versions, which does not
-      // fail gracefully: it fails to link and leaves a blank screen. Drop the
-      // caches and start over. IndexedDB is never touched, so the local
-      // replica and anything pending in it survive.
-      // Once per session: if the reload does not help, stop rather than spin.
-      setTimeout(function () {
-        if (window.__appBooted) return;
-        // Only a *cached* shell can be inconsistent. An uncontrolled load came
-        // from the network, so slowness there is slowness, not corruption —
-        // and on a phone on a bad connection a first load can well exceed this
-        // timer. If that load does leave a broken cache, the next launch is
-        // controlled and repairs it then.
-        if (!hadController) return;
-        // Offline the caches cannot be refilled: throwing them away would turn
-        // a broken app into an absent one. Wait for a launch with a network.
-        if (navigator.onLine === false) return;
-        if (sessionStorage.getItem('shell-repair')) return;
-        sessionStorage.setItem('shell-repair', '1');
-        navigator.serviceWorker.getRegistrations()
-          .then(function (regs) {
-            return Promise.all(regs.map(function (r) { return r.unregister(); }));
-          })
-          .then(function () { return caches.keys(); })
-          .then(function (keys) {
-            return Promise.all(keys.map(function (k) { return caches.delete(k); }));
-          })
-          .then(function () { location.reload(); })
-          .catch(function () {});
-      }, 8000);
-    }());
-  </script>
+  <!-- Classic, and loaded before the module graph on purpose: see js/boot.js. -->
+  <script src="/js/boot.js"></script>
   <script type="module" src="/js/app.js"></script>
 </body>
 </html>

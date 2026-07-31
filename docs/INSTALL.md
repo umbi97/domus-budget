@@ -13,7 +13,7 @@ commands and follow the instructions. If something does not add up, there is
 - [4. Install the app on phones](#4-install-the-app-on-phones)
 - [Access codes](#access-codes)
 - [Several budgets on one server](#several-budgets-on-one-server)
-- [Access from outside the house (optional)](#access-from-outside-the-house-optional)
+- [Access from outside the house](#access-from-outside-the-house)
 - [Backup](#backup)
 - [Updating](#updating)
 - [Troubleshooting](#troubleshooting)
@@ -33,11 +33,20 @@ commands and follow the instructions. If something does not add up, there is
 Tested on Windows. The Linux and macOS instructions below are provided and
 should work, but have seen less use.
 
+> **If you want the app to work offline, plan on doing
+> [Access from outside the house](#access-from-outside-the-house) too.**
+> Browsers only let a site install itself for offline use over **HTTPS**, and a
+> plain address like `http://192.168.1.50:8321` does not qualify — over that
+> address the app works while the server is reachable and stops working when it
+> is not. Tailscale gives you a real HTTPS address in about ten minutes and
+> costs nothing for a household. You can start with the plain address and add
+> it later; nothing is lost by trying it in that order.
+
 ## 1. Install the server
 
 Once only.
 
-1. **Get the project** into a folder, for example `Documents/household-ledger`.
+1. **Get the project** into a folder, for example `Documents/domus`.
 
 2. **Install what it needs.** Open a terminal in that folder and run:
 
@@ -98,22 +107,22 @@ So you do not have to remember to launch it after every reboot.
 
 **Windows** — open *Task Scheduler* → *Create Basic Task*:
 
-- **Name**: `Household Ledger`.
+- **Name**: `DOMUS`.
 - **Trigger**: *When I log on*.
 - **Action**: *Start a program* → *Browse* → select `run_server.bat` in the
   project folder.
 - "Run with highest privileges" is not needed; leave "Run only when user is
   logged on".
 
-**Linux (systemd)** — create `~/.config/systemd/user/household-ledger.service`:
+**Linux (systemd)** — create `~/.config/systemd/user/domus.service`:
 
 ```ini
 [Unit]
-Description=Household Ledger
+Description=DOMUS
 After=network.target
 
 [Service]
-WorkingDirectory=%h/household-ledger/server
+WorkingDirectory=%h/domus/server
 ExecStart=/usr/bin/python3 -m uvicorn main:app --host 0.0.0.0 --port 8321
 Restart=on-failure
 
@@ -121,7 +130,7 @@ Restart=on-failure
 WantedBy=default.target
 ```
 
-Then `systemctl --user enable --now household-ledger` and
+Then `systemctl --user enable --now domus` and
 `loginctl enable-linger $USER` so it survives logout.
 
 **macOS (launchd)** — put a plist in `~/Library/LaunchAgents/` running
@@ -161,10 +170,31 @@ e.g. `sudo ufw allow from 192.168.0.0/16 to any port 8321`.
    [step 1](#1-install-the-server). Entered once: from then on the app opens
    straight away.
 
-From that point the app opens from its icon like any other and **works
-offline**: entries made away from home stay on the phone (the header shows "N
-pending") and go out by themselves as soon as you are back on the home Wi-Fi
-with the server running.
+From that point the app opens from its icon like any other. Entries you make
+while the server is unreachable stay on the phone (the header shows "N
+pending") and go out by themselves as soon as it is back.
+
+### About working offline
+
+**Over a plain `http://192.168.…` address the app does not work offline** — it
+opens only while it can reach the server. That is a browser rule, not a choice
+this app makes: offline installation is only granted to sites served over
+**HTTPS**, plus `localhost`. On a plain address the browser does not even offer
+the machinery, so there is nothing to switch on.
+
+What that means in practice, on the plain address:
+
+| | Plain `http://192.168.…` | HTTPS (Tailscale) |
+|---|---|---|
+| Works at home, server on | yes | yes |
+| Opens with the server off, or away from home | **no** | yes |
+| Entries queue and sync later | yes, while it is open | yes |
+| Real "Install app" on Android | no, only a shortcut | yes |
+
+To get the offline behaviour, set up
+[Access from outside the house](#access-from-outside-the-house) and install the
+app from the `https://` address instead. It is the same app; only the address
+changes.
 
 ## Access codes
 
@@ -220,11 +250,19 @@ name in the header** → *Add budget*. That is also where you switch between
 them. Budgets can live on **different servers**: just give the right address
 along with the code.
 
-## Access from outside the house (optional)
+## Access from outside the house
 
-**Usually unnecessary.** Entries made away from home wait on the phone and sync
-by themselves when you get back. You only need this if you want a device to
-sync **from outside too**, or if someone never comes to the house.
+**Recommended, and worth the ten minutes.** Two things come out of this step,
+and the second one surprises people:
+
+1. Devices sync **from outside the house** too, rather than waiting until they
+   are back on the home Wi-Fi.
+2. The app gets an **HTTPS** address, which is what makes it
+   [work offline](#about-working-offline) and installable as a real app. On a
+   plain `http://192.168.…` address it cannot, whatever else you do.
+
+If you only ever use the app at home *and* do not mind it needing the server
+running to open, you can skip this. Everything else works without it.
 
 The answer is **Tailscale**: a small encrypted private network connecting only
 your own devices. The app is **never exposed to the internet**, no port is
@@ -246,7 +284,7 @@ today.
    ```
 
    Tailscale shows you the machine's address, something like
-   `https://ledger-pc.your-tailnet.ts.net`: that becomes **the only address to
+   `https://domus-pc.your-tailnet.ts.net`: that becomes **the only address to
    use**.
    - Do **not** use `tailscale funnel`: that would make the app public on the
      internet, the opposite of the point.
@@ -257,7 +295,7 @@ today.
    and join your network. (The free plan has a user limit — check it is enough
    for your household.)
 2. On their phone install the **Tailscale** app, log in, and leave it on.
-3. Open `https://ledger-pc.your-tailnet.ts.net` and install the web app (Add to
+3. Open `https://domus-pc.your-tailnet.ts.net` and install the web app (Add to
    Home Screen), just as for the phones at home.
 
 ### Install the app from one address only
@@ -314,7 +352,29 @@ is the authoritative one. A monthly copy to an external disk is a reasonable
 compromise.
 
 From *Settings → Backup* each device can also export the active budget to a
-JSON file, useful for reading the numbers elsewhere.
+JSON file, useful for reading the numbers elsewhere. That file is your whole
+budget in the clear — treat it like the `data/` folder, and do not leave a copy
+inside the project folder.
+
+### Keeping the data somewhere else
+
+By default `data/` sits inside the project folder, which means `git pull`
+during an [update](#updating) works alongside it and a reinstall of the app
+leaves it untouched. If you would rather keep it on another drive or a NAS
+share, set **`BUDGET_DATA_DIR`** to that path before starting the server, and
+everything — budgets and registry alike — is created and read there instead.
+
+```
+# Windows (in run_server.bat, before the uvicorn line)
+set BUDGET_DATA_DIR=D:\domus-data
+
+# Linux / macOS (in run_server.sh, or the systemd unit's Environment=)
+export BUDGET_DATA_DIR="$HOME/domus-data"
+```
+
+Set it *before the first run*, or move the existing `data/` folder to the new
+location yourself — nothing migrates on its own. It is the only environment
+variable the project reads.
 
 ## Updating
 

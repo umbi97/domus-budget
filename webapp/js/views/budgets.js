@@ -217,6 +217,15 @@ function confirmRemove(budget, onDone) {
 // there is nothing behind this one to go back to.
 export function renderOnboarding(container) {
   const wrap = el('div', 'onboarding');
+  // The one screen where the mark earns its place: it is what tells someone
+  // the address they are about to type belongs to this app. Reuses the icon
+  // already in the shell cache, so it costs no new file and no SHELL entry.
+  const mark = el('img', 'onboarding-mark');
+  mark.src = '/icons/icon.svg';
+  mark.alt = ''; // decorative: the title below names the app
+  mark.width = 72;
+  mark.height = 72;
+  wrap.append(mark);
   wrap.append(el('h2', 'onboarding-title', t('budgets.onboardingTitle')));
   const intro = el('p', 'muted');
   intro.textContent = t('budgets.onboardingIntro');

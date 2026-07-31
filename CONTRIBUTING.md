@@ -12,6 +12,20 @@ cd server && python -m uvicorn main:app --host 0.0.0.0 --port 8321
 `seed_demo.py` prints an access code. Use that rather than your own budget:
 nothing personal should ever end up in a screenshot or an issue.
 
+**Develop against `http://localhost:8321`, not the machine's LAN address.**
+`localhost` is a secure context and a bare `http://192.168.…` is not, so the
+service worker only registers on the former — on the LAN address there is no
+offline shell to test, and no cache to get wrong.
+
+You will also want:
+
+- **Node 22 or later** — for the two consistency checks and the JavaScript
+  tests. Nothing is installed; both use only what ships with Node.
+- **`pytest` and `httpx`** — for the Python tests: `pip install pytest httpx`.
+  They stay out of `server/requirements.txt`, which is what a *user* installs.
+- **Pillow**, only if you need to regenerate the icons with
+  `python tools/make-icons.py`.
+
 ## The one rule
 
 **Any change under `webapp/` must bump `CACHE` in `webapp/sw.js`, and any new
@@ -24,8 +38,8 @@ module next to an old one does not degrade gracefully. It fails to link, and
 nothing runs at all. A changed file that keeps the old `CACHE` name simply
 never reaches devices.
 
-`node tools/check-shell.mjs` verifies `SHELL` against what is on disk. Run it
-before opening a pull request.
+`node tools/check-shell.mjs` verifies `SHELL` against what is on disk, and runs
+in CI. Run it before opening a pull request.
 
 ## Text and translations
 
@@ -76,7 +90,24 @@ as English and that plural entries agree.
 
 ## Testing
 
-There is no automated test suite. Changes are verified by driving the app in a
-real browser against a demo budget. If you change anything touching amounts,
-check both languages and both separator spellings — `1,234.56` and `1.234,56`
-must produce the same stored value.
+```
+node tools/check-shell.mjs        # SHELL matches what is on disk
+node tools/check-i18n.mjs         # catalogues agree with English
+node --test "tests/js/*.test.mjs" # amount parsing, splitting, date maths
+python -m pytest tests/python -q  # sync validation, access codes, the API
+```
+
+All four run in CI on every pull request. Run them before opening one.
+
+The tests cover the parts where being wrong is expensive and invisible: the
+amount parser, the equal split of a shared expense, the month arithmetic
+recurrences ride on, and what `/api/sync` accepts. They are not a substitute
+for opening the app — **anything touching the interface still has to be driven
+in a real browser against a demo budget**, in both languages.
+
+If you change anything touching amounts, check both separator spellings by hand
+as well: `1,234.56` and `1.234,56` must produce the same stored value.
+
+There are no tests for the views, and adding a DOM harness would mean adding
+the first frontend dependency this project has. That trade has not been worth
+making so far.

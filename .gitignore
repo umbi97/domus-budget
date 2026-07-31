@@ -9,11 +9,30 @@ data/
 *.xlsx
 *.xlsm
 
+# The app's own JSON export (Settings -> Backup), which is the whole budget in
+# one file. Browsers save to Downloads, but testing a backup in the project
+# folder is an easy thing to do, and `git add -A` would take it. Matched by the
+# name the app gives it — *.json cannot be ignored wholesale, since the
+# manifest and the taxonomy are tracked.
+*-backup-*.json
+budget-backup*.json
+bilancio-backup*.json
+exports/
+
 # Python
 __pycache__/
 *.py[cod]
 .venv/
 venv/
+.pytest_cache/
+
+# Not used today: insurance against a future contributor adding one
+.env
+.env.*
+
+# Logs and data dumps
+*.log
+*.csv
 
 # Local agent / editor scratch, machine-specific
 CLAUDE.md

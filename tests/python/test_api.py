@@ -1,0 +1,155 @@
+"""The HTTP surface, end to end: pairing, auth, and the read-only role.
+
+These go through the real app rather than calling the functions underneath,
+because the thing worth protecting is the boundary — that a request cannot
+name a budget, and that a viewer token cannot write.
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+
+import db
+import main
+import registry
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    # Registry and budget files both under this test's own directory, so no
+    # test can see another's budgets — or the real ones.
+    monkeypatch.setattr(registry, "REGISTRY_PATH", tmp_path / "registry.db")
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(db, "BUDGETS_DIR", tmp_path / "budgets")
+    registry.init_registry()
+    # A fresh failure counter, or an earlier test's wrong codes count here.
+    main._pair_failures.clear()
+    return TestClient(main.app)
+
+
+def _pair(client, budget, role, name="phone"):
+    """Create a budget the way manage.py does, then pair a device with it."""
+    registry.create_budget(budget, budget.title())
+    db.init_budget_db(db.budget_db_path(budget))
+    code = registry.add_code(budget, name, role)
+    res = client.post("/api/pair", json={"code": code, "device_id": name,
+                                         "device_name": name})
+    assert res.status_code == 200, res.text
+    return res.json()["token"]
+
+
+def test_health_names_the_app_so_pairing_can_check_the_address(client):
+    res = client.get("/api/health")
+    assert res.status_code == 200
+    assert res.json() == {"status": "ok", "app": "domus"}
+
+
+def test_health_needs_no_token(client):
+    assert client.get("/api/health").status_code == 200
+
+
+def test_sync_without_a_token_is_refused(client):
+    res = client.post("/api/sync", json={"device_id": "d", "last_seq": 0,
+                                         "changes": []})
+    assert res.status_code == 401
+
+
+def test_sync_with_a_made_up_token_is_refused(client):
+    res = client.post("/api/sync", json={"device_id": "d", "last_seq": 0,
+                                         "changes": []},
+                      headers={"Authorization": "Bearer nonsense"})
+    assert res.status_code == 401
+
+
+def test_a_bad_code_does_not_pair(client):
+    registry.create_budget("home", "Home")
+    registry.add_code("home", "phone", "editor")
+    res = client.post("/api/pair", json={"code": "AAAAAAAA"})
+    assert res.status_code == 401
+
+
+def test_an_editor_can_write(client):
+    token = _pair(client, "home", "editor")
+    res = client.post("/api/sync", headers={"Authorization": f"Bearer {token}"},
+                      json={"device_id": "d", "last_seq": 0, "changes": [
+                          {"table": "users",
+                           "row": {"id": "u1", "name": "Alex", "deleted": 0,
+                                   "updated_at": "2026-01-01T00:00:00Z"}}]})
+    assert res.status_code == 200
+    assert res.json()["results"][0]["status"] == "applied"
+
+
+def test_a_viewer_cannot_write(client):
+    token = _pair(client, "home", "viewer")
+    res = client.post("/api/sync", headers={"Authorization": f"Bearer {token}"},
+                      json={"device_id": "d", "last_seq": 0, "changes": [
+                          {"table": "users",
+                           "row": {"id": "u1", "name": "Alex", "deleted": 0,
+                                   "updated_at": "2026-01-01T00:00:00Z"}}]})
+    # Refused outright, or accepted as a no-op — but the row must not land.
+    if res.status_code == 200:
+        assert res.json()["results"][0]["status"] != "applied"
+    else:
+        assert res.status_code == 403
+
+
+def test_a_viewer_can_still_read(client):
+    token = _pair(client, "home", "viewer")
+    res = client.post("/api/sync", headers={"Authorization": f"Bearer {token}"},
+                      json={"device_id": "d", "last_seq": 0, "changes": []})
+    assert res.status_code == 200
+    assert "changes" in res.json()
+
+
+def test_a_token_reaches_only_its_own_budget(client):
+    """There is no request field that names a budget, so this is the whole
+    isolation story: what one token can see, and that it is not the other's."""
+    mine = _pair(client, "home", "editor", "mine")
+    theirs = _pair(client, "mum", "editor", "theirs")
+
+    client.post("/api/sync", headers={"Authorization": f"Bearer {mine}"},
+                json={"device_id": "d", "last_seq": 0, "changes": [
+                    {"table": "users",
+                     "row": {"id": "secret", "name": "Alex", "deleted": 0,
+                             "updated_at": "2026-01-01T00:00:00Z"}}]})
+
+    res = client.post("/api/sync", headers={"Authorization": f"Bearer {theirs}"},
+                      json={"device_id": "d2", "last_seq": 0, "changes": []})
+    assert res.status_code == 200
+    ids = [c["row"]["id"] for c in res.json()["changes"]]
+    assert "secret" not in ids
+
+
+def test_a_poisoned_row_does_not_discard_the_rest_of_the_batch(client):
+    """The regression that motivated the type checks: an unbindable value used
+    to raise inside the loop, so the commit never happened and the good rows in
+    the same request vanished with it."""
+    token = _pair(client, "home", "editor")
+    res = client.post("/api/sync", headers={"Authorization": f"Bearer {token}"},
+                      json={"device_id": "d", "last_seq": 0, "changes": [
+                          {"table": "users",
+                           "row": {"id": "good", "name": "Alex", "deleted": 0,
+                                   "updated_at": "2026-01-01T00:00:00Z"}},
+                          {"table": "categories",
+                           "row": {"id": "bad", "name": "Food", "icon": {},
+                                   "sort_order": 0, "subcategories": [],
+                                   "deleted": 0,
+                                   "updated_at": "2026-01-01T00:00:00Z"}},
+                      ]})
+    assert res.status_code == 200, res.text
+    by_id = {r["id"]: r for r in res.json()["results"]}
+    assert by_id["good"]["status"] == "applied"
+    assert by_id["bad"]["status"] != "applied"
+
+    # And the good row really is there on the next pull.
+    res2 = client.post("/api/sync", headers={"Authorization": f"Bearer {token}"},
+                       json={"device_id": "other", "last_seq": 0, "changes": []})
+    assert "good" in [c["row"]["id"] for c in res2.json()["changes"]]
+
+
+def test_repeated_wrong_codes_are_rate_limited(client):
+    registry.create_budget("home", "Home")
+    registry.add_code("home", "phone", "editor")
+    codes = [f"BBBBBBB{c}" for c in "ABCDEFGH"]
+    statuses = [client.post("/api/pair", json={"code": c}).status_code
+                for c in codes]
+    assert 429 in statuses, f"expected a 429 among {statuses}"

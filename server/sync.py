@@ -48,6 +48,30 @@ JSON_FIELDS = {
 
 META_FIELDS = ("device_id", "created_at", "updated_at", "deleted")
 
+# Every field above that lands in a TEXT column. These used to be unchecked:
+# _upsert binds whatever arrives straight to sqlite3, so a value that is not a
+# string, bytes, int, float or None raised InterfaceError *inside* the loop —
+# an unhandled 500 that never reached conn.commit(), silently discarding every
+# other change batched into the same request. Checking the type here turns that
+# into one rejected row and a batch that still lands.
+TEXT_FIELDS = {
+    "users": ("name",),
+    "categories": ("name", "icon"),
+    "transactions": ("date", "direction", "subject", "description",
+                     "category", "subcategory"),
+    "invoices": ("user_id", "invoice_type", "issue_date", "subject",
+                 "payment_date", "notes"),
+    "contracts": ("user_id", "payment_date", "contractor", "notes"),
+    "recurrences": ("record_type", "frequency", "start_date", "end_date",
+                    "resume_date"),
+}
+
+# Generous next to anything anyone types into a budget, small enough that one
+# device cannot grow the SQLite file without limit. The JSON cap covers
+# `subcategories` and `template`, which are lists and dicts of unbounded size.
+MAX_TEXT_LEN = 2000
+MAX_JSON_LEN = 64 * 1024
+
 
 class ValidationError(Exception):
     pass
@@ -58,6 +82,20 @@ def _require(condition: bool, message: str) -> None:
         raise ValidationError(message)
 
 
+def _validate_text_fields(table: str, row: dict) -> None:
+    """Type and length of everything bound to a TEXT column."""
+    for field in TEXT_FIELDS.get(table, ()):
+        value = row.get(field)
+        if value is None:
+            continue  # nullable columns; the required ones are checked below
+        _require(isinstance(value, str), f"invalid {field}")
+        _require(len(value) <= MAX_TEXT_LEN, f"{field} too long")
+    for field in JSON_FIELDS.get(table, ()):
+        if field in row:
+            _require(len(json.dumps(row[field], default=str)) <= MAX_JSON_LEN,
+                     f"{field} too long")
+
+
 def validate_row(table: str, row: dict) -> None:
     _require(isinstance(row.get("id"), str) and row["id"], "missing id")
     _require(isinstance(row.get("updated_at"), str) and row["updated_at"],
@@ -66,6 +104,8 @@ def validate_row(table: str, row: dict) -> None:
 
     if row.get("deleted") == 1:
         return  # tombstones only need identity + timestamp
+
+    _validate_text_fields(table, row)
 
     if table == "users":
         _require(bool(str(row.get("name", "")).strip()), "missing name")
@@ -105,7 +145,11 @@ def validate_row(table: str, row: dict) -> None:
         shares = row.get("shares")
         _require(isinstance(shares, list) and len(shares) > 0,
                  "missing shares")
-        _require(all(isinstance(s.get("share_cents"), int) and s.get("user_id")
+        # `s` is checked for dict-ness first: .get on anything else raises
+        # AttributeError, which is a 500 rather than a rejected row.
+        _require(all(isinstance(s, dict)
+                     and isinstance(s.get("share_cents"), int)
+                     and isinstance(s.get("user_id"), str) and s["user_id"]
                      for s in shares), "invalid share entry")
         _require(sum(s["share_cents"] for s in shares) == row["amount_cents"],
                  "shares do not sum to amount")

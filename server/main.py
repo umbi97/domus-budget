@@ -24,14 +24,14 @@ from sync import handle_sync
 WEBAPP_DIR = Path(__file__).resolve().parent.parent / "webapp"
 
 # --- app identity -------------------------------------------------------
-# PLACEHOLDER NAME: pick the real one before publishing. Three spellings have
-# to agree and none of them can import the others, so change them together:
+# Three spellings have to agree and none of them can import the others, so
+# change them together:
 #   - APP_ID here, returned by /api/health
 #   - APP_ID in webapp/js/config.js, which compares the two so the pairing
 #     screen can tell "wrong address" from "wrong code"
 #   - the CACHE prefix in webapp/sw.js
-APP_ID = "household-ledger"
-APP_NAME = "Household Ledger"
+APP_ID = "domus"
+APP_NAME = "DOMUS"
 
 app = FastAPI(title=APP_NAME, docs_url=None, redoc_url=None)
 
@@ -50,6 +50,38 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+# Category names and icons are free text that syncs to every device and ends up
+# in innerHTML. Each of those places escapes; this is the second line, so that
+# something which slipped through does not execute.
+#
+# webapp/index.html carries the same policy in a <meta>, which covers serving
+# the folder with something other than this server. The header is still worth
+# sending: frame-ancestors is *ignored* in a meta tag, so only this delivery can
+# actually refuse to be framed.
+#
+# connect-src has to stay open — a phone may follow budgets on several servers,
+# at addresses only its owner knows.
+CSP = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self'; "
+    "img-src 'self' data:; "
+    "connect-src *; "
+    "object-src 'none'; "
+    "base-uri 'none'; "
+    "form-action 'none'; "
+    "frame-ancestors 'none'"
+)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("Content-Security-Policy", CSP)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    return response
 
 # --- brute-force protection ---------------------------------------------
 # Access codes are short enough to be worth guessing, so failed pairings are

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Household Ledger - start the server (Linux, macOS).
+# DOMUS - start the server (Linux, macOS).
 # First time:  pip install -r server/requirements.txt
 #
 # 0.0.0.0 so phones on the home Wi-Fi can reach it.

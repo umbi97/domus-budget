@@ -137,7 +137,9 @@ export function chipSelect({ options, multi = false, value, onChange }) {
     const chip = el('button', 'chip');
     chip.type = 'button';
     chip.dataset.value = opt.value;
-    chip.innerHTML = `${opt.icon ? `<span class="chip-icon">${opt.icon}</span>` : ''}${escapeHtml(opt.label)}`;
+    // Both halves are escaped: an icon is free text typed in Settings, not a
+    // picked emoji, and it syncs to every device.
+    chip.innerHTML = `${opt.icon ? `<span class="chip-icon">${escapeHtml(opt.icon)}</span>` : ''}${escapeHtml(opt.label)}`;
     chip.addEventListener('click', () => {
       if (multi) {
         selected.has(opt.value) ? selected.delete(opt.value) : selected.add(opt.value);

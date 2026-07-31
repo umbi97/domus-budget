@@ -1,6 +1,11 @@
-/* Design system: "the well-kept ledger".
+/* Design system: "under your roof".
    Mobile-first, bottom nav; sidebar layout from 900px.
-   Light/dark via prefers-color-scheme. */
+   Light/dark via prefers-color-scheme.
+
+   The accent is the brand navy. The other two brand colours stay in the icon:
+   gold is 1.8:1 on white and --accent is used as text, and in the dark scheme
+   gold collides with --warn and the sage with --income — an accent you can
+   mistake for "warning" or "income" is a bug in a money app, not a taste. */
 
 :root {
   --bg: #f4f5f7;
@@ -9,8 +14,8 @@
   --text: #1a202c;
   --text-dim: #5b6879; /* 5.2:1 on --bg, 4.97:1 on --surface-2 (AA small text) */
   --border: #e2e8f0;
-  --accent: #0f766e;
-  --accent-soft: #ccfbf1;
+  --accent: #1b3a6b; /* 11.3:1 on --surface, 10.3:1 on --bg, 9.9:1 on --surface-2 */
+  --accent-soft: #e4eaf6;
   --accent-contrast: #ffffff;
   --income: #15803d;
   --income-soft: #dcfce7;
@@ -25,15 +30,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1419;
-    --surface: #1a2129;
-    --surface-2: #232c36;
-    --text: #e7edf3;
-    --text-dim: #8fa1b3;
-    --border: #2c3742;
-    --accent: #2dd4bf;
-    --accent-soft: #123f3a;
-    --accent-contrast: #06211e;
+    --bg: #0d1626;
+    --surface: #16233a;
+    --surface-2: #1f2f4a;
+    --text: #e9eef6;
+    --text-dim: #93a5bd; /* 7.2:1 on --bg, 6.3:1 on --surface, 5.3:1 on --surface-2 (AA small text) */
+    --border: #2b3c58;
+    --accent: #a9c7f5; /* 10.5:1 on --bg, 9.1:1 on --surface, 7.8:1 on --surface-2 */
+    --accent-soft: #1e3357;
+    --accent-contrast: #0b1220; /* 10.9:1 on --accent */
     --income: #4ade80;
     --income-soft: #14331f;
     --expense: #f87171;
@@ -901,6 +906,7 @@ body {
 
 /* First run: a full view, not a modal — there is nothing behind it. */
 .onboarding { max-width: 420px; margin: 0 auto; padding-top: 8px; }
+.onboarding-mark { display: block; margin: 4px auto 14px; border-radius: 16px; }
 .onboarding-title { margin: 0 0 8px; font-size: 1.05rem; font-weight: 700; }
 .onboarding .muted { margin-bottom: 18px; }
 

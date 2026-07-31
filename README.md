@@ -1,4 +1,11 @@
-# Household Ledger
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/domus-logo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/domus-logo.png">
+    <img src="docs/brand/domus-logo.png" width="340"
+         alt="DOMUS — your home budget, under your roof.">
+  </picture>
+</p>
 
 *[Leggi in italiano](README.it.md)*
 
@@ -16,6 +23,10 @@ Available in English and Italian, switchable in Settings.
   <img src="docs/screenshots/movements.png" alt="The movements list" width="240">
   <img src="docs/screenshots/stats.png" alt="Statistics" width="240">
 </p>
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Settings" width="240">
+  <img src="docs/screenshots/help.png" alt="The built-in guide, which works offline" width="240">
+</p>
 
 ## Why this rather than any budgeting app
 
@@ -31,7 +42,11 @@ Available in English and Italian, switchable in Settings.
   between them from the header.
 - **Offline is the normal case, not a failure.** Every device holds a complete
   copy of the data: you can record the shopping at the till with no signal, and
-  syncing happens by itself when you get home.
+  syncing happens by itself when you get home. This one needs the app served
+  over **HTTPS** — browsers only let a site install itself for offline use on a
+  secure address, and a plain `http://192.168.…` is not one.
+  [Tailscale](docs/INSTALL.md#access-from-outside-the-house) gives you a real
+  certificate in about ten minutes; the install guide walks through it.
 - **Built for a household, not one person.** An expense can belong to several
   people: the amount is split into shares, and per-person statistics use those.
   Categories are shared by everyone.
@@ -52,12 +67,12 @@ Available in English and Italian, switchable in Settings.
 
 ## Compared with a cloud budgeting app
 
-|  | Household Ledger | Typical cloud budgeting app |
+|  | DOMUS | Typical cloud budgeting app |
 |---|---|---|
 | Where the data lives | On your own machine, one SQLite file per budget | On the provider's servers |
 | Access | A code you generate, revocable | Mandatory account with the provider |
 | Cost | None | Subscription or advertising |
-| Offline use | Complete, including entry | Absent or read-only |
+| Offline use | Complete, including entry (over HTTPS) | Absent or read-only |
 | Shared household budget | Included, with per-person shares | Often paid |
 | Several separate budgets | Included, with per-budget permissions | Often paid |
 | Taking your data elsewhere | SQLite file + JSON export | Varies |
@@ -77,9 +92,12 @@ Worth knowing before you download it:
   holds a complete copy of the budget: revoking its code stops its access from
   that moment on, but erases nothing remotely. Give one only to someone who may
   see those numbers.
-- **Away from home**, syncing needs
-  [Tailscale](docs/INSTALL.md#access-from-outside-the-house-optional); otherwise
-  changes wait on the phone until you are back.
+- **Offline needs HTTPS.** On a plain `http://192.168.…` address the app works
+  perfectly while the server is reachable, but the browser will not let it
+  install itself for offline use, so away from home it will not open at all.
+  Setting up [Tailscale](docs/INSTALL.md#access-from-outside-the-house) fixes
+  both this and syncing from outside; it is the recommended setup, and the
+  install guide covers it step by step.
 - **It installs from the browser** as a web app: there is no app store.
 - **Tested on Windows**, with Linux and macOS instructions provided but less
   exercised.
@@ -88,7 +106,7 @@ Worth knowing before you download it:
 
 ```
 git clone <this repository>
-cd household-ledger
+cd domus
 pip install -r server/requirements.txt
 
 python server/seed_demo.py          # a demo budget with invented data
@@ -148,6 +166,12 @@ privileged surface at all.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). The one rule that matters: any change
 under `webapp/` must bump `CACHE` in `webapp/sw.js`.
+
+## Security
+
+Found a vulnerability? Please report it privately — see
+[SECURITY.md](SECURITY.md), which also sets out what the design does and does
+not protect you from.
 
 ## Licence
 

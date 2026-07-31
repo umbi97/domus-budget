@@ -2,9 +2,14 @@
 // Specs follow the dataviz method: thin marks, 4px rounded data-ends,
 // 2px lines, 2px surface gaps/rings, hairline solid grid, tooltips,
 // validated categorical palette with fixed slot order.
+//
+// `grid`, `axis`, `muted`, `surface` and `context` below mirror tokens in
+// css/style.css by hand — SVG presentation attributes cannot read CSS custom
+// properties. Retheming the stylesheet without editing these leaves the charts
+// drawing on a surface that is no longer there.
 
 import { t } from './i18n.js';
-import { formatPercent } from './util.js';
+import { escapeHtml, formatPercent } from './util.js';
 
 const LIGHT = {
   slots: ['#2a78d6', '#14a06f', '#eda100', '#008300',
@@ -26,12 +31,12 @@ const DARK = {
   income: '#199e70',
   expense: '#e66767',
   line: '#3987e5',
-  grid: '#26303a',
-  axis: '#39444f',
-  muted: '#8fa1b3', // matches dark --text-dim; 6.12:1 on surface
+  grid: '#26344f',
+  axis: '#3a4a68',
+  muted: '#93a5bd', // matches dark --text-dim; 6.26:1 on surface
   ink: '#ffffff',
-  surface: '#1a2129',
-  context: '#8fa1b3',
+  surface: '#16233a',
+  context: '#93a5bd',
 };
 
 export function palette() {
@@ -61,6 +66,9 @@ function tip() {
   return tipEl;
 }
 
+// `html` is written as markup, so every interpolated value must already be
+// escaped by the caller. Category names and icons reach these tooltips, and
+// both are free text that syncs from one device to all the others.
 export function showTip(event, html) {
   const t = tip();
   t.innerHTML = html;
@@ -153,8 +161,8 @@ export function pairedBars(buckets, fmt) {
           opacity: b.incomplete ? 0.55 : 1,
         });
         hoverable(path, () =>
-          `<strong>${b.label}</strong><br>` +
-          `${t(kind === 'income' ? 'stats.income' : 'stats.expenses')}: `
+          `<strong>${escapeHtml(b.label)}</strong><br>` +
+          `${escapeHtml(t(kind === 'income' ? 'stats.income' : 'stats.expenses'))}: `
           + `${fmt.value(value)}`);
         svg.append(path);
       }
@@ -188,7 +196,8 @@ export function pairedBars(buckets, fmt) {
     });
     const dot = svgEl('circle', { cx: p.x, cy: p.y, r: 4, fill: P.line });
     hoverable(dot, () =>
-      `<strong>${p.b.label}</strong><br>Saldo: ${fmt.value(p.b.saldo)}`);
+      `<strong>${escapeHtml(p.b.label)}</strong><br>`
+      + `${escapeHtml(t('stats.balance'))}: ${fmt.value(p.b.saldo)}`);
     svg.append(ring, dot);
   }
   return svg;
@@ -233,7 +242,7 @@ export function donut(items, centerLabel, centerValue, onSlice) {
     });
     const pct = formatPercent(item.value / total);
     hoverable(path, () =>
-      `<strong>${item.name}</strong><br>${item.fmtValue} · ${pct}`);
+      `<strong>${escapeHtml(item.name)}</strong><br>${item.fmtValue} · ${pct}`);
     if (onSlice) {
       path.setAttribute('role', 'button');
       path.setAttribute('tabindex', '0');
@@ -327,7 +336,7 @@ export function multiLine(labels, seriesList, fmt) {
         cx: x(i), cy: y(value), r: 4, fill: series.color,
       });
       hoverable(dot, () =>
-        `<strong>${series.name}</strong><br>${labels[i]}: ${fmt.value(value)}`);
+        `<strong>${escapeHtml(series.name)}</strong><br>${escapeHtml(labels[i])}: ${fmt.value(value)}`);
       svg.append(ring, dot);
     });
   }

@@ -487,11 +487,14 @@ function buildCategoryCard(current, previous, taxonomy, catMeta, redraw) {
       : t('common.emptyValue');
     tr.innerHTML =
       `<td><button type="button" class="row-toggle" aria-expanded="false">` +
-      `<span class="legend-swatch" style="background:${item.color}" aria-hidden="true"></span>` +
-      `${catMeta.get(item.name)?.icon || ''} ${escapeHtml(item.name)}</button></td>` +
+      `<span class="legend-swatch" aria-hidden="true"></span>` +
+      `${escapeHtml(catMeta.get(item.name)?.icon || '')} ${escapeHtml(item.name)}</button></td>` +
       `<td class="num">${item.fmtValue}</td><td class="num">${pct}</td>` +
       `<td class="num muted">${deltaText}</td>`;
     tbody.append(tr);
+    // Set here rather than as a style= attribute in the markup above, so the
+    // page's CSP can refuse inline styles outright.
+    tr.querySelector('.legend-swatch').style.background = item.color;
     const btn = tr.querySelector('.row-toggle');
     rowByName.set(item.name, { tr, btn, expanded: false, subRows: [] });
     btn.addEventListener('click', () => toggleRow(item.name));

@@ -1,4 +1,11 @@
-# Household Ledger
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/domus-logo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/domus-logo.png">
+    <img src="docs/brand/domus-logo.png" width="340"
+         alt="DOMUS — your home budget, under your roof.">
+  </picture>
+</p>
 
 *[Read in English](README.md)*
 
@@ -16,6 +23,10 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
   <img src="docs/screenshots/movements.png" alt="L'elenco dei movimenti" width="240">
   <img src="docs/screenshots/stats.png" alt="Statistiche" width="240">
 </p>
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Impostazioni" width="240">
+  <img src="docs/screenshots/help.png" alt="La guida integrata, che funziona offline" width="240">
+</p>
 
 ## Perché questo e non un'app qualsiasi
 
@@ -31,7 +42,11 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
   diversi, e passa dall'uno all'altro dall'intestazione.
 - **Offline è la normalità, non un guasto.** Ogni dispositivo tiene una copia
   completa dei dati: registri la spesa alla cassa anche senza campo, e la
-  sincronizzazione avviene da sola al rientro a casa.
+  sincronizzazione avviene da sola al rientro a casa. Questo però richiede che
+  l'app sia servita in **HTTPS**: i browser concedono l'uso offline solo a un
+  indirizzo sicuro, e un semplice `http://192.168.…` non lo è.
+  [Tailscale](docs/INSTALL.it.md#accesso-da-fuori-casa) ti dà un certificato
+  vero in una decina di minuti; la guida all'installazione ti accompagna.
 - **Fatto per una famiglia, non per una persona.** Una spesa può essere di più
   persone: l'importo si divide in quote e le statistiche per persona usano
   quelle. Le categorie sono condivise da tutti.
@@ -53,12 +68,12 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
 
 ## In confronto a un'app di budget in cloud
 
-|  | Household Ledger | Tipica app di budget in cloud |
+|  | DOMUS | Tipica app di budget in cloud |
 |---|---|---|
 | Dove stanno i dati | Su una macchina tua, un file SQLite per bilancio | Sui server del fornitore |
 | Accesso | Un codice che generi tu, revocabile | Account obbligatorio presso il fornitore |
 | Costo | Nessuno | Abbonamento o pubblicità |
-| Uso offline | Completo, inserimento incluso | Assente o in sola lettura |
+| Uso offline | Completo, inserimento incluso (in HTTPS) | Assente o in sola lettura |
 | Bilancio condiviso in famiglia | Incluso, con quote per persona | Spesso a pagamento |
 | Più bilanci separati | Inclusi, con permessi per bilancio | Spesso a pagamento |
 | Portare via i dati | File SQLite + esportazione JSON | Variabile |
@@ -79,9 +94,12 @@ Meglio saperlo prima di scaricarlo:
   dispositivo collegato tiene una copia completa del bilancio: revocargli il
   codice gli toglie l'accesso da quel momento in poi, ma non cancella nulla a
   distanza. Va dato solo a chi può vedere quei numeri.
-- **Da fuori casa** la sincronizzazione richiede
-  [Tailscale](docs/INSTALL.it.md#accesso-da-fuori-casa-facoltativo); altrimenti
-  le modifiche restano in attesa sul telefono fino al rientro.
+- **L'uso offline richiede HTTPS.** Su un indirizzo `http://192.168.…` l'app
+  funziona benissimo finché il server è raggiungibile, ma il browser non le
+  permette di installarsi per l'uso offline: fuori casa non si apre proprio.
+  Configurare [Tailscale](docs/INSTALL.it.md#accesso-da-fuori-casa) risolve sia
+  questo sia la sincronizzazione da fuori; è la configurazione consigliata, e
+  la guida la spiega passo passo.
 - **Si installa dal browser** come web app: non c'è nessuno store.
 - **Provato su Windows**: le istruzioni per Linux e macOS ci sono, ma sono meno
   collaudate.
@@ -90,7 +108,7 @@ Meglio saperlo prima di scaricarlo:
 
 ```
 git clone <questo repository>
-cd household-ledger
+cd domus
 pip install -r server/requirements.txt
 
 python server/seed_demo.py --seed-lang it   # un bilancio demo con dati finti

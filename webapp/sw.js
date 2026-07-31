@@ -18,7 +18,7 @@
 // Bump on every change under webapp/. The prefix mirrors APP_ID in
 // js/config.js and server/main.py; nothing imports across those three, so
 // they are kept in step by hand.
-const CACHE = 'household-ledger-v2';
+const CACHE = 'domus-v1';
 
 const SHELL = [
   '/',
@@ -28,6 +28,8 @@ const SHELL = [
   // Starting categories: the client's fallback until the first sync lands.
   '/taxonomy/en.json',
   '/taxonomy/it.json',
+  // Classic script: registers this worker and repairs a broken shell.
+  '/js/boot.js',
   '/js/app.js',
   '/js/config.js',
   '/js/i18n.js',
@@ -58,6 +60,9 @@ const SHELL = [
   '/icons/icon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
+  // Full-bleed variants: Android masks the icon itself, and iOS drops alpha.
+  '/icons/icon-maskable-512.png',
+  '/icons/icon-180.png',
 ];
 
 self.addEventListener('install', (event) => {

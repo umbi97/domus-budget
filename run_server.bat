@@ -1,5 +1,5 @@
 @echo off
-rem Household Ledger - start the server (Windows).
+rem DOMUS - start the server (Windows).
 rem First time:  pip install -r server\requirements.txt
 rem
 rem 0.0.0.0 so phones on the home Wi-Fi can reach it.

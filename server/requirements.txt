@@ -1,2 +1,7 @@
-fastapi>=0.110
-uvicorn>=0.29
+# Upper bounds, not just lower ones. With a bare `>=`, `pip install` resolves
+# differently on every machine and every month: a new FastAPI major would
+# install itself into someone's household budget with no change on their side
+# and nothing to point at when it broke. Raise these deliberately, after
+# testing. Known good as of the first release: fastapi 0.124, uvicorn 0.38.
+fastapi>=0.110,<1.0
+uvicorn>=0.29,<1.0

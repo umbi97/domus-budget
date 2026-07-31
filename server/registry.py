@@ -335,10 +335,16 @@ def list_sessions(budget_id: str = None) -> list:
 
 
 def revoke_session(token_hash_prefix: str) -> int:
+    # A prefix comparison, not a LIKE pattern. The parameter was always bound
+    # safely, but under LIKE its own `%` and `_` are wildcards: a prefix of
+    # "%%%%%%" passed manage.py's length check and would have matched — and
+    # deleted — every session on every budget.
     conn = connect()
     try:
-        cur = conn.execute("DELETE FROM sessions WHERE token_hash LIKE ?",
-                           (token_hash_prefix + "%",))
+        cur = conn.execute(
+            "DELETE FROM sessions WHERE substr(token_hash, 1, ?) = ?",
+            (len(token_hash_prefix), token_hash_prefix),
+        )
         conn.commit()
         return cur.rowcount
     finally:
