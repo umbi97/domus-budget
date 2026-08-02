@@ -1,3 +1,13 @@
+---
+layout: page
+title: "Installing DOMUS — a self-hosted household budget on your own machine"
+description: "Step-by-step installation: the server on a machine that stays on, the app on phones, and HTTPS with Tailscale so offline use and syncing from outside the house both work."
+permalink: /install/
+lang: en
+alt_lang: it
+alt_url: /it/install/
+---
+
 # Installation
 
 *[Leggi in italiano](INSTALL.it.md)*

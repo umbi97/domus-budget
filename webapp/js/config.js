@@ -19,5 +19,5 @@ export const APP_NAME = 'DOMUS';
 // running on someone else's server changes them here — or empties SUPPORT_URL,
 // which drops the button and leaves the rest of the About card standing.
 // Neither is fetched: they are only ever the href of a link the user clicks.
-export const REPO_URL = 'https://github.com/umbi97/domus';
+export const REPO_URL = 'https://github.com/umbi97/domus-budget';
 export const SUPPORT_URL = 'https://buymeacoffee.com/umbymoscaq';

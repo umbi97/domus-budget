@@ -7,25 +7,29 @@
   </picture>
 </p>
 
+# DOMUS — bilancio familiare self-hosted, che funziona offline
+
 *[Read in English](README.md)*
 
-**Il bilancio di famiglia che gira sul tuo computer.** Nessun account presso
-nessuno, nessun abbonamento, nessun dato su server altrui. Si installa su ogni
-telefono come una normale app e funziona anche senza rete: i dispositivi si
-allineano da soli quando tornano sul Wi‑Fi di casa.
+**Il bilancio familiare self-hosted che gira sul tuo computer.** Gestione delle
+spese di casa senza account presso nessuno, senza abbonamento e senza dati su
+server altrui. Si installa su ogni telefono come una normale app e funziona
+anche senza rete: i dispositivi si allineano da soli quando tornano sul Wi‑Fi
+di casa.
 
-Movimenti (entrate e uscite), fatture e contratti, con statistiche.
+Movimenti (entrate e uscite), fatture e contratti, con statistiche — condivisi
+in famiglia, con quote per persona.
 
 Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
 
 <p align="center">
-  <img src="docs/screenshots/add.png" alt="La schermata di inserimento" width="240">
-  <img src="docs/screenshots/movements.png" alt="L'elenco dei movimenti" width="240">
-  <img src="docs/screenshots/stats.png" alt="Statistiche" width="240">
+  <img src="docs/screenshots/add.png" alt="La schermata di inserimento — registrare una spesa anche offline" width="240">
+  <img src="docs/screenshots/movements.png" alt="L'elenco dei movimenti — entrate e uscite per mese" width="240">
+  <img src="docs/screenshots/stats.png" alt="Statistiche — spese di casa per categoria e per persona" width="240">
 </p>
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Impostazioni" width="240">
-  <img src="docs/screenshots/help.png" alt="La guida integrata, che funziona offline" width="240">
+  <img src="docs/screenshots/settings.png" alt="Impostazioni — bilanci, lingua e valuta" width="240">
+  <img src="docs/screenshots/help.png" alt="La guida integrata, il manuale utente, che funziona offline" width="240">
 </p>
 
 ## Perché questo e non un'app qualsiasi
@@ -108,7 +112,7 @@ Meglio saperlo prima di scaricarlo:
 
 ```
 git clone <questo repository>
-cd domus
+cd domus-budget
 pip install -r server/requirements.txt
 
 python server/seed_demo.py --seed-lang it   # un bilancio demo con dati finti

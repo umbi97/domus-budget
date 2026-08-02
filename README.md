@@ -7,25 +7,29 @@
   </picture>
 </p>
 
+# DOMUS — self-hosted household budget, offline-first
+
 *[Leggi in italiano](README.it.md)*
 
-**A household budget that runs on your own computer.** No account with anyone,
-no subscription, no data on somebody else's server. It installs on every phone
-like an ordinary app and keeps working with no network at all: devices catch up
-by themselves when they are back on the home Wi‑Fi.
+**A self-hosted household budget that runs on your own computer and works
+offline.** No account with anyone, no subscription, no data on somebody else's
+server. It installs on every phone like an ordinary app and keeps working with
+no network at all: devices catch up by themselves when they are back on the
+home Wi‑Fi.
 
-Income and expenses, invoices and contracts, with statistics.
+Income and expenses, invoices and contracts, with statistics — shared across a
+household, with per-person shares.
 
 Available in English and Italian, switchable in Settings.
 
 <p align="center">
-  <img src="docs/screenshots/add.png" alt="The entry screen" width="240">
-  <img src="docs/screenshots/movements.png" alt="The movements list" width="240">
-  <img src="docs/screenshots/stats.png" alt="Statistics" width="240">
+  <img src="docs/screenshots/add.png" alt="The entry screen — recording a household expense offline" width="240">
+  <img src="docs/screenshots/movements.png" alt="The movements list — income and expenses by month" width="240">
+  <img src="docs/screenshots/stats.png" alt="Statistics — household spending by category and per person" width="240">
 </p>
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Settings" width="240">
-  <img src="docs/screenshots/help.png" alt="The built-in guide, which works offline" width="240">
+  <img src="docs/screenshots/settings.png" alt="Settings — budgets, language and currency" width="240">
+  <img src="docs/screenshots/help.png" alt="The built-in guide, the user manual, which works offline" width="240">
 </p>
 
 ## Why this rather than any budgeting app
@@ -106,7 +110,7 @@ Worth knowing before you download it:
 
 ```
 git clone <this repository>
-cd domus
+cd domus-budget
 pip install -r server/requirements.txt
 
 python server/seed_demo.py          # a demo budget with invented data

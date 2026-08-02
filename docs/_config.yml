@@ -1,0 +1,29 @@
+# GitHub Pages serves this folder (Settings → Pages → main / docs).
+# Everything here is for the public site only; the app itself is in webapp/
+# and never goes through Jekyll.
+#
+# baseurl must match the repository name — change both together if the repo
+# is ever renamed again, or every link on the site breaks.
+title: DOMUS
+tagline: Self-hosted household budget
+description: >-
+  A self-hosted household budget that runs on your own machine and works
+  offline. One SQLite file per budget, a full replica on every device,
+  shared expenses with per-person shares. No account, no subscription.
+url: https://umbi97.github.io
+baseurl: /domus-budget
+lang: en
+
+theme: minima
+
+# Both are on the GitHub Pages allowlist, so there is nothing to build or
+# install: seo-tag writes <title>, meta description, canonical and og: tags
+# from each page's front matter, sitemap writes /sitemap.xml for Search
+# Console.
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+
+# Repository-only files: useful next to the code, noise on the website.
+exclude:
+  - README.md

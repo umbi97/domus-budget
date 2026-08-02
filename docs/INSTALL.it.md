@@ -1,3 +1,13 @@
+---
+layout: page
+title: "Installare DOMUS — il bilancio familiare self-hosted sulla tua macchina"
+description: "Guida passo per passo: il server su una macchina che resta accesa, l'app sui telefoni e l'HTTPS con Tailscale, perché l'uso offline e la sincronizzazione da fuori casa funzionino."
+permalink: /it/install/
+lang: it
+alt_lang: en
+alt_url: /install/
+---
+
 # Installazione
 
 *[Read in English](INSTALL.md)*

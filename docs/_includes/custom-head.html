@@ -1,0 +1,14 @@
+{%- comment -%}
+Minima calls this hook at the end of <head>. Two things jekyll-seo-tag does
+not emit on its own:
+
+hreflang — tells Google the English and Italian pages are the same content in
+two languages, so it can show the right one instead of picking for us. Each
+page names its counterpart in front matter as `alt_lang` / `alt_url`.
+{%- endcomment -%}
+{%- if page.alt_url -%}
+  <link rel="alternate" hreflang="{{ page.lang | default: site.lang }}" href="{{ page.url | absolute_url }}">
+  <link rel="alternate" hreflang="{{ page.alt_lang }}" href="{{ page.alt_url | absolute_url }}">
+  <link rel="alternate" hreflang="x-default" href="{{ '/' | absolute_url }}">
+{%- endif -%}
+<meta name="theme-color" content="#10264b">
