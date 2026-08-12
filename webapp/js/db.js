@@ -10,18 +10,23 @@
 // is unknown until the first pairing, and re-stamping thousands of rows on
 // a network reply is not a thing worth debugging.
 
-import { uuid } from './util.js';
+import { uuid, nowIso } from './util.js';
 import { APP_ID } from './config.js';
 import { t } from './i18n.js';
 
-// `categories` precedes `transactions` so a category created offline is
-// pushed before the movements that reference it in the same sync batch.
+// The order is the push order. `categories` precedes `transactions` so a
+// category created offline is pushed before the movements that reference it in
+// the same sync batch, and `assets` precedes the operations and prices that
+// point at it for the same reason.
 export const TABLES = [
-  'users', 'categories', 'transactions', 'invoices', 'contracts', 'recurrences',
+  'users', 'categories', 'assets', 'transactions', 'invoices', 'contracts',
+  'investment_transactions', 'valuations', 'recurrences',
 ];
 
 const DB_NAME = APP_ID;
-const DB_VERSION = 1;
+// v2 added the three investment stores. Purely additive, so upgrade() needs no
+// branch: see the note above it.
+const DB_VERSION = 2;
 const BUDGET_INDEX = 'budget_id';
 
 let dbPromise = null;
@@ -37,8 +42,10 @@ function requestToPromise(request) {
 // Everything here runs on plain IndexedDB requests: awaiting anything else
 // inside a versionchange transaction would let it commit underneath us.
 //
-// One version, so far. When a second one is needed, branch on `oldVersion`
-// and leave the v0 path — a fresh install — creating everything outright.
+// No branch on `oldVersion`, and none needed while every version only adds:
+// this creates the stores and indexes that are missing and leaves the rest
+// alone, so a fresh install and a v1 device both come out at v2. A version
+// that has to *change* an existing store is the one that will need the branch.
 function upgrade(db, tx, oldVersion) {
   for (const table of TABLES) {
     const s = db.objectStoreNames.contains(table)
@@ -188,6 +195,19 @@ export async function removeBudget(key) {
 }
 
 // --- rows ---------------------------------------------------------------
+
+// The envelope every synced row carries, for a new record or an edit of one.
+// An edit keeps the id and the creation time and moves only updated_at, which
+// is the field last-write-wins compares — so saving an edit and saving a new
+// record are the same upsert, and there is no separate update path anywhere.
+export function rowMeta(existing) {
+  return {
+    id: existing ? existing.id : uuid(),
+    created_at: existing ? existing.created_at : nowIso(),
+    updated_at: nowIso(),
+    deleted: 0,
+  };
+}
 
 export async function getAll(table) {
   const { key } = await context();

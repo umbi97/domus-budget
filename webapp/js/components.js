@@ -2,7 +2,7 @@
 // amount field with formula preview, date field, bottom sheet / drawer.
 
 import { parseAmount } from './formula.js';
-import { formatMoney, todayIso, escapeHtml } from './util.js';
+import { formatMoney, todayIso, escapeHtml, toast } from './util.js';
 import { t, decimalSeparator } from './i18n.js';
 
 export function el(tag, className, text) {
@@ -342,6 +342,39 @@ export function dateField(value = todayIso(), { quickChips = true } = {}) {
   }
   wrap.input = input;
   return wrap;
+}
+
+// --- Form submission ------------------------------------------------------------
+// Both of these were local to views/add.js until the investment form needed
+// the same two behaviours. Neither knows anything about a record type.
+
+// Runs the checks, marks failing fields inline, announces via toast (alert
+// live region) and moves focus to the first invalid control.
+// checks: [ [field, ok, message], ... ] — field may be null (not rendered yet).
+export function validate(checks) {
+  for (const [f] of checks) f?.clearError();
+  const failed = checks.filter(([f, ok]) => f && !ok);
+  for (const [f, , message] of failed) f.setError(message);
+  if (!failed.length) return true;
+  toast(failed.length === 1
+    ? failed[0][2]
+    : t('form.checkFields', { count: failed.length }), 'err');
+  failed[0][0].focusControl();
+  return false;
+}
+
+// Disables the button for the duration of the async save: a double tap
+// must not run the write twice.
+export function guardedSave(button, fn) {
+  button.addEventListener('click', async () => {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await fn();
+    } finally {
+      button.disabled = false;
+    }
+  });
 }
 
 // --- Bottom sheet (mobile) / side drawer (desktop) ------------------------------

@@ -97,17 +97,24 @@ as English and that plural entries agree.
 ```
 node tools/check-shell.mjs        # SHELL matches what is on disk
 node tools/check-i18n.mjs         # catalogues agree with English
-node --test "tests/js/*.test.mjs" # amount parsing, splitting, date maths
-python -m pytest tests/python -q  # sync validation, access codes, the API
+node --test "tests/js/*.test.mjs" # amounts, quantities, the portfolio, dates
+python -m pytest tests/python -q  # sync validation, access codes, API, quotes
 ```
 
 All four run in CI on every pull request. Run them before opening one.
 
 The tests cover the parts where being wrong is expensive and invisible: the
 amount parser, the equal split of a shared expense, the month arithmetic
-recurrences ride on, and what `/api/sync` accepts. They are not a substitute
-for opening the app — **anything touching the interface still has to be driven
-in a real browser against a demo budget**, in both languages.
+recurrences ride on, the average cost of a holding, and what `/api/sync`
+accepts. They are not a substitute for opening the app — **anything touching the
+interface still has to be driven in a real browser against a demo budget**, in
+both languages.
+
+**Money arithmetic goes in a module with no DOM in it.** `formula.js`,
+`units.js` and `portfolio.js` are that shape on purpose: they can be imported by
+`node --test`, and they are. The financial arithmetic inside `views/stats.js` is
+the counter-example — tangled into the DOM that displays it, and therefore
+untested. Do not add to that pile.
 
 If you change anything touching amounts, check both separator spellings by hand
 as well: `1,234.56` and `1.234,56` must produce the same stored value.

@@ -100,6 +100,22 @@ def test_a_viewer_can_still_read(client):
     assert "changes" in res.json()
 
 
+def test_quotes_need_a_token_like_everything_else(client):
+    assert client.get("/api/quotes?symbols=cspx.uk").status_code == 401
+
+
+def test_quotes_answer_not_implemented_while_they_are_off(client):
+    """501, not 404: the app reads a 404 as "wrong address" during pairing.
+
+    Off is the default, so this is also what every installation gets until an
+    administrator decides otherwise — and no request leaves the machine.
+    """
+    token = _pair(client, "home", "editor")
+    response = client.get("/api/quotes?symbols=cspx.uk",
+                          headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 501
+
+
 def test_a_token_reaches_only_its_own_budget(client):
     """There is no request field that names a budget, so this is the whole
     isolation story: what one token can see, and that it is not the other's."""

@@ -112,6 +112,78 @@ CREATE TABLE IF NOT EXISTS contracts (
 );
 CREATE INDEX IF NOT EXISTS idx_contracts_seq ON contracts(server_seq);
 
+-- Investments. Three tables: what is held, what was done, what it is worth.
+--
+-- Deliberately without CHECK constraints on `asset_class` and `kind`, unlike
+-- transactions.direction. SQLite cannot alter a CHECK without rebuilding the
+-- table, and CREATE TABLE IF NOT EXISTS never touches an existing one: that is
+-- exactly what stops a fourth record_type being added to `recurrences` today.
+-- The values are validated in sync.validate_row, which is the only door data
+-- comes through anyway.
+CREATE TABLE IF NOT EXISTS assets (
+    id               TEXT PRIMARY KEY,
+    name             TEXT NOT NULL,
+    symbol           TEXT NOT NULL DEFAULT '',   -- ticker or ISIN; the quotes key
+    asset_class      TEXT NOT NULL,              -- equity, etf, crypto, cash, ...
+    account          TEXT NOT NULL DEFAULT '',   -- broker or bank, free text
+    user_id          TEXT NOT NULL DEFAULT '',   -- '' = the household
+    -- 0 for a deposit account, a passbook, a property: the position is always
+    -- exactly one unit, so its unit price *is* its whole value and the cost is
+    -- the sum of what was paid in. No special case in the arithmetic.
+    quantity_tracked INTEGER NOT NULL DEFAULT 1,
+    icon             TEXT NOT NULL DEFAULT '',
+    sort_order       INTEGER NOT NULL DEFAULT 0, -- also the palette slot
+    notes            TEXT NOT NULL DEFAULT '',
+    closed           INTEGER NOT NULL DEFAULT 0, -- history kept, out of the total
+    device_id        TEXT,
+    created_at       TEXT,
+    updated_at       TEXT NOT NULL,
+    deleted          INTEGER NOT NULL DEFAULT 0,
+    server_seq       INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_assets_seq ON assets(server_seq);
+
+CREATE TABLE IF NOT EXISTS investment_transactions (
+    id             TEXT PRIMARY KEY,
+    asset_id       TEXT NOT NULL,
+    date           TEXT NOT NULL,               -- ISO yyyy-mm-dd
+    kind           TEXT NOT NULL,               -- buy | sell | dividend | fee
+    quantity_micro INTEGER NOT NULL DEFAULT 0,  -- units x 1e6; 0 when cash-only
+    amount_cents   INTEGER NOT NULL,            -- cash moved, gross, never < 0
+    fees_cents     INTEGER NOT NULL DEFAULT 0,
+    notes          TEXT NOT NULL DEFAULT '',
+    -- The cash movement this operation was also recorded as, when the family
+    -- asked for one. A pointer, not a cascade: see views/investment-form.js.
+    linked_transaction_id TEXT,
+    device_id      TEXT,
+    created_at     TEXT,
+    updated_at     TEXT NOT NULL,
+    deleted        INTEGER NOT NULL DEFAULT 0,
+    server_seq     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_inv_tx_seq   ON investment_transactions(server_seq);
+CREATE INDEX IF NOT EXISTS idx_inv_tx_asset ON investment_transactions(asset_id);
+CREATE INDEX IF NOT EXISTS idx_inv_tx_date  ON investment_transactions(date);
+
+-- Price snapshots. The id is deterministic — "<asset_id>:<date>", the same
+-- trick recurrence occurrences use — so two devices that record the price of
+-- the same asset on the same day offline converge under last-write-wins
+-- instead of colliding. No unique index, and no conflict path to build.
+CREATE TABLE IF NOT EXISTS valuations (
+    id                     TEXT PRIMARY KEY,
+    asset_id               TEXT NOT NULL,
+    date                   TEXT NOT NULL,
+    unit_price_micro_cents INTEGER NOT NULL,   -- per unit, cents x 1e6
+    source                 TEXT NOT NULL DEFAULT 'manual',  -- manual | quotes
+    device_id              TEXT,
+    created_at             TEXT,
+    updated_at             TEXT NOT NULL,
+    deleted                INTEGER NOT NULL DEFAULT 0,
+    server_seq             INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_valuations_seq   ON valuations(server_seq);
+CREATE INDEX IF NOT EXISTS idx_valuations_asset ON valuations(asset_id, date);
+
 CREATE TABLE IF NOT EXISTS categories (
     id            TEXT PRIMARY KEY,
     name          TEXT NOT NULL,
@@ -182,6 +254,36 @@ def init_budget_db(db_path: Path, seed_lang: str = "en") -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+# Budgets this process has already brought up to date. A budget file is created
+# once and then opened on every single sync: re-running the script each time
+# would be pointless work, and never running it at all is how a table added
+# here reaches new budgets and no existing one.
+_schema_ensured = set()
+
+
+def ensure_schema(conn: sqlite3.Connection, budget_id: str) -> None:
+    """Bring an existing budget file up to the current schema. Idempotent.
+
+    A budget only ever gets its schema from init_budget_db, and the web server
+    never calls that — manage.py does, at creation time. So without this, a
+    table added to SCHEMA would exist in budgets created afterwards and in no
+    other, and the first SELECT against it would turn every sync of every older
+    budget into a 500. Everything in SCHEMA is CREATE ... IF NOT EXISTS: this
+    creates what is missing and leaves data alone.
+
+    executescript issues an implicit COMMIT, so this must run on a connection
+    that has not started any work yet.
+    """
+    if budget_id in _schema_ensured:
+        return
+    conn.executescript(SCHEMA)
+    conn.execute(
+        "INSERT OR IGNORE INTO sync_state (key, value) VALUES ('last_seq', 0)"
+    )
+    conn.commit()
+    _schema_ensured.add(budget_id)
 
 
 def _seed_categories(conn: sqlite3.Connection, seed_lang: str) -> None:

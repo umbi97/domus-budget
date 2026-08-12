@@ -402,6 +402,53 @@ bottom bar), there is nothing to do by hand: after a few seconds the app
 notices, throws away the inconsistent version and reloads itself. **The data on
 the device is never touched**, not even entries still waiting to sync.
 
+### When an update adds something to the database
+
+Nothing to do. A budget file created by an older version gets whatever a new
+version added to it the first time a device syncs with it, and existing entries
+are not touched.
+
+If you would rather see it happen than trust that it did:
+
+```
+python server/manage.py upgrade
+```
+
+It prints one line per budget — what it added, or that there was nothing to add.
+It is safe to run at any time, as many times as you like.
+
+## Price quotes for investments (optional, off)
+
+The Investments screen expects prices to be typed in, and works that way
+forever. If you would rather your own server looked them up, turn it on here:
+
+```
+python server/manage.py quotes                              # show the state
+python server/manage.py quotes --enable --provider stooq    # listed instruments
+python server/manage.py quotes --enable --provider coingecko # crypto
+python server/manage.py quotes --disable
+```
+
+Then give an asset a ticker (in the app: Investments → the asset → Edit asset →
+Ticker) and a **Fetch prices** button appears.
+
+Worth knowing before you enable it:
+
+- **This machine asks, not the phones.** The provider sees this server's address
+  and the symbols asked about. It never sees quantities, amounts, or anything
+  else in the budget — no budget data is sent in the request.
+- **What it brings back is an ordinary price**, saved for today, which you can
+  edit or delete like a price you typed. Nothing depends on the provider
+  remaining reachable, or existing.
+- **Symbols are spelled the provider's way.** Stooq wants `vwce.de`, `aapl.us`,
+  `^spx`; CoinGecko wants ids like `bitcoin`, not tickers. A symbol it does not
+  know simply comes back without a price.
+- **Prices are in whatever currency the provider quotes**, and DOMUS converts
+  nothing. CoinGecko is asked in euro. If your budget is kept in another
+  currency, type crypto prices in by hand rather than accept euros silently.
+- Neither provider needs an account or an API key, and no key is stored
+  anywhere.
+
 ## Troubleshooting
 
 | Symptom | Most likely cause | Fix |

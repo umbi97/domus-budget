@@ -12,6 +12,7 @@ export default {
   'nav.add': 'Add',
   'nav.movements': 'Movements',
   'nav.stats': 'Statistics',
+  'nav.investments': 'Investments',
   'nav.settings': 'Settings',
 
   'role.editor': 'Editor',
@@ -33,6 +34,7 @@ export default {
   'recordType.transaction': 'Income/Expense',
   'recordType.invoice': 'Invoice',
   'recordType.contract': 'Contract',
+  'recordType.investment': 'Investment',
 
   'frequency.weekly': 'Every week',
   'frequency.monthly': 'Every month',
@@ -69,6 +71,11 @@ export default {
   'common.emptyValue': '—',
   'common.amountPlaceholder': '0{sep}00  (formulas too: 12{sep}5+3)',
   'common.invalidFormula': 'Invalid formula',
+  // Only ever shown for two or more: a single failure announces its own reason.
+  'form.checkFields': {
+    one: 'Check the highlighted field',
+    other: 'Check the {count} highlighted fields',
+  },
 
   // --- settings: language and currency ---------------------------------
   'settings.appearance.title': 'Language & currency',
@@ -418,6 +425,166 @@ export default {
   'settings.about.repo': 'View the source on GitHub',
   'settings.about.supportHint': 'DOMUS is free and stays that way: nothing is locked behind this, and the app will never ask again.',
   'settings.about.support': 'Buy me a coffee',
+
+  // --- investments: asset classes ----------------------------------------
+  // The stored values are identifiers and stay English everywhere, like
+  // `direction` and `invoice_type`. These are only their labels.
+  'assetClass.etf': 'ETF',
+  'assetClass.fund': 'Fund',
+  'assetClass.equity': 'Shares',
+  'assetClass.bond': 'Bonds',
+  'assetClass.crypto': 'Crypto',
+  'assetClass.cash': 'Savings account',
+  'assetClass.property': 'Property',
+  'assetClass.other': 'Other',
+
+  // --- investments: operation kinds --------------------------------------
+  // A holding is bought and sold; an account is paid into and taken out of.
+  // Same four kinds, two vocabularies — the `.single` ones are for assets held
+  // as one indivisible thing rather than a number of units.
+  'invKind.buy': 'Buy',
+  'invKind.sell': 'Sell',
+  'invKind.dividend': 'Dividend',
+  'invKind.fee': 'Fee',
+  'invKind.buy.single': 'Pay in',
+  'invKind.sell.single': 'Withdraw',
+  'invKind.dividend.single': 'Interest',
+  'invKind.fee.single': 'Fee',
+
+  // --- investments: the screen -------------------------------------------
+  'investments.value': 'Value now',
+  'investments.invested': 'Invested',
+  'investments.gain': 'Gain/loss',
+  'investments.unrealized': 'Unrealised',
+  'investments.realized': 'Realised',
+  'investments.income': 'Dividends & interest',
+  'investments.fees': 'Fees paid',
+  'investments.totalReturn': 'Total return',
+  'investments.allocation': 'Allocation',
+  'investments.positions': 'Positions',
+  'investments.operations': 'Operations',
+  'investments.overTime': 'Over time',
+  'investments.owner.label': 'Whose',
+  'investments.units': '{quantity} units',
+  'investments.linked': 'movement',
+  'investments.col.class': 'Type',
+  'investments.col.share': 'Share',
+  'investments.series.value': 'Value',
+  'investments.series.contributed': 'Paid in',
+  'investments.noPositions': 'Nothing held for this person.',
+  'investments.noOperations': 'No operations recorded yet.',
+
+  'investments.empty.title': 'Investments',
+  'investments.empty.body': 'What the household holds besides what is in the current account: funds, shares, a savings account, a property. Record an asset, then the operations on it, and update its price now and then to see what it is worth.',
+  'investments.empty.readOnly': 'No assets have been recorded in this budget.',
+  'investments.noAssets.title': 'No assets yet',
+  'investments.noAssets.body': 'An operation belongs to something. Create the asset first — the fund, the account, the property — and then record what was done with it.',
+
+  'investments.newAsset': 'New asset',
+  'investments.editAsset': 'Edit asset',
+  'investments.newOperation': 'New operation',
+  'investments.editOperation': 'Edit operation',
+  'investments.updatePrice': 'Update price',
+  'investments.assetSaved': 'Asset saved',
+  'investments.assetDeleted': 'Asset deleted',
+  'investments.operationSaved': 'Operation saved',
+  'investments.operationDeleted': 'Operation deleted',
+  'investments.operationAndMovementDeleted': 'Operation and its movement deleted',
+
+  // Prices are typed in by hand, so how old one is has to be visible: a figure
+  // nobody has refreshed must not present itself as today's.
+  'investments.priceAsOf': 'Price of {date}',
+  'investments.priceStale': 'Price of {date} — out of date',
+  'investments.unpriced': 'Never valued',
+  'investments.note.unpriced': {
+    one: '1 position has never been valued and is shown at what it cost.',
+    other: '{count} positions have never been valued and are shown at what they cost.',
+  },
+  'investments.note.stale': {
+    one: '1 price is more than a week old.',
+    other: '{count} prices are more than a week old.',
+  },
+
+  // Fetching prices is off unless the household's own server was told to do it,
+  // and it is that server which asks the provider — the phone never does.
+  'investments.fetchPrices': 'Fetch prices',
+  'investments.fetchPrices.done': {
+    one: '1 price updated',
+    other: '{count} prices updated',
+  },
+  'investments.fetchPrices.partial': {
+    one: '1 price updated, {missed} with no quote',
+    other: '{count} prices updated, {missed} with no quote',
+  },
+  'investments.fetchPrices.disabled': 'This budget\'s server does not fetch prices. Whoever runs it can turn it on with: python manage.py quotes --enable',
+  'investments.fetchPrices.unreachable': 'Could not reach the server. Prices can always be entered by hand.',
+
+  'investments.closeAsset': 'Close this asset',
+  'investments.closeAsset.hint': 'Keeps the history and takes it out of the active portfolio. You can reopen it at any time.',
+  'investments.reopenAsset': 'Reopen this asset',
+  'investments.closed': 'Asset closed',
+  'investments.reopened': 'Asset reopened',
+  'investments.closedBadge': 'closed',
+  'investments.showClosed': {
+    one: 'Show 1 closed asset',
+    other: 'Show {count} closed assets',
+  },
+  'investments.deleteAsset': 'Delete asset',
+  'investments.deleteAsset.blocked': {
+    one: 'It has 1 operation. Close it instead: deleting would lose that history.',
+    other: 'It has {count} operations. Close it instead: deleting would lose that history.',
+  },
+
+  // --- investments: the asset form ---------------------------------------
+  'asset.symbol': 'Ticker or ISIN',
+  'asset.symbolPlaceholder': 'VWCE',
+  'asset.symbolHint': 'Optional, and only a note to yourself unless prices are fetched for this budget.',
+  'asset.class': 'Type',
+  'asset.tracked': 'How it is held',
+  'asset.tracked.units': 'A number of units',
+  'asset.tracked.single': 'One single amount',
+  'asset.tracked.hint': 'Units for a fund or a share, where a quantity is bought at a price. One amount for a savings account or a property, where what you own is the thing itself and its price is its whole value.',
+  'asset.account': 'Where it is held',
+  'asset.accountPlaceholder': 'Broker, bank…',
+  'asset.owner': 'Whose it is',
+  'asset.owner.household': 'The household',
+  'asset.owner.hint': 'Only for the per-person view. It changes no figure in the totals.',
+  'asset.icon': 'Icon',
+  'asset.error.name': 'Give the asset a name',
+
+  // --- investments: the operation form -----------------------------------
+  'invTx.asset': 'Asset',
+  'invTx.kind': 'Operation',
+  'invTx.date': 'Date',
+  'invTx.quantity': 'Quantity',
+  'invTx.quantityPlaceholder': '0',
+  'invTx.quantityHint': 'Up to six decimals, for a fraction of a unit.',
+  'invTx.amount': 'Amount moved',
+  'invTx.amountHint': 'What actually left or entered the account, commission included — the figure on the statement.',
+  'invTx.fees': 'Of which commission',
+  'invTx.feesHint': 'Optional. Part of the amount above, not on top of it.',
+  'invTx.unitPricePreview': 'Price per unit: {price}',
+  // Investments and cash are two separate ledgers: buying a fund is not an
+  // expense, it is money moving from one place it is held to another. This is
+  // how the cash side gets recorded when the household wants it recorded.
+  'invTx.alsoMovement': 'Record this as a movement too',
+  'invTx.alsoMovement.hint': 'Off by default: an investment operation does not touch the income and expense figures on its own. Tick it and an ordinary movement is written alongside, for the money that really left or entered the account.',
+  'invTx.alreadyLinked': 'Already recorded as a movement. Editing this operation leaves that movement as it is; deleting the operation deletes it too.',
+  'invTx.movementDescription': 'Investment · {kind}',
+  'invTx.error.date': 'Choose a date',
+  'invTx.error.amount': 'Enter the amount moved',
+  'invTx.error.quantity': 'Enter the quantity',
+  'invTx.error.fees': 'Invalid commission',
+
+  // --- investments: the price sheet --------------------------------------
+  'valuation.title': 'Price of {name}',
+  'valuation.date': 'On date',
+  'valuation.unitPrice': 'Price per unit',
+  'valuation.unitPrice.hint': 'What one unit was worth on that date. The value of the position is worked out from the quantity held.',
+  'valuation.totalValue': 'Value on that date',
+  'valuation.totalValue.hint': 'What the whole thing was worth on that date.',
+  'valuation.saved': 'Price saved',
+  'valuation.error.price': 'Enter a valid price',
 
   // --- help ------------------------------------------------------------
   'settings.help.title': 'Guide',

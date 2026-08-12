@@ -69,6 +69,16 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_budget ON sessions(budget_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_code ON sessions(code_id);
+
+-- Settings of the server itself, not of any budget: whether price quotes are
+-- fetched, and from where. It is configuration, not household data, so this
+-- file is still the one budget data never flows into. It lives here rather than
+-- in an environment variable so that `manage.py quotes` can report the state,
+-- and BUDGET_DATA_DIR stays the only variable the project reads.
+CREATE TABLE IF NOT EXISTS server_settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 
@@ -347,5 +357,32 @@ def revoke_session(token_hash_prefix: str) -> int:
         )
         conn.commit()
         return cur.rowcount
+    finally:
+        conn.close()
+
+
+# --- server settings ----------------------------------------------------
+# Not household data: whether this server fetches price quotes, and from where.
+
+def get_setting(key: str, fallback=None):
+    conn = connect()
+    try:
+        row = conn.execute(
+            "SELECT value FROM server_settings WHERE key = ?", (key,)
+        ).fetchone()
+        return row["value"] if row else fallback
+    finally:
+        conn.close()
+
+
+def set_setting(key: str, value: str) -> None:
+    conn = connect()
+    try:
+        conn.execute(
+            "INSERT INTO server_settings (key, value) VALUES (?, ?)"
+            " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, str(value)),
+        )
+        conn.commit()
     finally:
         conn.close()

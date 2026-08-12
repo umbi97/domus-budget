@@ -64,6 +64,18 @@ SALARY = {
     "it": ("Tasse", "Stipendio", "Datore di lavoro"),
 }
 
+# Invented assets: one of each shape the portfolio has to handle. The ETF gets a
+# monthly purchase plan, the share pays a dividend, the savings account is a
+# single-unit asset paid into and earning interest, and one holding is sold at a
+# profit so the realized figure is not always zero on a demo screenshot.
+ASSETS = [
+    # name, symbol, class, account, tracked, icon, monthly_units, unit_price
+    ("World ETF", "VWCE.DE", "etf", "Broker", 1, "🌍", "2", 118.40),
+    ("Euro Bonds", "IBGL.AS", "bond", "Broker", 1, "🏛️", "1", 96.20),
+    ("A Big Company", "AAPL.US", "equity", "Broker", 1, "📱", None, 214.75),
+    ("Savings account", "", "cash", "Bank", 0, "🏦", None, None),
+]
+
 
 def det_id(*parts) -> str:
     return str(uuid.uuid5(NAMESPACE, "|".join(str(p) for p in parts)))
@@ -139,6 +151,170 @@ def build_changes(months: int, lang: str, rng: random.Random) -> list:
             }})
         day += timedelta(days=1)
 
+    changes += build_investments(start, today, users, meta, rng)
+    return changes
+
+
+def build_investments(start, today, users, meta, rng) -> list:
+    """Assets, a purchase plan, a dividend, a sale, and a price history.
+
+    Amounts are in the same integer cents the rest of the app uses, and unit
+    quantities in micro-units (x 1e6) — the scale webapp/js/units.js parses into.
+    """
+    changes = []
+    for order, (name, symbol, cls, account, tracked, icon, monthly, price) \
+            in enumerate(ASSETS):
+        asset_id = det_id("asset", name)
+        changes.append({"table": "assets", "row": {
+            "id": asset_id, "name": name, "symbol": symbol,
+            "asset_class": cls, "account": account,
+            # One of them belongs to a person, the rest to the household, so the
+            # per-person view has something to show.
+            "user_id": users[0]["id"] if cls == "equity" else "",
+            "quantity_tracked": tracked, "icon": icon, "sort_order": order,
+            "notes": "", "closed": 0, **meta,
+        }})
+
+        if not tracked:
+            changes += _savings_history(asset_id, start, today, meta, rng)
+            continue
+
+        units = int(float(monthly) * 1_000_000) if monthly else None
+        month = date(start.year, start.month, 1)
+        while month <= today:
+            buy_day = month.replace(day=min(5, 28))
+            if start <= buy_day <= today:
+                if units:
+                    # The price wanders a little each month, so the average cost
+                    # is a real average rather than one number repeated.
+                    unit_price = price * (1 + rng.uniform(-0.12, 0.14))
+                    amount = round(unit_price * float(monthly) * 100)
+                    changes.append({"table": "investment_transactions", "row": {
+                        "id": det_id("buy", name, buy_day.isoformat()),
+                        "asset_id": asset_id, "date": buy_day.isoformat(),
+                        "kind": "buy", "quantity_micro": units,
+                        "amount_cents": amount + 100, "fees_cents": 100,
+                        "notes": "", "linked_transaction_id": None, **meta,
+                    }})
+                # A price for the end of each month: the value series needs a
+                # point per bucket to have a shape at all.
+                eom = (month.replace(day=28) + timedelta(days=4))
+                eom = eom.replace(day=1) - timedelta(days=1)
+                if eom <= today:
+                    quote = price * (1 + rng.uniform(-0.10, 0.16))
+                    changes.append({"table": "valuations", "row": {
+                        # The id a hand-typed price would get, so the demo does
+                        # not depend on a second convention.
+                        "id": f"{asset_id}:{eom.isoformat()}",
+                        "asset_id": asset_id, "date": eom.isoformat(),
+                        "unit_price_micro_cents": round(quote * 100 * 1_000_000),
+                        "source": "manual", **meta,
+                    }})
+            month = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+        # And one for today, or every position on the demo screen would carry a
+        # "price out of date" badge: the month-end prices above stop at the last
+        # completed month, which is up to five weeks ago.
+        quote = price * (1 + rng.uniform(-0.08, 0.18))
+        changes.append({"table": "valuations", "row": {
+            "id": f"{asset_id}:{today.isoformat()}",
+            "asset_id": asset_id, "date": today.isoformat(),
+            "unit_price_micro_cents": round(quote * 100 * 1_000_000),
+            "source": "manual", **meta,
+        }})
+
+        if cls == "equity":
+            one_off = start + timedelta(days=45)
+            if one_off <= today:
+                changes.append({"table": "investment_transactions", "row": {
+                    "id": det_id("buy-one", name),
+                    "asset_id": asset_id, "date": one_off.isoformat(),
+                    "kind": "buy", "quantity_micro": 8_000_000,
+                    "amount_cents": round(price * 8 * 100) + 200,
+                    "fees_cents": 200, "notes": "", "linked_transaction_id": None,
+                    **meta,
+                }})
+            payday = start + timedelta(days=150)
+            if payday <= today:
+                changes.append({"table": "investment_transactions", "row": {
+                    "id": det_id("div", name),
+                    "asset_id": asset_id, "date": payday.isoformat(),
+                    "kind": "dividend", "quantity_micro": 0,
+                    "amount_cents": 4_250, "fees_cents": 0, "notes": "",
+                    "linked_transaction_id": None, **meta,
+                }})
+            sold = start + timedelta(days=240)
+            if sold <= today:
+                changes.append({"table": "investment_transactions", "row": {
+                    "id": det_id("sell", name),
+                    "asset_id": asset_id, "date": sold.isoformat(),
+                    "kind": "sell", "quantity_micro": 3_000_000,
+                    "amount_cents": round(price * 1.22 * 3 * 100) - 150,
+                    "fees_cents": 150, "notes": "", "linked_transaction_id": None,
+                    **meta,
+                }})
+    return changes
+
+
+def _savings_history(asset_id, start, today, meta, rng) -> list:
+    """A single-unit asset: paid into monthly, earning interest once a year.
+
+    Its price *is* its whole value, so each valuation is the balance — which is
+    why a deposit account needs no quantity at all.
+    """
+    changes = []
+    # The opening balance is a payment in like any other. Starting from a figure
+    # with no operation behind it would show 3000.00 of value that nothing
+    # explains — which the screen would quite rightly call a gain.
+    balance = 300_000
+    changes.append({"table": "investment_transactions", "row": {
+        "id": det_id("deposit-opening"),
+        "asset_id": asset_id, "date": start.isoformat(),
+        "kind": "buy", "quantity_micro": 0, "amount_cents": balance,
+        "fees_cents": 0, "notes": "", "linked_transaction_id": None, **meta,
+    }})
+    month = date(start.year, start.month, 1)
+    while month <= today:
+        pay_day = month.replace(day=min(10, 28))
+        if start <= pay_day <= today:
+            amount = rng.randrange(100, 400) * 100
+            balance += amount
+            changes.append({"table": "investment_transactions", "row": {
+                "id": det_id("deposit", pay_day.isoformat()),
+                "asset_id": asset_id, "date": pay_day.isoformat(),
+                "kind": "buy", "quantity_micro": 0,
+                "amount_cents": amount, "fees_cents": 0, "notes": "",
+                "linked_transaction_id": None, **meta,
+            }})
+            if pay_day.month == 12:
+                interest = round(balance * 0.02)
+                balance += interest
+                changes.append({"table": "investment_transactions", "row": {
+                    "id": det_id("interest", pay_day.isoformat()),
+                    "asset_id": asset_id, "date": pay_day.isoformat(),
+                    "kind": "dividend", "quantity_micro": 0,
+                    "amount_cents": interest, "fees_cents": 0, "notes": "",
+                    "linked_transaction_id": None, **meta,
+                }})
+            eom = (month.replace(day=28) + timedelta(days=4))
+            eom = eom.replace(day=1) - timedelta(days=1)
+            if eom <= today:
+                changes.append({"table": "valuations", "row": {
+                    "id": f"{asset_id}:{eom.isoformat()}",
+                    "asset_id": asset_id, "date": eom.isoformat(),
+                    # One unit is held, so the unit price is the balance.
+                    "unit_price_micro_cents": balance * 1_000_000,
+                    "source": "manual", **meta,
+                }})
+        month = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+    # Today's balance, so the account is not shown with a month-old figure.
+    changes.append({"table": "valuations", "row": {
+        "id": f"{asset_id}:{today.isoformat()}",
+        "asset_id": asset_id, "date": today.isoformat(),
+        "unit_price_micro_cents": balance * 1_000_000,
+        "source": "manual", **meta,
+    }})
     return changes
 
 

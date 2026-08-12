@@ -8,6 +8,7 @@ export default {
   'nav.add': 'Inserisci',
   'nav.movements': 'Movimenti',
   'nav.stats': 'Statistiche',
+  'nav.investments': 'Investimenti',
   'nav.settings': 'Impostazioni',
 
   'role.editor': 'Modifica',
@@ -29,6 +30,7 @@ export default {
   'recordType.transaction': 'Entrata/Uscita',
   'recordType.invoice': 'Fattura',
   'recordType.contract': 'Contratto',
+  'recordType.investment': 'Investimento',
 
   'frequency.weekly': 'Ogni settimana',
   'frequency.monthly': 'Ogni mese',
@@ -65,6 +67,10 @@ export default {
   'common.emptyValue': '—',
   'common.amountPlaceholder': '0{sep}00  (anche formule: 12{sep}5+3)',
   'common.invalidFormula': 'Formula non valida',
+  'form.checkFields': {
+    one: 'Controlla il campo evidenziato',
+    other: 'Controlla i {count} campi evidenziati',
+  },
 
   // --- impostazioni: lingua e valuta -----------------------------------
   'settings.appearance.title': 'Lingua e valuta',
@@ -416,6 +422,167 @@ export default {
   'settings.about.support': 'Offrimi un caffè',
 
   // --- guida -----------------------------------------------------------
+  // --- investimenti: classi di asset --------------------------------------
+  // I valori memorizzati sono identificatori e restano inglesi in ogni lingua,
+  // come `direction` e `invoice_type`. Qui ci sono solo le loro etichette.
+  'assetClass.etf': 'ETF',
+  'assetClass.fund': 'Fondo',
+  'assetClass.equity': 'Azioni',
+  'assetClass.bond': 'Obbligazioni',
+  'assetClass.crypto': 'Cripto',
+  'assetClass.cash': 'Conto deposito',
+  'assetClass.property': 'Immobile',
+  'assetClass.other': 'Altro',
+
+  // --- investimenti: tipi di operazione -----------------------------------
+  // Una posizione si compra e si vende; un conto si alimenta e si prelieva.
+  // Gli stessi quattro tipi, due vocabolari: le voci `.single` sono per gli
+  // asset che si possiedono come una cosa sola, non come numero di quote.
+  'invKind.buy': 'Acquisto',
+  'invKind.sell': 'Vendita',
+  'invKind.dividend': 'Dividendo',
+  'invKind.fee': 'Commissione',
+  'invKind.buy.single': 'Versamento',
+  'invKind.sell.single': 'Prelievo',
+  'invKind.dividend.single': 'Interessi',
+  'invKind.fee.single': 'Spesa',
+
+  // --- investimenti: la schermata -----------------------------------------
+  'investments.value': 'Valore oggi',
+  'investments.invested': 'Investito',
+  'investments.gain': 'Guadagno/perdita',
+  'investments.unrealized': 'Non realizzato',
+  'investments.realized': 'Realizzato',
+  'investments.income': 'Dividendi e interessi',
+  'investments.fees': 'Commissioni pagate',
+  'investments.totalReturn': 'Risultato complessivo',
+  'investments.allocation': 'Composizione',
+  'investments.positions': 'Posizioni',
+  'investments.operations': 'Operazioni',
+  'investments.overTime': 'Andamento nel tempo',
+  'investments.owner.label': 'Di chi',
+  'investments.units': '{quantity} quote',
+  'investments.linked': 'movimento',
+  'investments.col.class': 'Tipo',
+  'investments.col.share': 'Quota',
+  'investments.series.value': 'Valore',
+  'investments.series.contributed': 'Versato',
+  'investments.noPositions': 'Nessuna posizione per questa persona.',
+  'investments.noOperations': 'Nessuna operazione registrata.',
+
+  'investments.empty.title': 'Investimenti',
+  'investments.empty.body': 'Quello che la famiglia possiede oltre a ciò che sta sul conto corrente: fondi, azioni, un conto deposito, un immobile. Registra un asset, poi le operazioni su di esso, e aggiorna il prezzo di tanto in tanto per vedere quanto vale.',
+  'investments.empty.readOnly': 'In questo budget non è stato registrato nessun asset.',
+  'investments.noAssets.title': 'Nessun asset',
+  'investments.noAssets.body': 'Un\'operazione riguarda sempre qualcosa. Crea prima l\'asset — il fondo, il conto, l\'immobile — e poi registra cosa ci hai fatto.',
+
+  'investments.newAsset': 'Nuovo asset',
+  'investments.editAsset': 'Modifica asset',
+  'investments.newOperation': 'Nuova operazione',
+  'investments.editOperation': 'Modifica operazione',
+  'investments.updatePrice': 'Aggiorna prezzo',
+  'investments.assetSaved': 'Asset salvato',
+  'investments.assetDeleted': 'Asset eliminato',
+  'investments.operationSaved': 'Operazione salvata',
+  'investments.operationDeleted': 'Operazione eliminata',
+  'investments.operationAndMovementDeleted': 'Operazione e movimento eliminati',
+
+  // I prezzi si inseriscono a mano, quindi quanto è vecchio un prezzo deve
+  // vedersi: un dato che nessuno ha aggiornato non deve spacciarsi per di oggi.
+  'investments.priceAsOf': 'Prezzo del {date}',
+  'investments.priceStale': 'Prezzo del {date} — da aggiornare',
+  'investments.unpriced': 'Mai valutato',
+  'investments.note.unpriced': {
+    one: '1 posizione non è mai stata valutata ed è indicata al costo.',
+    other: '{count} posizioni non sono mai state valutate e sono indicate al costo.',
+  },
+  'investments.note.stale': {
+    one: '1 prezzo è più vecchio di una settimana.',
+    other: '{count} prezzi sono più vecchi di una settimana.',
+  },
+
+  // Scaricare i prezzi è disattivato a meno che il server di casa non sia stato
+  // configurato per farlo, ed è quel server a interrogare il fornitore: il
+  // telefono non lo fa mai.
+  'investments.fetchPrices': 'Scarica prezzi',
+  'investments.fetchPrices.done': {
+    one: '1 prezzo aggiornato',
+    other: '{count} prezzi aggiornati',
+  },
+  'investments.fetchPrices.partial': {
+    one: '1 prezzo aggiornato, {missed} senza quotazione',
+    other: '{count} prezzi aggiornati, {missed} senza quotazione',
+  },
+  'investments.fetchPrices.disabled': 'Il server di questo budget non scarica le quotazioni. Chi lo gestisce può attivarle con: python manage.py quotes --enable',
+  'investments.fetchPrices.unreachable': 'Server non raggiungibile. I prezzi si possono sempre inserire a mano.',
+
+  'investments.closeAsset': 'Chiudi questo asset',
+  'investments.closeAsset.hint': 'Conserva lo storico e lo toglie dal portafoglio attivo. Puoi riaprirlo quando vuoi.',
+  'investments.reopenAsset': 'Riapri questo asset',
+  'investments.closed': 'Asset chiuso',
+  'investments.reopened': 'Asset riaperto',
+  'investments.closedBadge': 'chiuso',
+  'investments.showClosed': {
+    one: 'Mostra 1 asset chiuso',
+    other: 'Mostra {count} asset chiusi',
+  },
+  'investments.deleteAsset': 'Elimina asset',
+  'investments.deleteAsset.blocked': {
+    one: 'Ha 1 operazione. Chiudilo invece di eliminarlo: cancellarlo perderebbe quello storico.',
+    other: 'Ha {count} operazioni. Chiudilo invece di eliminarlo: cancellarlo perderebbe quello storico.',
+  },
+
+  // --- investimenti: il form dell'asset -----------------------------------
+  'asset.symbol': 'Ticker o ISIN',
+  'asset.symbolPlaceholder': 'VWCE',
+  'asset.symbolHint': 'Facoltativo, e serve solo come promemoria a meno che questo budget scarichi le quotazioni.',
+  'asset.class': 'Tipo',
+  'asset.tracked': 'Come si possiede',
+  'asset.tracked.units': 'Un numero di quote',
+  'asset.tracked.single': 'Un importo unico',
+  'asset.tracked.hint': 'Quote per un fondo o un\'azione, dove si compra una quantità a un prezzo. Importo unico per un conto deposito o un immobile, dove quello che possiedi è la cosa stessa e il suo prezzo è il suo intero valore.',
+  'asset.account': 'Dove si trova',
+  'asset.accountPlaceholder': 'Broker, banca…',
+  'asset.owner': 'Di chi è',
+  'asset.owner.household': 'Della famiglia',
+  'asset.owner.hint': 'Serve solo alla vista per persona. Non cambia nessuna cifra dei totali.',
+  'asset.icon': 'Icona',
+  'asset.error.name': 'Dai un nome all\'asset',
+
+  // --- investimenti: il form dell'operazione ------------------------------
+  'invTx.asset': 'Asset',
+  'invTx.kind': 'Operazione',
+  'invTx.date': 'Data',
+  'invTx.quantity': 'Quantità',
+  'invTx.quantityPlaceholder': '0',
+  'invTx.quantityHint': 'Fino a sei decimali, per una frazione di quota.',
+  'invTx.amount': 'Importo mosso',
+  'invTx.amountHint': 'Quanto è uscito o entrato davvero dal conto, commissione compresa — la cifra che leggi sull\'estratto.',
+  'invTx.fees': 'Di cui commissione',
+  'invTx.feesHint': 'Facoltativo. Parte dell\'importo qui sopra, non in aggiunta.',
+  'invTx.unitPricePreview': 'Prezzo per quota: {price}',
+  // Investimenti e cassa sono due registri distinti: comprare un fondo non è
+  // una spesa, è denaro che si sposta da un posto dov'è tenuto a un altro. Qui
+  // si registra il lato cassa, quando la famiglia vuole registrarlo.
+  'invTx.alsoMovement': 'Registra anche come movimento',
+  'invTx.alsoMovement.hint': 'Disattivato per default: da sola un\'operazione di investimento non tocca le cifre di entrate e uscite. Spuntandolo viene scritto accanto un movimento normale, per il denaro che è davvero uscito dal conto o entrato.',
+  'invTx.alreadyLinked': 'Già registrata come movimento. Modificare questa operazione lascia quel movimento com\'è; eliminando l\'operazione viene eliminato anche lui.',
+  'invTx.movementDescription': 'Investimento · {kind}',
+  'invTx.error.date': 'Scegli una data',
+  'invTx.error.amount': 'Inserisci l\'importo mosso',
+  'invTx.error.quantity': 'Inserisci la quantità',
+  'invTx.error.fees': 'Commissione non valida',
+
+  // --- investimenti: il foglio del prezzo ---------------------------------
+  'valuation.title': 'Prezzo di {name}',
+  'valuation.date': 'Alla data',
+  'valuation.unitPrice': 'Prezzo per quota',
+  'valuation.unitPrice.hint': 'Quanto valeva una quota a quella data. Il valore della posizione si ricava dalla quantità posseduta.',
+  'valuation.totalValue': 'Valore a quella data',
+  'valuation.totalValue.hint': 'Quanto valeva l\'insieme a quella data.',
+  'valuation.saved': 'Prezzo salvato',
+  'valuation.error.price': 'Inserisci un prezzo valido',
+
   'settings.help.title': 'Guida',
   'settings.help.body': 'Come funziona ogni schermata, e come si fanno le cose che fai spesso.',
   'settings.help.open': 'Apri la guida',

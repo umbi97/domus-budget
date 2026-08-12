@@ -10,8 +10,9 @@ import { getLive } from '../db.js';
 import { getTaxonomy, getCategoryMeta, orphanSlot } from '../taxonomy.js';
 import { el, field, segmented, openSheet } from '../components.js';
 import { pairedBars, donut, multiLine, palette } from '../charts.js';
+import { bucketKey, bucketLabel, bucketKeysBetween } from '../buckets.js';
 import {
-  formatMoney, todayIso, addDays, escapeHtml, formatMonthShort, formatPercent,
+  formatMoney, todayIso, addDays, escapeHtml, formatPercent,
 } from '../util.js';
 import { t, getLocale } from '../i18n.js';
 
@@ -353,41 +354,9 @@ function buildMonthlyTable(buckets) {
 
 // --- bucketing --------------------------------------------------------------------
 
-function bucketKey(date, granularity) {
-  if (granularity === 'year') return date.slice(0, 4);
-  if (granularity === 'quad') {
-    const month = Number(date.slice(5, 7));
-    return `${date.slice(0, 4)}-Q${Math.ceil(month / 4)}`;
-  }
-  return date.slice(0, 7);
-}
-
-function bucketLabel(key, granularity, multiYear) {
-  if (granularity === 'year') return key;
-  if (granularity === 'quad') {
-    const [year, q] = key.split('-Q');
-    return `${t(`stats.quad.${q}`)} ${year.slice(2)}`;
-  }
-  const label = formatMonthShort(Number(key.slice(5, 7)));
-  return multiYear ? `${label} ${key.slice(2, 4)}` : label;
-}
-
-function bucketKeysBetween(from, to, granularity) {
-  const keys = [];
-  const cursor = new Date(`${from.slice(0, 7)}-01T00:00:00`);
-  const end = new Date(`${to.slice(0, 7)}-01T00:00:00`);
-  const seen = new Set();
-  while (cursor <= end) {
-    const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-01`;
-    const key = bucketKey(iso, granularity);
-    if (!seen.has(key)) {
-      seen.add(key);
-      keys.push(key);
-    }
-    cursor.setMonth(cursor.getMonth() + 1);
-  }
-  return keys;
-}
+// bucketKey, bucketLabel and bucketKeysBetween live in js/buckets.js: the
+// portfolio plots its value on the same grid, and two copies of this
+// arithmetic would eventually disagree about which month a date belongs to.
 
 function bucketize(flows, period, granularity) {
   const keys = bucketKeysBetween(period.from, period.to, granularity);

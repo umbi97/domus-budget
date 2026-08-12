@@ -17,7 +17,16 @@ import sqlite3
 from db import next_seq, current_seq
 
 SYNCED_TABLES = ("users", "categories", "transactions", "invoices",
-                 "contracts", "recurrences")
+                 "contracts", "assets", "investment_transactions",
+                 "valuations", "recurrences")
+
+# Investment records: the values the app knows. Kept here rather than as CHECK
+# constraints in the schema, because a CHECK cannot be altered in SQLite
+# without rebuilding the table — see the note above `assets` in db.py.
+ASSET_CLASSES = ("equity", "bond", "etf", "fund", "crypto", "cash",
+                 "property", "other")
+INVESTMENT_KINDS = ("buy", "sell", "dividend", "fee")
+VALUATION_SOURCES = ("manual", "quotes")
 
 TABLE_FIELDS = {
     "users": ("name",),
@@ -32,6 +41,17 @@ TABLE_FIELDS = {
     ),
     "contracts": (
         "user_id", "payment_date", "amount_cents", "contractor", "notes",
+    ),
+    "assets": (
+        "name", "symbol", "asset_class", "account", "user_id",
+        "quantity_tracked", "icon", "sort_order", "notes", "closed",
+    ),
+    "investment_transactions": (
+        "asset_id", "date", "kind", "quantity_micro", "amount_cents",
+        "fees_cents", "notes", "linked_transaction_id",
+    ),
+    "valuations": (
+        "asset_id", "date", "unit_price_micro_cents", "source",
     ),
     "recurrences": (
         "record_type", "frequency", "start_date", "end_date", "resume_date",
@@ -62,6 +82,11 @@ TEXT_FIELDS = {
     "invoices": ("user_id", "invoice_type", "issue_date", "subject",
                  "payment_date", "notes"),
     "contracts": ("user_id", "payment_date", "contractor", "notes"),
+    "assets": ("name", "symbol", "asset_class", "account", "user_id", "icon",
+               "notes"),
+    "investment_transactions": ("asset_id", "date", "kind", "notes",
+                                "linked_transaction_id"),
+    "valuations": ("asset_id", "date", "source"),
     "recurrences": ("record_type", "frequency", "start_date", "end_date",
                     "resume_date"),
 }
@@ -94,6 +119,19 @@ def _validate_text_fields(table: str, row: dict) -> None:
         if field in row:
             _require(len(json.dumps(row[field], default=str)) <= MAX_JSON_LEN,
                      f"{field} too long")
+
+
+def _require_present_text(table: str, row: dict, fields: tuple) -> None:
+    """TEXT NOT NULL columns whose DEFAULT the upsert never reaches.
+
+    _upsert names every column explicitly and binds row.get(field), so a field
+    the client left out arrives as NULL rather than as "absent" — and the column
+    default only applies to an INSERT that omits the column, which this one
+    never does. NULL into NOT NULL raises IntegrityError inside the batch loop:
+    the same 500-that-discards-the-batch _validate_text_fields exists to stop.
+    """
+    for field in fields:
+        _require(isinstance(row.get(field), str), f"missing {field}")
 
 
 def validate_row(table: str, row: dict) -> None:
@@ -130,6 +168,26 @@ def validate_row(table: str, row: dict) -> None:
         _require(isinstance(row.get("template"), dict), "invalid template")
         return
 
+    if table == "assets":
+        _require(bool(str(row.get("name", "")).strip()), "missing name")
+        _require(row.get("asset_class") in ASSET_CLASSES, "invalid asset_class")
+        _require(row.get("quantity_tracked") in (0, 1),
+                 "invalid quantity_tracked")
+        _require(row.get("closed") in (0, 1), "invalid closed flag")
+        _require(isinstance(row.get("sort_order"), int), "invalid sort_order")
+        _require_present_text(table, row,
+                              ("symbol", "account", "user_id", "icon", "notes"))
+        return
+
+    if table == "valuations":
+        _require(bool(row.get("asset_id")), "missing asset_id")
+        _require(bool(row.get("date")), "missing date")
+        price = row.get("unit_price_micro_cents")
+        _require(isinstance(price, int) and price >= 0,
+                 "invalid unit_price_micro_cents")
+        _require(row.get("source") in VALUATION_SOURCES, "invalid source")
+        return
+
     _require(isinstance(row.get("amount_cents"), int), "invalid amount_cents")
 
     if table == "transactions":
@@ -164,6 +222,22 @@ def validate_row(table: str, row: dict) -> None:
     elif table == "contracts":
         _require(bool(row.get("user_id")), "missing user_id")
         _require(bool(row.get("payment_date")), "missing payment_date")
+    elif table == "investment_transactions":
+        _require(bool(row.get("asset_id")), "missing asset_id")
+        _require(bool(row.get("date")), "missing date")
+        _require(row.get("kind") in INVESTMENT_KINDS, "invalid kind")
+        # The direction of an operation is its `kind`, never the sign of its
+        # money: a negative amount here would quietly subtract from a total
+        # that is meant to be a sum of magnitudes.
+        _require(row["amount_cents"] >= 0, "negative amount_cents")
+        for field in ("quantity_micro", "fees_cents"):
+            value = row.get(field)
+            _require(isinstance(value, int) and value >= 0,
+                     f"invalid {field}")
+        # Whether a quantity is *required* depends on the asset being tracked
+        # or single-unit, which this row does not carry and this function does
+        # not get a connection to look up. That rule lives in the client.
+        _require_present_text(table, row, ("notes",))
 
 
 def _existing_version(conn: sqlite3.Connection, table: str, row_id: str):

@@ -413,6 +413,55 @@ secondo l'app se ne accorge, butta via la versione incoerente e si ricarica da
 sola. **I dati sul dispositivo non vengono toccati**, nemmeno i movimenti ancora
 in attesa di sincronizzazione.
 
+### Quando un aggiornamento aggiunge qualcosa al database
+
+Niente da fare. Un file di bilancio creato da una versione precedente riceve
+quello che una versione nuova ha aggiunto alla prima sincronizzazione di un
+dispositivo, e i movimenti già registrati non vengono toccati.
+
+Se preferisci vederlo accadere invece di fidarti:
+
+```
+python server/manage.py upgrade
+```
+
+Stampa una riga per bilancio — cosa ha aggiunto, o che non c'era niente da
+aggiungere. Si può lanciare in qualsiasi momento, quante volte si vuole.
+
+## Quotazioni per gli investimenti (facoltativo, disattivato)
+
+La schermata Investimenti si aspetta che i prezzi si inseriscano a mano, e
+funziona così per sempre. Se preferisci che sia il tuo server a cercarli, si
+attiva qui:
+
+```
+python server/manage.py quotes                               # mostra lo stato
+python server/manage.py quotes --enable --provider stooq     # titoli quotati
+python server/manage.py quotes --enable --provider coingecko # cripto
+python server/manage.py quotes --disable
+```
+
+Poi dai un ticker a un asset (nell'app: Investimenti → l'asset → Modifica asset
+→ Ticker) e comparirà un pulsante **Scarica prezzi**.
+
+Da sapere prima di attivarlo:
+
+- **È questa macchina a chiedere, non i telefoni.** Il fornitore vede
+  l'indirizzo di questo server e i simboli richiesti. Non vede quantità,
+  importi, né altro del bilancio: nessun dato del bilancio viene inviato.
+- **Quello che riporta è un prezzo normale**, salvato con la data di oggi, che
+  puoi modificare o cancellare come un prezzo scritto a mano. Niente dipende dal
+  fatto che il fornitore resti raggiungibile, o esista.
+- **I simboli si scrivono come li scrive il fornitore.** Stooq vuole `vwce.de`,
+  `aapl.us`, `^spx`; CoinGecko vuole id come `bitcoin`, non i ticker. Un simbolo
+  che non conosce torna semplicemente senza prezzo.
+- **I prezzi sono nella valuta in cui il fornitore quota**, e DOMUS non converte
+  nulla. A CoinGecko vengono chiesti in euro. Se tieni il bilancio in un'altra
+  valuta, inserisci i prezzi delle cripto a mano invece di accettare euro in
+  silenzio.
+- Nessuno dei due fornitori richiede un account o una chiave API, e nessuna
+  chiave viene memorizzata da nessuna parte.
+
 ## Se qualcosa non funziona
 
 | Sintomo | Causa più probabile | Rimedio |

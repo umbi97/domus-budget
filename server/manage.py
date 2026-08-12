@@ -12,12 +12,16 @@ issuing or revoking access codes happens only here, never from the app.
     python manage.py devices
     python manage.py revoke-device a1b2c3d4
     python manage.py rename home "New home"
+    python manage.py upgrade
+    python manage.py quotes
+    python manage.py quotes --enable --provider stooq
 """
 
 import argparse
 import sys
 
 import db
+import quotes
 import registry
 
 ROLE_LABELS = {"editor": "editor", "viewer": "read-only"}
@@ -79,6 +83,65 @@ def cmd_create(args) -> int:
     print(f"  python manage.py add-code {budget_id} "
           f"--label \"Name\" --role editor")
     return 0
+
+
+def cmd_upgrade(args) -> int:
+    """Apply the current schema to budget files created by an older version.
+
+    The server does this by itself on the first sync of each budget, so this is
+    for the administrator who would rather see it happen than trust it did.
+    """
+    rows = ([budget_or_exit(args.budget)] if args.budget
+            else registry.list_budgets())
+    if not rows:
+        print("No budgets yet.")
+        return 0
+    for row in rows:
+        path = db.budget_db_path(row["id"])
+        if not path.exists():
+            print(f"{row['id']:<20} file missing: {path}")
+            continue
+        conn = db.get_connection(path)
+        try:
+            before = _table_names(conn)
+            conn.executescript(db.SCHEMA)
+            conn.execute("INSERT OR IGNORE INTO sync_state (key, value)"
+                         " VALUES ('last_seq', 0)")
+            conn.commit()
+            added = sorted(_table_names(conn) - before)
+        finally:
+            conn.close()
+        note = f"added {', '.join(added)}" if added else "already up to date"
+        print(f"{row['id']:<20} {note}")
+    return 0
+
+
+def cmd_quotes(args) -> int:
+    """Turn the optional price lookup on or off, or report where it stands."""
+    if args.provider or args.enable or args.disable:
+        try:
+            quotes.configure(
+                enabled=True if args.enable else False if args.disable else None,
+                provider=args.provider,
+            )
+        except ValueError as exc:
+            sys.exit(str(exc))
+    print(f"Price quotes: {'on' if quotes.is_enabled() else 'off'}")
+    print(f"Provider:     {quotes.provider_name()}"
+          f"   (available: {', '.join(sorted(quotes.PROVIDERS))})")
+    if quotes.is_enabled():
+        print()
+        print("  This machine asks the provider, so phones still talk only to")
+        print("  this server. The provider sees this server's address and the")
+        print("  symbols asked about — not quantities, and not what they are")
+        print("  worth. Prices are only ever a suggestion: what gets recorded")
+        print("  is an ordinary valuation you can edit or delete.")
+    return 0
+
+
+def _table_names(conn) -> set:
+    return {r["name"] for r in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table'")}
 
 
 def cmd_rename(args) -> int:
@@ -167,6 +230,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed-lang", default="en", choices=sorted(db.SEED_LANGS),
                    help="language of the starting categories (default: en)")
     p.set_defaults(func=cmd_create)
+
+    p = sub.add_parser("quotes",
+                       help="optional price lookup: state, on, off")
+    p.add_argument("--enable", action="store_true")
+    p.add_argument("--disable", action="store_true")
+    p.add_argument("--provider", help=f"one of "
+                   f"{', '.join(sorted(quotes.PROVIDERS))}")
+    p.set_defaults(func=cmd_quotes)
+
+    p = sub.add_parser("upgrade",
+                       help="apply the current schema to existing budgets")
+    p.add_argument("budget", nargs="?", help="one budget, or all of them")
+    p.set_defaults(func=cmd_upgrade)
 
     p = sub.add_parser("rename", help="change a budget's name")
     p.add_argument("budget")

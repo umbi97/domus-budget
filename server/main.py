@@ -17,8 +17,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import quotes
 import registry
-from db import budget_db_path, get_connection
+from db import budget_db_path, ensure_schema, get_connection
 from sync import handle_sync
 
 WEBAPP_DIR = Path(__file__).resolve().parent.parent / "webapp"
@@ -199,10 +200,36 @@ def sync(request: SyncRequest, authorization: str = Header(None)) -> dict:
 
     conn = get_connection(budget_db_path(session["budget_id"]))
     try:
+        # Before any work: a budget file created by an older version has none
+        # of the tables added since, and the first SELECT against one of them
+        # would fail the whole sync. Once per budget per process.
+        ensure_schema(conn, session["budget_id"])
         return handle_sync(conn, request.last_seq, request.changes,
                            session["role"])
     finally:
         conn.close()
+
+
+@app.get("/api/quotes")
+def get_quotes(symbols: str = "", authorization: str = Header(None)) -> dict:
+    """Prices for the given symbols, when this server has been told to fetch.
+
+    Off unless an administrator enabled it (python manage.py quotes --enable),
+    and the provider is a server setting: the caller sends symbols and nothing
+    else, so no request can aim this at an address of its choosing.
+
+    Reading is allowed for a read-only device too — it is a lookup, not a write,
+    and writing the resulting price is refused by /api/sync as usual.
+    """
+    _session_or_401(authorization)
+    try:
+        return quotes.lookup(symbols)
+    except quotes.QuotesDisabled:
+        # 501: the server understood and has no such capability turned on. Not
+        # 404, which the app would read as "wrong address".
+        raise HTTPException(status_code=501, detail="quotes not enabled")
+    except quotes.QuotesUnavailable:
+        raise HTTPException(status_code=502, detail="provider unreachable")
 
 
 # Mounted last so /api/* wins; html=True serves index.html at /
