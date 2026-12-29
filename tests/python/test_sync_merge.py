@@ -50,9 +50,17 @@ def invoice(**over):
     return {**row, **over}
 
 
-def push(conn, *rows, table="transactions", last_seq=0):
+def push(conn, *rows, table="transactions", last_seq=0, generation=None):
+    """From a device that knows this file, unless told which one it knows."""
     return sync.handle_sync(conn, last_seq,
-                            [{"table": table, "row": r} for r in rows])
+                            [{"table": table, "row": r} for r in rows],
+                            known_generation=(db.generation(conn)
+                                              if generation is None
+                                              else generation))
+
+
+def ids(answer, table="transactions"):
+    return [c["row"]["id"] for c in answer["changes"] if c["table"] == table]
 
 
 def stored(conn, row_id="t1", table="transactions"):
@@ -91,6 +99,69 @@ def test_the_winning_version_is_sent_once(conn):
     answer = push(conn, expense(updated_at="2026-01-01T11:00:00.000Z"))
     assert [c["row"]["id"] for c in answer["changes"]
             if c["table"] == "transactions"] == ["t1"]
+
+
+# --- a file that is not the one the device knew ----------------------------
+
+def test_a_device_that_knows_another_file_is_sent_everything(conn):
+    push(conn, expense())
+    seen = db.current_seq(conn)
+    assert ids(push(conn, last_seq=seen)) == []
+    answer = push(conn, last_seq=seen, generation="the-file-before")
+    assert ids(answer) == ["t1"]
+    assert answer["generation"] == db.generation(conn)
+
+
+def test_a_file_copied_back_by_hand_is_noticed(conn):
+    push(conn, expense())
+    before = db.generation(conn)
+    # Number 110 was given out by the file that was here, and this one has not
+    # got that far.
+    answer = push(conn, last_seq=db.current_seq(conn) + 10)
+    assert answer["generation"] == db.generation(conn) != before
+    assert ids(answer) == ["t1"]
+
+
+def test_a_read_only_device_does_not_decide_that_a_file_was_replaced(conn):
+    before = db.generation(conn)
+    sync.handle_sync(conn, 10 ** 6, [], "viewer", before)
+    assert db.generation(conn) == before
+
+
+def test_an_app_from_before_1_0_is_not_sent_what_it_cannot_store(conn):
+    """One row of a table it does not have, and it received nothing at all."""
+    push(conn, expense())
+    push(conn, {"id": "a1:2026-01-31", "asset_id": "a1", "date": "2026-01-31",
+                "unit_price_micro_cents": 1, "source": "manual",
+                "updated_at": "2026-01-31T10:00:00.000Z", "deleted": 0},
+         table="valuations")
+    old_app = sync.handle_sync(conn, 0, [])
+    assert ids(old_app) == ["t1"] and ids(old_app, "valuations") == []
+    # Its first exchange once updated: it has never been told a generation.
+    updated = push(conn, last_seq=old_app["new_seq"], generation="")
+    assert ids(updated, "valuations") == ["a1:2026-01-31"]
+
+
+# --- invoice numbers -------------------------------------------------------
+
+@pytest.mark.parametrize("freed_by", [
+    {"deleted": 1}, {"number": 2}], ids=["deleted", "renumbered"])
+def test_a_number_freed_later_in_the_same_request_can_be_used(conn, freed_by):
+    push(conn, invoice(), table="invoices")
+    answer = push(conn,
+                  invoice(id="f0", updated_at="2026-01-02T10:00:00.000Z"),
+                  invoice(updated_at="2026-01-02T09:00:00.000Z", **freed_by),
+                  table="invoices")
+    assert statuses(answer) == ["applied", "applied"]
+    assert [r["id"] for r in answer["results"]] == ["f0", "f1"]
+    assert "reason" not in answer["results"][0]
+
+
+def test_a_number_that_stays_taken_is_still_refused(conn):
+    push(conn, invoice(), table="invoices")
+    answer = push(conn, invoice(id="f2"), invoice(id="f3"), table="invoices")
+    assert statuses(answer) == ["rejected", "rejected"]
+    assert answer["results"][0]["reason"] == "invoice_number_conflict"
 
 
 # --- clocks ----------------------------------------------------------------

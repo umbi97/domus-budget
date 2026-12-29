@@ -1,13 +1,14 @@
 """Schema handling, and the upgrade path for budgets that already exist.
 
-A budget file gets its schema from init_budget_db, which only manage.py calls,
-at creation time. So a table added to SCHEMA reaches budgets created afterwards
-and no other — and the first SELECT against a missing one turns every sync of
-every older budget into a 500. ensure_schema is what stops that, and this is
-where it is held to it.
+A budget file is created once and then outlives many versions of the server. Each
+one says which version of the schema it is at, and upgrade_schema gives it the
+steps it is missing. What is held here is that every file ends up the same
+however old it was, that nothing already in it changes, and that a step which
+fails leaves no half of itself behind.
 """
 
 import sqlite3
+import threading
 
 import pytest
 
@@ -17,24 +18,21 @@ import sync
 INVESTMENT_TABLES = ("assets", "investment_transactions", "valuations")
 
 
-@pytest.fixture(autouse=True)
-def forget_ensured_budgets():
-    """ensure_schema remembers per process; tests must not see each other."""
-    db._schema_ensured.clear()
-    yield
-    db._schema_ensured.clear()
-
-
 def table_names(conn) -> set:
     return {row["name"] for row in conn.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table'")}
 
 
-def older_version_budget(path):
-    """A budget file as a version before the investments left it behind.
+def shape(conn) -> list:
+    """Everything the schema consists of, as SQLite itself describes it."""
+    return sorted((row["type"], row["name"], row["sql"]) for row in
+                  conn.execute("SELECT * FROM sqlite_master"))
 
-    Built by dropping the new tables rather than by pasting an old schema, so
-    it keeps describing "whatever this version added" as the schema grows.
+
+def older_version_budget(path):
+    """A budget file as the versions before the investments left it behind.
+
+    Those did not number their schema either, so it says 0.
     """
     db.init_budget_db(path, "en")
     conn = db.get_connection(path)
@@ -47,8 +45,9 @@ def older_version_budget(path):
             " 'Food', 'Groceries', '2026-01-01T00:00:00Z', 0, ?)",
             (db.next_seq(conn),),
         )
-        for table in INVESTMENT_TABLES:
+        for table in INVESTMENT_TABLES + ("budget_info",):
             conn.execute(f"DROP TABLE {table}")
+        conn.execute("PRAGMA user_version = 0")
         conn.commit()
     finally:
         conn.close()
@@ -57,8 +56,8 @@ def older_version_budget(path):
 # --- the upgrade --------------------------------------------------------
 
 def test_an_older_budget_cannot_be_synced_before_the_upgrade(tmp_path):
-    # Establishes that the test below is testing something: without
-    # ensure_schema this is the 500 every existing installation would get.
+    # Establishes that the test below is testing something: without the upgrade
+    # this is the 500 every existing installation would get.
     path = tmp_path / "old.db"
     older_version_budget(path)
     conn = db.get_connection(path)
@@ -75,7 +74,7 @@ def test_the_upgrade_adds_the_missing_tables(tmp_path):
     conn = db.get_connection(path)
     try:
         assert not table_names(conn) & set(INVESTMENT_TABLES)
-        db.ensure_schema(conn, "old")
+        assert db.upgrade_schema(conn) == 0
         assert set(INVESTMENT_TABLES) <= table_names(conn)
         # And the sync that used to fail now answers.
         sync.collect_changes(conn, 0)
@@ -91,7 +90,7 @@ def test_the_upgrade_leaves_the_data_alone(tmp_path):
         before = conn.execute("SELECT COUNT(*) AS n FROM categories"
                               ).fetchone()["n"]
         seq_before = db.current_seq(conn)
-        db.ensure_schema(conn, "old")
+        db.upgrade_schema(conn)
         after = conn.execute("SELECT COUNT(*) AS n FROM categories"
                              ).fetchone()["n"]
         assert before > 0 and after == before   # no second seeding
@@ -104,35 +103,104 @@ def test_the_upgrade_leaves_the_data_alone(tmp_path):
         conn.close()
 
 
-def test_the_upgrade_runs_once_per_budget_and_not_for_another(tmp_path):
-    first, second = tmp_path / "one.db", tmp_path / "two.db"
-    older_version_budget(first)
-    older_version_budget(second)
-
-    conn = db.get_connection(first)
+def test_an_upgraded_budget_and_a_new_one_have_the_same_shape(tmp_path):
+    old, new = tmp_path / "old.db", tmp_path / "new.db"
+    older_version_budget(old)
+    db.init_budget_db(new, "en")
+    upgraded, fresh = db.get_connection(old), db.get_connection(new)
     try:
-        db.ensure_schema(conn, "one")
-        db.ensure_schema(conn, "one")   # idempotent, and memoised
-        assert set(INVESTMENT_TABLES) <= table_names(conn)
+        db.upgrade_schema(upgraded)
+        assert shape(upgraded) == shape(fresh)
+        assert db.schema_version(upgraded) == db.SCHEMA_VERSION
     finally:
-        conn.close()
-
-    # The memo is per budget: the second one must still be upgraded.
-    conn = db.get_connection(second)
-    try:
-        assert not table_names(conn) & set(INVESTMENT_TABLES)
-        db.ensure_schema(conn, "two")
-        assert set(INVESTMENT_TABLES) <= table_names(conn)
-    finally:
-        conn.close()
+        upgraded.close()
+        fresh.close()
 
 
-def test_a_fresh_budget_already_has_everything(tmp_path):
+def test_a_budget_up_to_date_is_not_touched(tmp_path):
     path = tmp_path / "new.db"
     db.init_budget_db(path, "en")
     conn = db.get_connection(path)
     try:
-        assert set(INVESTMENT_TABLES) <= table_names(conn)
+        before = db.generation(conn)
+        assert db.upgrade_schema(conn) == db.SCHEMA_VERSION
+        assert db.generation(conn) == before
+        assert conn.total_changes == 0
+    finally:
+        conn.close()
+
+
+def test_a_step_that_fails_leaves_the_file_as_it_was(tmp_path, monkeypatch):
+    path = tmp_path / "old.db"
+    older_version_budget(path)
+
+    def broken(conn):
+        conn.execute("ALTER TABLE transactions ADD COLUMN half TEXT")
+        conn.execute("UPDATE transactions SET amount_cents = 0")
+        raise RuntimeError("power cut")
+
+    monkeypatch.setattr(db, "MIGRATIONS", db.MIGRATIONS + (broken,))
+    monkeypatch.setattr(db, "SCHEMA_VERSION", len(db.MIGRATIONS))
+    conn = db.get_connection(path)
+    try:
+        before = shape(conn)
+        with pytest.raises(RuntimeError):
+            db.upgrade_schema(conn)
+        assert shape(conn) == before
+        assert db.schema_version(conn) == 0
+        assert conn.execute("SELECT amount_cents FROM transactions"
+                            ).fetchone()[0] == 1000
+    finally:
+        conn.close()
+
+
+def test_two_devices_arriving_together_upgrade_it_once(tmp_path, monkeypatch):
+    path = tmp_path / "old.db"
+    older_version_budget(path)
+    taken = []
+    counted = tuple(lambda conn, n=n, step=step: (taken.append(n), step(conn))
+                    for n, step in enumerate(db.MIGRATIONS))
+    monkeypatch.setattr(db, "MIGRATIONS", counted)
+    ready, failures = threading.Barrier(4), []
+
+    def device():
+        conn = db.get_connection(path)
+        try:
+            ready.wait()
+            db.upgrade_schema(conn)
+        except Exception as exc:
+            failures.append(exc)
+        finally:
+            conn.close()
+
+    threads = [threading.Thread(target=device) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert not failures
+    assert taken == list(range(db.SCHEMA_VERSION))
+
+
+def test_a_file_from_a_newer_version_is_refused_and_left_alone(tmp_path):
+    path = tmp_path / "new.db"
+    db.init_budget_db(path, "en")
+    conn = db.get_connection(path)
+    try:
+        conn.execute(f"PRAGMA user_version = {db.SCHEMA_VERSION + 1}")
+        with pytest.raises(db.NewerDatabase):
+            db.upgrade_schema(conn)
+        assert db.schema_version(conn) == db.SCHEMA_VERSION + 1
+    finally:
+        conn.close()
+
+
+def test_a_budget_can_start_without_categories(tmp_path):
+    path = tmp_path / "empty.db"
+    db.init_budget_db(path, None)
+    conn = db.get_connection(path)
+    try:
+        assert sync.collect_changes(conn, 0) == []
     finally:
         conn.close()
 

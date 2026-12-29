@@ -1,11 +1,16 @@
 """Last-write-wins merge logic for /api/sync.
 
 Protocol:
-  request  {device_id, last_seq, changes: [{table, row}]}
-  response {new_seq, results: [{table, id, status, reason?}],
+  request  {device_id, last_seq, generation?, changes: [{table, row}]}
+  response {new_seq, generation, results: [{table, id, status, reason?}],
             changes: [{table, row}]}   # every row with server_seq > last_seq,
                                        # and the stored version of every row
                                        # answered with 'stale'
+
+When the generation of the file is not the one in the request, the file is not
+the one the device knew, and its last_seq counts for nothing here. `changes` is
+then the whole budget, and the device sends back what it has that is missing or
+newer. An app from before version 1.0 sends no generation and gets neither.
 
 Merge rule: a change is applied when the row does not exist yet or when its
 (updated_at, device_id) tuple is strictly greater than the stored one —
@@ -21,11 +26,16 @@ import re
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 
-from db import next_seq, current_seq
+from db import current_seq, generation, new_generation, next_seq
 
 SYNCED_TABLES = ("users", "categories", "transactions", "invoices",
                  "contracts", "assets", "investment_transactions",
                  "valuations", "recurrences")
+
+# What an app from before version 1.0 may not know. One of these rows would stop
+# everything after it from arriving, so such an app is not sent any. It gets
+# them all once it is updated: its first exchange is then a complete one.
+NEW_IN_1_0 = ("assets", "investment_transactions", "valuations")
 
 # Investment records: the values the app knows. Kept here rather than as CHECK
 # constraints in the schema, because a CHECK cannot be altered in SQLite
@@ -475,29 +485,46 @@ def _identity(table, row) -> dict:
     return {"table": table, "id": row_id if _is_text(row_id) else None}
 
 
+NUMBER_TAKEN = "invoice_number_conflict"
+
+
 def apply_changes(conn: sqlite3.Connection, changes: list) -> list:
     # Takes the write lock before reading anything. Otherwise two devices
     # syncing at the same instant could both look, both find their version to
     # be the newer one, and leave whichever wrote last.
     if changes and not conn.in_transaction:
         conn.execute("BEGIN IMMEDIATE")
-    results = []
-    for change in changes:
-        table, row = _split(change)
-        result = _identity(table, row)
-        results.append(result)
-        conn.execute("SAVEPOINT change")
-        try:
-            result["status"] = _apply(conn, table, row)
-        except ValidationError as exc:
-            result.update(status="rejected", reason=str(exc))
-        except UNSTORABLE as exc:
-            result.update(status="rejected",
-                          reason=f"cannot be stored: {type(exc).__name__}")
-        if result["status"] == "rejected":
-            conn.execute("ROLLBACK TO change")
-        conn.execute("RELEASE change")
+    results = [_attempt(conn, change) for change in changes]
+    # An invoice number may be freed by a change further on: the invoice that
+    # had it was deleted or renumbered, and changes come in no useful order.
+    waiting = [i for i, r in enumerate(results)
+               if r.get("reason") == NUMBER_TAKEN]
+    while waiting:
+        for i in waiting:
+            results[i] = _attempt(conn, changes[i])
+        still = [i for i in waiting if results[i].get("reason") == NUMBER_TAKEN]
+        if len(still) == len(waiting):
+            break
+        waiting = still
     return results
+
+
+def _attempt(conn: sqlite3.Connection, change) -> dict:
+    """Store one change, or say why not and leave no trace of it."""
+    table, row = _split(change)
+    result = _identity(table, row)
+    conn.execute("SAVEPOINT change")
+    try:
+        result["status"] = _apply(conn, table, row)
+    except ValidationError as exc:
+        result.update(status="rejected", reason=str(exc))
+    except UNSTORABLE as exc:
+        result.update(status="rejected",
+                      reason=f"cannot be stored: {type(exc).__name__}")
+    if result["status"] == "rejected":
+        conn.execute("ROLLBACK TO change")
+    conn.execute("RELEASE change")
+    return result
 
 
 def _apply(conn: sqlite3.Connection, table, row) -> str:
@@ -510,8 +537,7 @@ def _apply(conn: sqlite3.Connection, table, row) -> str:
                                  or _generated_again(table, row, existing)):
         return "stale"
     if table == "invoices":
-        _require(not _invoice_number_conflict(conn, row),
-                 "invoice_number_conflict")
+        _require(not _invoice_number_conflict(conn, row), NUMBER_TAKEN)
 
     row = {**row, "updated_at": _no_later_than_now(row["updated_at"])}
     if row["deleted"] == 1:
@@ -542,9 +568,10 @@ def _load(conn: sqlite3.Connection, table: str, where: str, value) -> list:
     return changes
 
 
-def collect_changes(conn: sqlite3.Connection, since_seq: int) -> list:
+def collect_changes(conn: sqlite3.Connection, since_seq: int,
+                    tables: tuple = SYNCED_TABLES) -> list:
     changes = []
-    for table in SYNCED_TABLES:
+    for table in tables:
         changes += _load(conn, table, "server_seq > ?", since_seq)
     changes.sort(key=lambda c: c["row"]["server_seq"])
     return changes
@@ -563,8 +590,34 @@ def _winners(conn: sqlite3.Connection, results: list, changes: list) -> list:
             for change in _load(conn, table, "id = ?", row_id)]
 
 
+def _notice_replacement(conn: sqlite3.Connection, last_seq: int,
+                        known_generation: str) -> None:
+    """Start a new generation if this file is older than a device remembers.
+
+    `manage.py restore` starts one itself. This is for a file somebody copied
+    back by hand, which still carries the generation it had: a device that has
+    seen number 110 is proof that a file at number 100 went back in time.
+    """
+    if last_seq <= current_seq(conn):
+        return
+    conn.execute("BEGIN IMMEDIATE")
+    if generation(conn) == known_generation:  # nobody else was first
+        new_generation(conn)
+    conn.commit()
+
+
 def handle_sync(conn: sqlite3.Connection, last_seq: int, changes: list,
-                role: str = "editor") -> dict:
+                role: str = "editor", known_generation: str = None) -> dict:
+    if role == "editor" and known_generation == generation(conn):
+        _notice_replacement(conn, last_seq, known_generation)
+    current = generation(conn)
+    if known_generation is None:
+        tables = tuple(t for t in SYNCED_TABLES if t not in NEW_IN_1_0)
+    else:
+        tables = SYNCED_TABLES
+        if known_generation != current:
+            last_seq = 0
+
     if role == "editor":
         results = apply_changes(conn, changes)
         conn.commit()
@@ -578,9 +631,10 @@ def handle_sync(conn: sqlite3.Connection, last_seq: int, changes: list,
     # Read before the changes: a row stored in between is then sent again next
     # time, where the other order would skip it.
     new_seq = current_seq(conn)
-    fresh = collect_changes(conn, last_seq)
+    fresh = collect_changes(conn, last_seq, tables)
     return {
         "new_seq": new_seq,
+        "generation": current,
         "results": results,
         "changes": _winners(conn, results, fresh) + fresh,
     }

@@ -177,6 +177,52 @@ def get_budget(budget_id: str):
         conn.close()
 
 
+def adopt_budget(backup: Path | None, source_id: str, budget_id: str) -> None:
+    """Take on a budget that this registry does not have, out of a backup's.
+
+    Its codes and devices come along as they were on the day, so the household
+    goes on without entering a code again. The server's own settings come only
+    where there are none: on a new machine, that is all of them. Without a
+    registry in the backup, the budget gets an entry and needs new codes.
+    """
+    if backup is None:
+        create_budget(budget_id, budget_id)
+        return
+    old = sqlite3.connect(backup)
+    old.row_factory = sqlite3.Row
+    conn = connect()
+    try:
+        budget = old.execute("SELECT * FROM budgets WHERE id = ?",
+                             (source_id,)).fetchone()
+        if budget is None:
+            conn.close()
+            create_budget(budget_id, budget_id)
+            return
+        _insert(conn, "budgets", {**budget, "id": budget_id})
+        for code in old.execute("SELECT * FROM access_codes"
+                                " WHERE budget_id = ?", (source_id,)):
+            row = {**code, "budget_id": budget_id}
+            old_id = row.pop("id")   # taken here already, perhaps
+            new_id = _insert(conn, "access_codes", row)
+            for session in old.execute("SELECT * FROM sessions"
+                                       " WHERE code_id = ?", (old_id,)):
+                _insert(conn, "sessions", {**session, "budget_id": budget_id,
+                                           "code_id": new_id})
+        for setting in old.execute("SELECT * FROM server_settings"):
+            conn.execute("INSERT OR IGNORE INTO server_settings (key, value)"
+                         " VALUES (?, ?)", (setting["key"], setting["value"]))
+        conn.commit()
+    finally:
+        old.close()
+        conn.close()
+
+
+def _insert(conn: sqlite3.Connection, table: str, row: dict) -> int:
+    marks = ", ".join("?" for _ in row)
+    return conn.execute(f"INSERT INTO {table} ({', '.join(row)})"
+                        f" VALUES ({marks})", tuple(row.values())).lastrowid
+
+
 def rename_budget(budget_id: str, name: str) -> None:
     conn = connect()
     try:

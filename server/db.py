@@ -39,7 +39,10 @@ BUDGET_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 
 SYNC_COLUMNS = ("device_id", "created_at", "updated_at", "deleted")
 
-SCHEMA = """
+# The tables as version 1 of the schema has them. Frozen: files written with it
+# are out there, so changing a line here changes new budgets only. What comes
+# next is a step of its own at the end of MIGRATIONS, further down.
+SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS users (
     id          TEXT PRIMARY KEY,
     name        TEXT NOT NULL,
@@ -116,10 +119,9 @@ CREATE INDEX IF NOT EXISTS idx_contracts_seq ON contracts(server_seq);
 --
 -- Deliberately without CHECK constraints on `asset_class` and `kind`, unlike
 -- transactions.direction. SQLite cannot alter a CHECK without rebuilding the
--- table, and CREATE TABLE IF NOT EXISTS never touches an existing one: that is
--- exactly what stops a fourth record_type being added to `recurrences` today.
--- The values are validated in sync.validate_row, which is the only door data
--- comes through anyway.
+-- table, which is what a fourth record_type in `recurrences` would take. The
+-- values are validated in sync.validate_row, which is the only door data comes
+-- through anyway.
 CREATE TABLE IF NOT EXISTS assets (
     id               TEXT PRIMARY KEY,
     name             TEXT NOT NULL,
@@ -243,47 +245,115 @@ def get_connection(db_path: Path) -> sqlite3.Connection:
 
 
 def init_budget_db(db_path: Path, seed_lang: str = "en") -> None:
-    """Create the schema and seed the categories. Idempotent."""
+    """Create the tables and seed the categories. Idempotent.
+
+    `seed_lang` None leaves the categories out: a budget about to be filled
+    from a phone gets the ones the household already has.
+    """
     conn = get_connection(db_path)
     try:
-        conn.executescript(SCHEMA)
-        conn.execute(
-            "INSERT OR IGNORE INTO sync_state (key, value) VALUES ('last_seq', 0)"
-        )
-        _seed_categories(conn, seed_lang)
+        upgrade_schema(conn)
+        if seed_lang is not None:
+            _seed_categories(conn, seed_lang)
         conn.commit()
     finally:
         conn.close()
 
 
-# Budgets this process has already brought up to date. A budget file is created
-# once and then opened on every single sync: re-running the script each time
-# would be pointless work, and never running it at all is how a table added
-# here reaches new budgets and no existing one.
-_schema_ensured = set()
+# --- schema versions ----------------------------------------------------
+# Each file says which version it is at (PRAGMA user_version), and gets the
+# steps it is missing the first time it is opened. To change the schema, add a
+# step at the end. Never edit one that has been released: files that already
+# took it will not take it again.
+
+class NewerDatabase(Exception):
+    """The file was written by a later version of DOMUS than this one."""
+
+    def __init__(self, version: int):
+        super().__init__(
+            f"this budget was written by a newer version of DOMUS (database "
+            f"version {version}, this one knows {SCHEMA_VERSION}): update "
+            f"DOMUS on this machine")
 
 
-def ensure_schema(conn: sqlite3.Connection, budget_id: str) -> None:
-    """Bring an existing budget file up to the current schema. Idempotent.
+def _run_script(conn: sqlite3.Connection, script: str) -> None:
+    """A script inside the caller's transaction: executescript commits it."""
+    statement = ""
+    for line in script.splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            conn.execute(statement)
+            statement = ""
 
-    A budget only ever gets its schema from init_budget_db, and the web server
-    never calls that — manage.py does, at creation time. So without this, a
-    table added to SCHEMA would exist in budgets created afterwards and in no
-    other, and the first SELECT against it would turn every sync of every older
-    budget into a 500. Everything in SCHEMA is CREATE ... IF NOT EXISTS: this
-    creates what is missing and leaves data alone.
 
-    executescript issues an implicit COMMIT, so this must run on a connection
-    that has not started any work yet.
-    """
-    if budget_id in _schema_ensured:
-        return
-    conn.executescript(SCHEMA)
+def _first_tables(conn: sqlite3.Connection) -> None:
+    # Files from before versions were numbered are all at 0, and hold either
+    # everything below or everything but the investments. Hence IF NOT EXISTS,
+    # which the steps after this one have no need of.
+    _run_script(conn, SCHEMA_V1)
     conn.execute(
-        "INSERT OR IGNORE INTO sync_state (key, value) VALUES ('last_seq', 0)"
-    )
-    conn.commit()
-    _schema_ensured.add(budget_id)
+        "INSERT OR IGNORE INTO sync_state (key, value) VALUES ('last_seq', 0)")
+
+
+def _add_generation(conn: sqlite3.Connection) -> None:
+    conn.execute("CREATE TABLE budget_info"
+                 " (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    new_generation(conn)
+
+
+MIGRATIONS = (_first_tables, _add_generation)
+SCHEMA_VERSION = len(MIGRATIONS)
+
+
+def schema_version(conn: sqlite3.Connection) -> int:
+    return conn.execute("PRAGMA user_version").fetchone()[0]
+
+
+def upgrade_schema(conn: sqlite3.Connection) -> int:
+    """Bring a budget file to the current schema. Returns where it was before.
+
+    All the missing steps or none: they share one transaction, so a file is
+    never left halfway. On a file that is up to date this only reads a number,
+    which is why every sync can afford to ask — and has to, because the file
+    under a running server may just have been replaced with an older one.
+    """
+    version = schema_version(conn)
+    if version == SCHEMA_VERSION:
+        return version
+    if version > SCHEMA_VERSION:
+        raise NewerDatabase(version)
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        # Asked again under the lock: another request may have been first.
+        version = schema_version(conn)
+        for step in MIGRATIONS[version:]:
+            step(conn)
+        if version < SCHEMA_VERSION:
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    return version
+
+
+# --- generation ---------------------------------------------------------
+
+def generation(conn: sqlite3.Connection) -> str:
+    """Names this copy of the data, from its creation or its last restoration.
+
+    A device asks for "everything after number 110", which means nothing to a
+    file put back from a backup made at number 100. The generation is how the
+    device learns that the file is not the one it knew: see handle_sync.
+    """
+    return conn.execute(
+        "SELECT value FROM budget_info WHERE key = 'generation'"
+    ).fetchone()["value"]
+
+
+def new_generation(conn: sqlite3.Connection) -> None:
+    conn.execute("INSERT OR REPLACE INTO budget_info (key, value)"
+                 " VALUES ('generation', ?)", (uuid.uuid4().hex,))
 
 
 def _seed_categories(conn: sqlite3.Connection, seed_lang: str) -> None:
