@@ -7,6 +7,42 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
+## 1.2.0 (2026-12-30)
+
+A category can be renamed while others are at work, and nothing is lost.
+
+### Updating to this version
+
+- **Make a backup first**, with `python manage.py backup`. The files are brought
+  to a new form the first time this version opens them, and from then on 1.1.0
+  and earlier refuse them. To go back, put that backup back.
+- The three steps in the [installation guide](docs/INSTALL.md#updating) are
+  enough for the rest, and nobody has to enter a code again.
+- Each device downloads the whole budget once more, by itself, the first time it
+  meets the updated server. With many years of entries that takes a few seconds,
+  and it can be used in the meantime.
+- Phones and computers can be updated one at a time. 1.0.0 and 1.1.0 go on
+  syncing with this version, and get the protection below when they are updated
+  too.
+
+### Fixed
+
+- **Renaming a category or a subcategory could undo a correction.** The new name
+  was written on every entry, so one that somebody had just corrected on another
+  device went back to its old amount if the rename came later, and went back to
+  the old name if it came earlier. Now an entry knows its category whatever it is
+  called: only the category changes, and corrections made at the same time stay.
+- A repetition paused or changed on one device while its category was renamed on
+  another keeps both changes.
+- Of two categories that ended up with the same name, the one with no entries can
+  be deleted.
+
+### For whoever looks after the server
+
+- Entries and repetitions have `category_id` and `subcategory_id` beside the
+  names, and subcategories have ids of their own. The rule that connects them is
+  in `server/filing.py`.
+
 ## 1.1.0 (2026-12-29)
 
 A new interface. What is recorded, how it syncs and what every figure means are

@@ -7,15 +7,17 @@ however old it was, that nothing already in it changes, and that a step which
 fails leaves no half of itself behind.
 """
 
+import json
+import shutil
 import sqlite3
 import threading
 
 import pytest
 
 import db
+import old_files
 import sync
-
-INVESTMENT_TABLES = ("assets", "investment_transactions", "valuations")
+from old_files import INVESTMENT_TABLES
 
 
 def table_names(conn) -> set:
@@ -30,27 +32,8 @@ def shape(conn) -> list:
 
 
 def older_version_budget(path):
-    """A budget file as the versions before the investments left it behind.
-
-    Those did not number their schema either, so it says 0.
-    """
-    db.init_budget_db(path, "en")
-    conn = db.get_connection(path)
-    try:
-        conn.execute(
-            "INSERT INTO transactions (id, date, amount_cents, direction,"
-            " subject, description, category, subcategory, updated_at,"
-            " deleted, server_seq)"
-            " VALUES ('t1', '2026-01-01', 1000, 'expense', 'Shop', '',"
-            " 'Food', 'Groceries', '2026-01-01T00:00:00Z', 0, ?)",
-            (db.next_seq(conn),),
-        )
-        for table in INVESTMENT_TABLES + ("budget_info",):
-            conn.execute(f"DROP TABLE {table}")
-        conn.execute("PRAGMA user_version = 0")
-        conn.commit()
-    finally:
-        conn.close()
+    """A budget file as the versions before the investments left it behind."""
+    old_files.write(path, 0, entries=[("Food", "Groceries")])
 
 
 # --- the upgrade --------------------------------------------------------
@@ -63,7 +46,7 @@ def test_an_older_budget_cannot_be_synced_before_the_upgrade(tmp_path):
     conn = db.get_connection(path)
     try:
         with pytest.raises(sqlite3.OperationalError):
-            sync.collect_changes(conn, 0)
+            sync.collect_changes(conn, 0, INVESTMENT_TABLES)
     finally:
         conn.close()
 
@@ -103,13 +86,14 @@ def test_the_upgrade_leaves_the_data_alone(tmp_path):
         conn.close()
 
 
-def test_an_upgraded_budget_and_a_new_one_have_the_same_shape(tmp_path):
+@pytest.mark.parametrize("version", range(db.SCHEMA_VERSION))
+def test_an_upgraded_budget_and_a_new_one_have_the_same_shape(tmp_path, version):
     old, new = tmp_path / "old.db", tmp_path / "new.db"
-    older_version_budget(old)
+    old_files.write(old, version)
     db.init_budget_db(new, "en")
     upgraded, fresh = db.get_connection(old), db.get_connection(new)
     try:
-        db.upgrade_schema(upgraded)
+        assert db.upgrade_schema(upgraded) == version
         assert shape(upgraded) == shape(fresh)
         assert db.schema_version(upgraded) == db.SCHEMA_VERSION
     finally:
@@ -201,6 +185,96 @@ def test_a_budget_can_start_without_categories(tmp_path):
     conn = db.get_connection(path)
     try:
         assert sync.collect_changes(conn, 0) == []
+    finally:
+        conn.close()
+
+
+# --- the ids of the categories ------------------------------------------
+
+def labels(conn, row_id="t1"):
+    return tuple(conn.execute(
+        "SELECT category_id, category, subcategory_id, subcategory"
+        " FROM transactions WHERE id = ?", (row_id,)).fetchone())
+
+
+def test_entries_get_the_id_of_the_category_they_name(tmp_path):
+    old_files.write(tmp_path / "old.db", 2,
+                    categories={"Food": ["Groceries", "Bar"], "Home": ["Rent"]},
+                    entries=[("Food", "Bar"), ("Home", "Rent"),
+                             ("Home", "Bar"), ("Gone", "Bar")],
+                    templates=[("Home", "Rent"), ("Gone", "Bar")])
+    conn = db.get_connection(tmp_path / "old.db")
+    try:
+        seq = db.current_seq(conn)
+        db.upgrade_schema(conn)
+        ids = {row["name"]: row["id"] for row in
+               conn.execute("SELECT id, name FROM categories")}
+        food, home = ids["Food"], ids["Home"]
+        assert labels(conn, "t1") == (food, "Food", f"{food}:Bar", "Bar")
+        assert labels(conn, "t2") == (home, "Home", f"{home}:Rent", "Rent")
+        # Its category never had, or no longer has, that subcategory.
+        assert labels(conn, "t3") == (home, "Home", "", "Bar")
+        assert labels(conn, "t4") == ("", "Gone", "", "Bar")
+        templates = {row["id"]: json.loads(row["template"]) for row in
+                     conn.execute("SELECT id, template FROM recurrences")}
+        assert templates["r1"] == {
+            "category_id": home, "category": "Home",
+            "subcategory_id": f"{home}:Rent", "subcategory": "Rent",
+            "amount_cents": 1000}
+        assert templates["r2"]["category_id"] == ""
+        assert templates["r2"]["category"] == "Gone"
+        # Nothing to download again.
+        assert db.current_seq(conn) == seq
+        assert sync.collect_changes(conn, seq) == []
+    finally:
+        conn.close()
+
+
+def test_an_older_copy_of_the_file_is_given_the_same_ids(tmp_path):
+    """The devices have those of the first upgrade, and a backup may be older."""
+    old_files.write(tmp_path / "old.db", 2, entries=[("Food", "Groceries")])
+    shutil.copy(tmp_path / "old.db", tmp_path / "backup.db")
+    seen = []
+    for name in ("old.db", "backup.db"):
+        conn = db.get_connection(tmp_path / name)
+        try:
+            db.upgrade_schema(conn)
+            seen.append(sync.collect_changes(conn, 0))
+        finally:
+            conn.close()
+    assert seen[0] == seen[1]
+
+
+def test_of_two_categories_with_a_name_the_older_live_one_has_the_entries(
+        tmp_path):
+    old_files.write(tmp_path / "old.db", 2, categories={},
+                    entries=[("Food", "Bar")])
+    conn = db.get_connection(tmp_path / "old.db")
+    try:
+        for category_id, created, deleted in (
+                ("deleted", "2026-01-01T00:00:00Z", 1),
+                ("newer", "2026-01-03T00:00:00Z", 0),
+                ("older", "2026-01-02T00:00:00Z", 0)):
+            old_files.add_category(conn, category_id, "Food", ["Bar"],
+                                   created, deleted)
+        conn.commit()
+        db.upgrade_schema(conn)
+        assert labels(conn) == ("older", "Food", "older:Bar", "Bar")
+    finally:
+        conn.close()
+
+
+def test_a_new_budget_starts_with_ids(tmp_path):
+    db.init_budget_db(tmp_path / "new.db", "en")
+    conn = db.get_connection(tmp_path / "new.db")
+    try:
+        rows = [c["row"] for c in sync.collect_changes(conn, 0)]
+        assert rows
+        parts = [part for row in rows for part in row["parts"]]
+        assert len({part["id"] for part in parts}) == len(parts) > 0
+        for row in rows:
+            assert [part["name"] for part in row["parts"]] \
+                == row["subcategories"]
     finally:
         conn.close()
 

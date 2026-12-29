@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { filed } from '../core/categories.js'
 import { deviceId, putLocal, rowMeta } from '../core/db.js'
 import { createStore, readReplica } from '../core/replica.js'
 import { requestSync } from '../core/sync.js'
@@ -25,7 +26,7 @@ export async function save<T extends TableName>(
   existing?: Tables[T] | null,
 ): Promise<Tables[T]> {
   const stored = await write(table, {
-    ...values,
+    ...filed(table, values, existing, (store.current() as unknown as Replica).categories),
     ...rowMeta(existing ?? null),
     device_id: await deviceId(),
   } as unknown as Tables[T])

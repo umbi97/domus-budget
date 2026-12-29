@@ -162,6 +162,25 @@ def test_a_poisoned_row_does_not_discard_the_rest_of_the_batch(client):
     assert "good" in [c["row"]["id"] for c in res2.json()["changes"]]
 
 
+def test_ids_go_only_to_an_app_that_says_it_knows_them(client):
+    token = _pair(client, "home", "editor")
+    headers = {"Authorization": f"Bearer {token}"}
+    request = {"device_id": "phone", "last_seq": 0, "generation": "",
+               "changes": []}
+
+    def categories(**over):
+        answer = client.post("/api/sync", headers=headers,
+                             json={**request, **over}).json()
+        assert answer["format"] == 2
+        return [c["row"] for c in answer["changes"]
+                if c["table"] == "categories"]
+
+    assert categories() and not any("parts" in row for row in categories())
+    assert all("parts" in row for row in categories(format=2))
+    # One that is newer than this server still gets what it has.
+    assert all("parts" in row for row in categories(format=3))
+
+
 def test_repeated_wrong_codes_are_rate_limited(client):
     registry.create_budget("home", "Home")
     registry.add_code("home", "phone", "editor")

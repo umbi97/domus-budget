@@ -24,6 +24,8 @@ export interface Category extends Omit<Row, 'id'> {
   icon: string
   sort_order: number
   subcategories: string[]
+  /** The same with their ids. Absent until a server that has them sent it. */
+  parts?: { id: string; name: string }[]
 }
 
 export type Direction = 'income' | 'expense'
@@ -39,7 +41,10 @@ export interface Transaction extends Row {
   direction: Direction
   subject: string
   description: string
+  /** Filled in as it is saved, from the names: see filed in core/categories.js. */
+  category_id?: string
   category: string
+  subcategory_id?: string
   subcategory: string
   shares: Share[]
 }
@@ -81,7 +86,9 @@ export interface Recurrence extends Row {
     direction?: Direction
     subject?: string
     description?: string
+    category_id?: string
     category?: string
+    subcategory_id?: string
     subcategory?: string
     user_ids?: string[]
     user_id?: string

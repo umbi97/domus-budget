@@ -130,6 +130,35 @@ def test_an_unbounded_subcategory_list_is_rejected():
 
 # --- the money rules ----------------------------------------------------
 
+def test_a_category_may_give_the_ids_of_its_subcategories():
+    sync.validate_row("categories", category(
+        parts=[{"id": "p1", "name": "Groceries"}]))
+
+
+@pytest.mark.parametrize("bad", [
+    "p1", {"id": "p1", "name": "Bar"}, ["p1"], [{"id": "p1"}],
+    [{"name": "Bar"}], [{"id": "", "name": "Bar"}], [{"id": 1, "name": "Bar"}],
+    [{"id": "p1", "name": None}], [{"id": "x" * 5000, "name": "Bar"}],
+    [{"id": "p1", "name": "Bar"}, {"id": "p1", "name": "Pub"}],
+])
+def test_malformed_ids_of_subcategories_are_rejected(bad):
+    with pytest.raises(sync.ValidationError):
+        sync.validate_row("categories", category(parts=bad))
+
+
+@pytest.mark.parametrize("field", ("category_id", "subcategory_id"))
+def test_an_entry_may_come_without_the_ids_of_its_category(field):
+    sync.validate_row("transactions", transaction(**{field: None}))
+    with pytest.raises(sync.ValidationError):
+        sync.validate_row("transactions", transaction(**{field: 5}))
+
+
+def test_the_longest_name_a_subcategory_can_have_fits_in_its_id():
+    """An id given by the upgrade holds that of the category and the name."""
+    part = f"{'c' * sync.MAX_TEXT_LEN}:{'n' * sync.MAX_TEXT_LEN}"
+    sync.validate_row("transactions", transaction(subcategory_id=part))
+
+
 def test_shares_must_sum_to_the_amount():
     with pytest.raises(ValidationError):
         validate_row("transactions", transaction(

@@ -9,6 +9,7 @@ import { IconPicker } from './IconPicker'
 import { useForm } from './useForm'
 
 interface Part {
+  id?: string
   /** What it is called now; null while it is new. */
   was: string | null
   name: string
@@ -21,11 +22,12 @@ export function CategorySheet({ category, onClose }: { category?: Tables['catego
   const [name, setName] = useState(category?.name ?? '')
   const [icon, setIcon] = useState(category?.icon ?? '')
   const [parts, setParts] = useState<Part[]>(() => (
-    (category?.subcategories ?? []).map((one) => ({ was: one, name: one }))))
+    (category?.parts ?? (category?.subcategories ?? []).map((one) => ({ name: one })))
+      .map((one) => ({ ...one, was: one.name }))))
   const [adding, setAdding] = useState('')
 
-  const used = category ? filedUnder(transactions, category.name) : 0
-  const usedPart = ({ was }: Part) => (category && was ? filedUnder(transactions, category.name, was) : 0)
+  const used = category ? filedUnder(transactions, category) : 0
+  const usedPart = ({ was }: Part) => (category && was ? filedUnder(transactions, category, was) : 0)
 
   const add = () => {
     const part = adding.trim()
@@ -60,16 +62,16 @@ export function CategorySheet({ category, onClose }: { category?: Tables['catego
       })
       toast(t('settings.categories.added', { name: named }))
     } else {
-      const next = reworked(category, { name: named, icon, subcategories: all }, transactions, recurrences) as {
-        category: Category & { id: string }; transactions: Transaction[]; recurrences: Recurrence[]
+      const next = reworked(category, { name: named, icon, parts: all }, transactions, recurrences) as {
+        category: Category & { id: string }; transactions: Transaction[]; recurrences: Recurrence[]; count: number
       }
       // The category last: interrupted halfway, its old name is still there to
       // be changed again.
       await put('transactions', ...next.transactions)
       await put('recurrences', ...next.recurrences)
       await put('categories', next.category)
-      const count = next.transactions.length
-      toast(count ? t('settings.categories.savedUpdated', { count }) : t('settings.categories.saved'))
+      toast(next.count
+        ? t('settings.categories.savedUpdated', { count: next.count }) : t('settings.categories.saved'))
     }
     onClose()
   })

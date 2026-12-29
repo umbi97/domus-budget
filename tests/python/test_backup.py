@@ -19,6 +19,7 @@ import backup
 import db
 import main
 import manage
+import old_files
 import registry
 
 
@@ -206,12 +207,9 @@ def test_a_backup_from_before_versions_were_numbered(tmp_path):
     saved = tmp_path / "old"
     with zipfile.ZipFile(backup.create(tmp_path / "usb")) as archive:
         archive.extractall(saved)
-    with closing(sqlite3.connect(saved / "budgets" / "home.db")) as conn:
-        for table in ("assets", "investment_transactions", "valuations",
-                      "budget_info"):
-            conn.execute(f"DROP TABLE {table}")
-        conn.execute("PRAGMA user_version = 0")
-        conn.commit()
+    (saved / "budgets" / "home.db").unlink()
+    old_files.write(saved / "budgets" / "home.db", 0,
+                    entries=[("Food", "Groceries")])
     with closing(sqlite3.connect(saved / "registry.db")) as conn:
         conn.execute("DROP TABLE server_settings")
         conn.commit()

@@ -1,8 +1,10 @@
 """Last-write-wins merge logic for /api/sync.
 
 Protocol:
-  request  {device_id, last_seq, generation?, changes: [{table, row}]}
-  response {new_seq, generation, results: [{table, id, status, reason?}],
+  request  {device_id, last_seq, generation?, format?,
+            changes: [{table, row}]}
+  response {new_seq, generation, format,
+            results: [{table, id, status, reason?}],
             changes: [{table, row}]}   # every row with server_seq > last_seq,
                                        # and the stored version of every row
                                        # answered with 'stale'
@@ -11,6 +13,10 @@ When the generation of the file is not the one in the request, the file is not
 the one the device knew, and its last_seq counts for nothing here. `changes` is
 then the whole budget, and the device sends back what it has that is missing or
 newer. An app from before version 1.0 sends no generation and gets neither.
+
+`format` is 2 for an app that files entries by the id of their category. One
+from before version 1.2 sends none, and goes by the names: it is given no ids,
+and any that come from it are ignored. See filing.py.
 
 Merge rule: a change is applied when the row does not exist yet or when its
 (updated_at, device_id) tuple is strictly greater than the stored one —
@@ -27,6 +33,10 @@ import sqlite3
 from datetime import date, datetime, timedelta, timezone
 
 from db import current_seq, generation, new_generation, next_seq
+from filing import Shelf, file_entry, refile, settle_parts, without_ids
+
+# The current way to write a row, and the first one with ids for categories.
+FORMAT = 2
 
 SYNCED_TABLES = ("users", "categories", "transactions", "invoices",
                  "contracts", "assets", "investment_transactions",
@@ -50,7 +60,7 @@ TABLE_FIELDS = {
     "categories": ("name", "icon", "sort_order", "subcategories"),
     "transactions": (
         "date", "amount_cents", "direction", "subject", "description",
-        "category", "subcategory",
+        "category_id", "category", "subcategory_id", "subcategory",
     ),
     "invoices": (
         "user_id", "year", "number", "invoice_type", "issue_date",
@@ -95,7 +105,8 @@ TEXT_FIELDS = {
     "users": ("name",),
     "categories": ("name", "icon"),
     "transactions": ("date", "direction", "subject", "description",
-                     "category", "subcategory"),
+                     "category_id", "category", "subcategory_id",
+                     "subcategory"),
     "invoices": ("user_id", "invoice_type", "issue_date", "subject",
                  "payment_date", "notes"),
     "contracts": ("user_id", "payment_date", "contractor", "notes"),
@@ -135,6 +146,8 @@ CLOCK_TOLERANCE = timedelta(minutes=10)
 # device cannot grow the SQLite file without limit. The JSON cap covers
 # `subcategories` and `template`, which are lists and dicts of unbounded size.
 MAX_TEXT_LEN = 2000
+# The id of a subcategory can hold the id of its category and a name.
+MAX_PART_ID_LEN = 2 * MAX_TEXT_LEN + 1
 MAX_JSON_LEN = 64 * 1024
 
 
@@ -191,7 +204,8 @@ def _validate_text_fields(table: str, row: dict) -> None:
         if value is None:
             continue  # nullable columns; the required ones are checked below
         _require(_is_text(value), f"invalid {field}")
-        _require(len(value) <= MAX_TEXT_LEN, f"{field} too long")
+        limit = MAX_PART_ID_LEN if field == "subcategory_id" else MAX_TEXT_LEN
+        _require(len(value) <= limit, f"{field} too long")
     for field in DATE_FIELDS.get(table, ()):
         if row.get(field):  # absent ones too: whether they may be, see below
             _require(_is_day(row[field]), f"invalid {field}")
@@ -217,6 +231,19 @@ def _require_present_text(table: str, row: dict, fields: tuple) -> None:
     """
     for field in fields:
         _require(isinstance(row.get(field), str), f"missing {field}")
+
+
+def _validate_parts(parts) -> None:
+    """Subcategories with their ids. Absent from an app that has none."""
+    if parts is None:
+        return
+    _require(isinstance(parts, list)
+             and all(isinstance(part, dict)
+                     and _is_text(part.get("id")) and part["id"]
+                     and len(part["id"]) <= MAX_PART_ID_LEN
+                     and _is_text(part.get("name")) for part in parts)
+             and len(parts) == len({part["id"] for part in parts}),
+             "invalid parts")
 
 
 def validate_row(table: str, row: dict) -> None:
@@ -246,6 +273,7 @@ def validate_row(table: str, row: dict) -> None:
         _require(isinstance(subs, list)
                  and all(_is_text(s) and s.strip() for s in subs)
                  and len(subs) == len(set(subs)), "invalid subcategories")
+        _validate_parts(row.get("parts"))
         return
 
     if table == "recurrences":
@@ -283,8 +311,8 @@ def validate_row(table: str, row: dict) -> None:
         _require(row.get("direction") in ("income", "expense"),
                  "invalid direction")
         _require(bool(row.get("date")), "missing date")
-        # Category names are free strings: the taxonomy is user-editable and
-        # offline devices may carry rows referencing names renamed elsewhere.
+        # Any name will do: the entry may be from a device that has not heard
+        # of a change to the categories yet, or go by one that is gone.
         _require(bool(str(row.get("category", "")).strip()),
                  "missing category")
         _require(bool(str(row.get("subcategory", "")).strip()),
@@ -488,20 +516,24 @@ def _identity(table, row) -> dict:
 NUMBER_TAKEN = "invoice_number_conflict"
 
 
-def apply_changes(conn: sqlite3.Connection, changes: list) -> list:
+def apply_changes(conn: sqlite3.Connection, changes: list,
+                  row_format: int = FORMAT) -> list:
     # Takes the write lock before reading anything. Otherwise two devices
     # syncing at the same instant could both look, both find their version to
     # be the newer one, and leave whichever wrote last.
     if changes and not conn.in_transaction:
         conn.execute("BEGIN IMMEDIATE")
-    results = [_attempt(conn, change) for change in changes]
+    if row_format < FORMAT:
+        changes = [_from_names_only(change) for change in changes]
+    shelf = Shelf(conn)
+    results = [_attempt(conn, shelf, change) for change in changes]
     # An invoice number may be freed by a change further on: the invoice that
     # had it was deleted or renumbered, and changes come in no useful order.
     waiting = [i for i, r in enumerate(results)
                if r.get("reason") == NUMBER_TAKEN]
     while waiting:
         for i in waiting:
-            results[i] = _attempt(conn, changes[i])
+            results[i] = _attempt(conn, shelf, changes[i])
         still = [i for i in waiting if results[i].get("reason") == NUMBER_TAKEN]
         if len(still) == len(waiting):
             break
@@ -509,13 +541,20 @@ def apply_changes(conn: sqlite3.Connection, changes: list) -> list:
     return results
 
 
-def _attempt(conn: sqlite3.Connection, change) -> dict:
+def _from_names_only(change):
+    table, row = _split(change)
+    if row is None:
+        return change
+    return {"table": table, "row": without_ids(table, row)}
+
+
+def _attempt(conn: sqlite3.Connection, shelf: Shelf, change) -> dict:
     """Store one change, or say why not and leave no trace of it."""
     table, row = _split(change)
     result = _identity(table, row)
     conn.execute("SAVEPOINT change")
     try:
-        result["status"] = _apply(conn, table, row)
+        result["status"] = _apply(conn, shelf, table, row)
     except ValidationError as exc:
         result.update(status="rejected", reason=str(exc))
     except UNSTORABLE as exc:
@@ -523,11 +562,12 @@ def _attempt(conn: sqlite3.Connection, change) -> dict:
                       reason=f"cannot be stored: {type(exc).__name__}")
     if result["status"] == "rejected":
         conn.execute("ROLLBACK TO change")
+        shelf.forget()
     conn.execute("RELEASE change")
     return result
 
 
-def _apply(conn: sqlite3.Connection, table, row) -> str:
+def _apply(conn: sqlite3.Connection, shelf: Shelf, table, row) -> str:
     _require(table in SYNCED_TABLES, "unknown table")
     _require(row is not None, "missing row")
     validate_row(table, row)
@@ -540,11 +580,33 @@ def _apply(conn: sqlite3.Connection, table, row) -> str:
         _require(not _invoice_number_conflict(conn, row), NUMBER_TAKEN)
 
     row = {**row, "updated_at": _no_later_than_now(row["updated_at"])}
-    if row["deleted"] == 1:
+    if table == "categories":
+        _apply_category(conn, shelf, row, existing is not None)
+    elif row["deleted"] == 1:
         _delete(conn, table, row, existing is not None, next_seq(conn))
     else:
+        if table in FILED_TABLES:
+            stored = existing and _load(conn, table, "id = ?", row["id"])
+            row = file_entry(shelf, table, row,
+                             stored[0]["row"] if stored else None)
         _upsert(conn, table, row, next_seq(conn))
     return "applied"
+
+
+# What is filed under a category.
+FILED_TABLES = ("transactions", "recurrences")
+
+
+def _apply_category(conn: sqlite3.Connection, shelf: Shelf, row: dict,
+                    known: bool) -> None:
+    """Store a category, and take along what is filed under it."""
+    if row["deleted"] == 1:
+        _delete(conn, "categories", row, known, next_seq(conn))
+    else:
+        row = {**row, "subcategories": settle_parts(conn, row)}
+        _upsert(conn, "categories", row, next_seq(conn))
+    shelf.forget()
+    refile(conn, shelf, row, next_seq)
 
 
 def _load(conn: sqlite3.Connection, table: str, where: str, value) -> list:
@@ -564,6 +626,9 @@ def _load(conn: sqlite3.Connection, table: str, where: str, value) -> list:
         for field in JSON_FIELDS.get(table, ()):
             if isinstance(row.get(field), str):
                 row[field] = json.loads(row[field])
+        if table == "categories":
+            row["parts"] = row["subcategories"]
+            row["subcategories"] = [part["name"] for part in row["parts"]]
         changes.append({"table": table, "row": row})
     return changes
 
@@ -607,7 +672,8 @@ def _notice_replacement(conn: sqlite3.Connection, last_seq: int,
 
 
 def handle_sync(conn: sqlite3.Connection, last_seq: int, changes: list,
-                role: str = "editor", known_generation: str = None) -> dict:
+                role: str = "editor", known_generation: str = None,
+                row_format: int = 1) -> dict:
     if role == "editor" and known_generation == generation(conn):
         _notice_replacement(conn, last_seq, known_generation)
     current = generation(conn)
@@ -619,7 +685,7 @@ def handle_sync(conn: sqlite3.Connection, last_seq: int, changes: list,
             last_seq = 0
 
     if role == "editor":
-        results = apply_changes(conn, changes)
+        results = apply_changes(conn, changes, row_format)
         conn.commit()
     else:
         # A read-only device still pulls everything; its pushes are refused
@@ -632,9 +698,13 @@ def handle_sync(conn: sqlite3.Connection, last_seq: int, changes: list,
     # time, where the other order would skip it.
     new_seq = current_seq(conn)
     fresh = collect_changes(conn, last_seq, tables)
+    fresh = _winners(conn, results, fresh) + fresh
+    if row_format < FORMAT:
+        fresh = [_from_names_only(change) for change in fresh]
     return {
         "new_seq": new_seq,
         "generation": current,
+        "format": FORMAT,
         "results": results,
-        "changes": _winners(conn, results, fresh) + fresh,
+        "changes": fresh,
     }

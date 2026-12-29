@@ -12,12 +12,14 @@
 //
 // The server here only stands in for server/sync.py, whose own rules are tested
 // in tests/python. What it reproduces is the merge: newest (updated_at,
-// device_id) wins, a device whose edit lost is sent the row that won, and one
-// that knew another generation of the file is sent everything.
+// device_id) wins, a device whose edit lost is sent the row that won, one that
+// knew another generation of the file is sent everything, and what is filed
+// under a category follows it when it changes.
 
 import './setup.mjs';
 import { registerHooks } from 'node:module';
 import { mock } from 'node:test';
+import { placedRow, placer } from '../../app/src/core/categories.js';
 import { FakeIndexedDB, FakeKeyRange } from './fake-indexeddb.mjs';
 
 globalThis.IDBKeyRange = FakeKeyRange;
@@ -45,6 +47,10 @@ globalThis.fetch = async (url, init) => {
   const { host } = new URL(url);
   return servers.get(host).handle(JSON.parse(init.body));
 };
+
+// A row as a server from before 1.2 keeps it: without the ids of categories.
+const withoutIds = ({ parts, category_id, subcategory_id, ...row }) => (row.template
+  ? { ...row, template: withoutIds(row.template) } : row);
 
 const reply = (body, status = 200) => ({
   ok: status < 400, status, json: async () => structuredClone(body),
@@ -78,11 +84,42 @@ export function newServer(fileName = 'g') {
     },
     // Before 1.0 a server neither read nor sent a generation.
     speaksOfGenerations: true,
+    // Before 1.2 it had no ids for categories. update() gives them to what it
+    // has, as the first start of the new version does.
+    filesById: true,
+    update() {
+      server.filesById = true;
+      for (const { table, row } of rows.values()) {
+        if (table === 'categories') row.parts = server.parts(row);
+      }
+      for (const entry of rows.values()) entry.row = server.placed(entry.table, entry.row);
+    },
+    parts(row) {
+      const names = row.subcategories;
+      if (row.parts?.map((one) => one.name).join('\n') === names.join('\n')) return row.parts;
+      const known = server.row('categories', row.id)?.parts ?? [];
+      return names.map((name) => (
+        known.find((one) => one.name === name) ?? { id: `${row.id}:${name}`, name }));
+    },
+    placed: (table, row) => placedRow(table, row, placer(
+      [...rows.values()].filter((one) => one.table === 'categories' && !one.row.deleted)
+        .map((one) => one.row))),
 
     // A version that reached the server from somewhere else.
     store(table, row) {
-      seq += 1;
-      rows.set(`${table}/${row.id}`, { table, row: { ...row, server_seq: seq } });
+      const write = (as, one) => {
+        seq += 1;
+        rows.set(`${as}/${one.id}`, { table: as, row: { ...one, server_seq: seq } });
+      };
+      if (!server.filesById) return write(table, withoutIds(row));
+      if (table !== 'categories') return write(table, server.placed(table, row));
+      write(table, row.deleted ? row : { ...row, parts: server.parts(row) });
+      // What is under it is no newer for that, only sent again.
+      for (const entry of [...rows.values()]) {
+        const placed = server.placed(entry.table, entry.row);
+        if (placed !== entry.row) write(entry.table, placed);
+      }
+      return undefined;
     },
 
     async handle(request) {
@@ -103,7 +140,10 @@ export function newServer(fileName = 'g') {
         server.store(table, row);
         return { ...result, status: 'applied' };
       });
-      const told = server.speaksOfGenerations ? { generation } : {};
+      const told = {
+        ...(server.speaksOfGenerations && { generation }),
+        ...(server.filesById && { format: 2 }),
+      };
       const since = told.generation && request.generation !== generation
         ? 0 : request.last_seq;
       const changes = [...rows].filter(([key, entry]) => (
