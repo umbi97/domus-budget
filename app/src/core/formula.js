@@ -31,7 +31,7 @@ function isNumeric(ch) {
  * hundredfold error, accepted without a word. Anything genuinely malformed
  * must stay malformed here so Number() rejects it and the field says so.
  *
- * Exported for js/units.js, which reads quantities and unit prices out of the
+ * Exported for units.js, which reads quantities and unit prices out of the
  * same kind of field: the two rules have to agree everywhere someone types a
  * number, and there is only one place to keep them right.
  */
@@ -156,6 +156,24 @@ export function evaluateAmount(input) {
   const value = parse(tokens);
   if (value === null || !Number.isFinite(value)) return null;
   return Math.round(value * 100);
+}
+
+// The figure on the pad after one more key. A key that could only make it
+// unreadable does nothing: nobody should have to work out why.
+export function pressKey(text, key) {
+  if (key === 'delete') return text.slice(0, -1);
+  if ('+-*/'.includes(key)) {
+    // Another sign replaces the one just typed. Only a minus can come first.
+    const kept = text.replace(/[+\-*/×÷]$/, '');
+    return kept || key === '-' ? kept + key : '';
+  }
+  const number = text.match(/[\d.,]*$/)[0];
+  const [whole, cents] = number.split(decimalSeparator);
+  if (key === decimalSeparator) {
+    if (cents !== undefined) return text;
+    return text + (whole ? key : `0${key}`);
+  }
+  return cents?.length === 2 ? text : text + key;
 }
 
 // Cents -> the string the amount input should be prefilled with, spelled the

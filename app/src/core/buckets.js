@@ -1,9 +1,8 @@
 // Time buckets: month, four-month quarter, year.
 //
-// Lifted out of views/stats.js when the portfolio needed the same grid to plot
-// value over time. Two screens deriving the same buckets from two copies of
-// this arithmetic is how they end up disagreeing about which month a date falls
-// in; and out here it can be tested, which inside a view it could not.
+// The statistics and the investments draw on the same grid. Two screens working
+// it out each for itself is how they end up disagreeing about which month a date
+// falls in.
 //
 // Keys are identifiers, not labels: "2026-03", "2026-Q1", "2026". Only
 // bucketLabel translates, and only at the moment of display.
@@ -71,4 +70,14 @@ export function bucketEndDate(key, granularity) {
   const year = Number(key.slice(0, 4));
   const month = Number(key.slice(5, 7));
   return `${key}-${daysInMonth(year, month)}`;
+}
+
+/**
+ * The grid for a history as long as this one: months while they are few enough
+ * to be told apart, then four-month periods, then years.
+ */
+export function gridBetween(from, to) {
+  const months = bucketKeysBetween(from, to, 'month');
+  const granularity = months.length > 36 ? 'year' : months.length > 18 ? 'quad' : 'month';
+  return { granularity, keys: bucketKeysBetween(from, to, granularity) };
 }

@@ -1,4 +1,4 @@
-// Il manuale utente, in italiano. Caricato su richiesta da js/views/help.js.
+// Il manuale utente, in italiano. Caricato su richiesta da screens/Help.tsx.
 // I blocchi sono dati, mai markup — vedi la nota in cima a quel file.
 
 export default [
@@ -17,18 +17,34 @@ export default [
     ],
   },
   {
+    id: 'around',
+    title: 'Orientarsi nell’app',
+    blocks: [
+      { type: 'ul', items: [
+        'Inserisci: per registrare qualcosa, e vedere cosa è stato registrato oggi.',
+        'Movimenti: tutto quello che è stato registrato, da cercare, filtrare e correggere.',
+        'Statistiche: a quanto ammonta.',
+        'Investimenti: quello che la famiglia possiede oltre al conto corrente.',
+        'Impostazioni: membri, categorie, ricorrenze, questo dispositivo, il bilancio e il suo server.',
+      ] },
+      { type: 'p', text: 'In alto a sinistra c’è il bilancio in cui ti trovi: tocca il nome per cambiarlo o aggiungerne un altro. In alto a destra c’è lo stato di questo dispositivo rispetto al server: toccalo per saperne di più.' },
+      { type: 'p', text: 'Al computer, Alt con un numero da 1 a 5 apre le cinque schermate in quest’ordine.' },
+    ],
+  },
+  {
     id: 'add-movement',
     title: 'Registrare un’entrata o un’uscita',
     blocks: [
-      { type: 'p', text: 'La schermata Inserisci è la porta d’ingresso ed è fatta per essere veloce: importo, data, categoria, per chi. Tutto il resto è facoltativo.' },
+      { type: 'p', text: 'Inserisci è la porta d’ingresso ed è fatta per essere veloce: prima l’importo, poi la categoria, chi riguarda e la data. Da chi hai comprato e cosa sono facoltativi.' },
       { type: 'steps', items: [
-        'Apri Inserisci.',
-        'Scrivi l’importo e scegli se è denaro in entrata o in uscita.',
-        'Scegli la data — Oggi e Ieri sono a un tocco.',
-        'Scegli categoria e sottocategoria. Compare un suggerimento basato su cosa scegli di solito per un inserimento simile.',
-        'Scegli chi riguarda. Con più persone selezionate l’importo viene diviso in parti uguali.',
+        'Apri Inserisci e scegli di che cosa si tratta: un’uscita, un’entrata, una fattura, un contratto o un investimento.',
+        'Scrivi l’importo, con i tasti sullo schermo o dalla tastiera, e premi Avanti.',
+        'Scegli categoria e sottocategoria. Se hai già registrato lo stesso soggetto con la stessa descrizione, trovi già scelta la categoria usata allora.',
+        'Scegli chi riguarda. Con più persone l’importo viene diviso in parti uguali.',
+        'Controlla la data: è oggi se non la cambi, e Ieri è a un tocco.',
         'Salva.',
       ] },
+      { type: 'p', text: 'Puoi tornare a cambiare l’importo in qualsiasi momento: quello che hai compilato resta. Sotto, o di fianco su uno schermo largo, c’è quello che è stato registrato oggi, così vedi subito se qualcuno ha già inserito quello scontrino.' },
       { type: 'p', text: 'Il movimento è salvato subito sul tuo dispositivo, che il server sia raggiungibile o no. Arriva agli altri alla sincronizzazione successiva.' },
     ],
   },
@@ -37,11 +53,11 @@ export default [
     title: 'Importi: formule e divisione',
     blocks: [
       { type: 'h3', text: 'Formule' },
-      { type: 'p', text: 'Il campo dell’importo fa i conti, così puoi sommare uno scontrino senza uscire dall’app. Scrivi un’espressione e il risultato compare sotto mentre digiti.' },
+      { type: 'p', text: 'L’importo fa i conti, così puoi sommare uno scontrino senza uscire dall’app. Scrivi una somma con i tasti + − × ÷ e il risultato è la cifra grande in alto, mentre digiti.' },
       { type: 'ul', items: [
         'Somma, sottrazione, moltiplicazione e divisione: 12,50 + 3 + 7,20',
         'Moltiplicazione per articoli ripetuti: 4 * 2,50',
-        'Parentesi quando servono: (30 + 12) / 2',
+        'Parentesi quando servono, dalla tastiera: (30 + 12) / 2',
       ] },
       { type: 'h3', text: 'Dividere fra più persone' },
       { type: 'p', text: 'Seleziona più di una persona e l’importo viene diviso in parti uguali. I centesimi dispari vanno alle prime persone dell’elenco, così le parti sommano sempre esattamente al totale — mai un centesimo in più o in meno.' },
@@ -52,7 +68,7 @@ export default [
     title: 'Modificare o eliminare',
     blocks: [
       { type: 'steps', items: [
-        'Apri Movimenti.',
+        'Apri Movimenti. Se l’hai registrata oggi, la trovi anche in Inserisci.',
         'Tocca la voce da modificare.',
         'Cambia i campi e salva, oppure eliminala.',
       ] },
@@ -65,14 +81,14 @@ export default [
     blocks: [
       { type: 'p', text: 'Affitto, abbonamenti, assicurazioni: registrali una volta e l’app li inserisce al posto tuo, ogni settimana, ogni mese o ogni anno.' },
       { type: 'steps', items: [
-        'Compila la voce come al solito nella schermata Inserisci.',
-        'Attiva Ripeti e scegli ogni quanto.',
-        'Se vuoi, imposta una data di fine. Lasciala vuota per ripetere senza scadenza.',
+        'Compila la voce come al solito.',
+        'In Ripeti, scegli ogni quanto: ogni settimana, ogni mese o ogni anno.',
+        'Se ha una fine, imposta la data. Lasciala vuota per ripetere senza scadenza.',
         'Salva.',
       ] },
       { type: 'p', text: 'Le occorrenze vengono create quando scadono, comprese quelle scadute mentre l’app era chiusa. Compaiono come voci normali e si possono modificare o eliminare una per una senza toccare le altre.' },
       { type: 'h3', text: 'Prolungare, sospendere, terminare' },
-      { type: 'p', text: 'Impostazioni elenca ogni ripetizione con la prossima occorrenza. Aprine una per cambiare l’importo, sospenderla, prolungarla o terminarla. Una ripetizione vicina alla data di fine viene segnalata in ambra qualche settimana prima, sia in Inserisci sia in Impostazioni, così un abbonamento non scade senza che te ne accorga.' },
+      { type: 'p', text: 'Impostazioni, in Ricorrenze, le elenca tutte con la prossima occorrenza. Aprine una per cambiare l’importo, sospenderla, prolungarla o terminarla. Qualche settimana prima della data di fine lo trovi scritto in Inserisci, e la ricorrenza è segnalata nell’elenco, così un abbonamento non scade senza che te ne accorga.' },
     ],
   },
   {
@@ -91,12 +107,12 @@ export default [
     id: 'search-filter',
     title: 'Trovare qualcosa',
     blocks: [
-      { type: 'p', text: 'Movimenti mostra tutto, dal più recente, con il totale di quello che stai guardando in quel momento.' },
+      { type: 'p', text: 'Movimenti mostra tutto, giorno per giorno e dal più recente, con il totale di quello che stai guardando. Entrate e uscite, fatture e contratti hanno ciascuno il proprio elenco.' },
       { type: 'ul', items: [
-        'Cerca per testo fra soggetto e descrizione.',
+        'Cerca una parola, ovunque sia stata scritta: soggetto, descrizione, categoria.',
         'Filtra per periodo, categoria, persona, entrata/uscita o fascia di importo.',
         'Ordina per data o per importo.',
-        'I filtri attivi sono elencati come etichette che puoi togliere una alla volta.',
+        'I filtri attivi sono elencati sopra le voci, e si tolgono uno alla volta.',
       ] },
       { type: 'p', text: 'Il totale in alto riflette sempre i filtri attivi, quindi risponde direttamente a «quanto abbiamo speso per questa cosa».' },
     ],
@@ -105,13 +121,15 @@ export default [
     id: 'statistics',
     title: 'Leggere i numeri',
     blocks: [
-      { type: 'p', text: 'Statistiche riassume un periodo che scegli tu: ultima settimana, ultimo mese, quest’anno, o date impostate a mano.' },
+      { type: 'p', text: 'Statistiche riassume un periodo che scegli tu: ultima settimana, ultimo mese, anno corrente, o due date qualsiasi.' },
       { type: 'ul', items: [
-        'Entrate contro uscite, e il saldo.',
-        'La ripartizione per categoria, con il peso di ognuna e come si è mossa rispetto al periodo precedente.',
-        'L’andamento nel tempo, per mese, per quadrimestre o per anno.',
-        'La vista per persona, per vedere la quota di ciascuno.',
+        'Entrate, uscite e saldo, ciascuno confrontato con il periodo precedente. Un anno solare è confrontato con gli stessi giorni dell’anno prima.',
+        'Entrate contro uscite, mese per mese.',
+        'La ripartizione per categoria, con il peso di ognuna e come si è mossa. Toccane una per vedere le sottocategorie.',
+        'Le spese nel tempo, per mese, per quadrimestre o per anno: in totale, e per le categorie che scegli di seguire.',
+        'Tutto questo per una sola persona, contando la sua parte di ciò che è stato diviso.',
       ] },
+      { type: 'p', text: 'Ogni grafico si può leggere anche come tabella, con il pulsante accanto al titolo. Sul grafico, punta un mese o toccalo per leggerne le cifre.' },
       { type: 'p', text: 'Ogni numero viene dalle stesse voci che vedi in Movimenti. Niente è stimato o proiettato.' },
       { type: 'p', text: 'I totali e la ripartizione contano esattamente i giorni che hai scelto. I grafici mostrano sempre mesi interi, così si possono confrontare tra loro: un periodo che comincia il 30 novembre mostra tutto novembre, e lo dice sopra il grafico. Il mese in corso è disegnato più chiaro.' },
       { type: 'p', text: 'Anche una fattura pagata e un contratto sono entrate. Non hanno una categoria, quindi nella ripartizione delle entrate hanno una riga ciascuno, e la somma delle righe è sempre il totale.' },
@@ -145,7 +163,7 @@ export default [
         'Investito: quanto ti è costato quello che possiedi ancora, commissioni comprese.',
         'Guadagno/perdita: il risultato completo — la differenza tra valore e costo, più quello che hai realizzato su ciò che hai venduto, più dividendi, interessi e affitti, meno le spese. È la stessa cifra dappertutto, asset chiusi compresi.',
         'La percentuale sotto confronta quel risultato con il massimo che avevi versato in un solo momento. Vendere una parte di un fondo, o spostare il denaro in un altro, non cambia il termine di paragone.',
-        'Il grafico mostra il valore contro il denaro versato. La distanza tra le due linee è il guadagno, tranne dividendi, affitti e spese, che non passano mai dal valore; la tabella sotto li comprende.',
+        'Il grafico mostra il valore contro il denaro versato. La distanza tra le due linee è il guadagno, tranne dividendi, affitti e spese, che non passano mai dal valore; la tabella li comprende.',
       ] },
       { type: 'note', text: 'Il costo di una posizione è la media di quello che hai pagato. Quando vendi una parte, il costo che esce è quella media, non il prezzo delle quote più vecchie. È la cifra onesta per tenere i conti in casa; una dichiarazione dei redditi potrebbe volere l’altra.' },
       { type: 'h3', text: 'Chiudere un asset' },
@@ -157,15 +175,16 @@ export default [
     title: 'Categorie',
     blocks: [
       { type: 'p', text: 'Il bilancio parte con un insieme di categorie e sottocategorie. Sono tue: rinominale, riordinale, aggiungile ed eliminale da Impostazioni.' },
-      { type: 'note', text: 'Rinominare una categoria riscrive anche le voci già registrate sotto di essa, e i modelli delle eventuali ripetizioni, così lo storico resta coerente. Una categoria ancora in uso non si può eliminare: prima sposta altrove quelle voci.' },
+      { type: 'note', text: 'Rinominare una categoria riscrive anche le voci già registrate sotto di essa, e i modelli delle eventuali ricorrenze, così lo storico resta coerente. Una categoria ancora in uso non si può eliminare: prima sposta altrove quelle voci.' },
       { type: 'p', text: 'Le modifiche alle categorie valgono per tutta la famiglia, non solo per il tuo dispositivo.' },
     ],
   },
   {
     id: 'language-currency',
-    title: 'Lingua e valuta',
+    title: 'Aspetto, lingua e valuta',
     blocks: [
-      { type: 'p', text: 'In Impostazioni c’è una scheda per lingua e valuta. Valgono solo per questo dispositivo: cambiarle non tocca nulla per gli altri, e vale per tutti i bilanci che segui.' },
+      { type: 'p', text: 'Sono in Impostazioni, in Questo dispositivo, e valgono solo per questo dispositivo: cambiarle non tocca nulla per gli altri, e vale per tutti i bilanci che segui.' },
+      { type: 'p', text: 'L’aspetto è chiaro o scuro. Se non lo tocchi, segue il dispositivo.' },
       { type: 'p', text: 'La lingua decide anche come vengono scritte date e numeri, e come il campo dell’importo interpreta quello che digiti.' },
       { type: 'note', text: 'Cambiare valuta cambia solo come vengono mostrati gli importi. Non viene convertito niente: i numeri già registrati restano identici.' },
       { type: 'p', text: 'I nomi delle categorie non vengono tradotti, perché sono dati e non etichette: li ha scritti qualcuno della famiglia e sono memorizzati dentro ogni voce. Se li preferisci in un’altra lingua, rinominali tu.' },
@@ -176,9 +195,9 @@ export default [
     title: 'Offline e sincronizzazione',
     blocks: [
       { type: 'p', text: 'Essere offline è uno stato normale, non un guasto. Tutto quello che fai viene salvato prima sul tuo dispositivo e inviato quando il server torna raggiungibile — puoi registrare un’intera spesa senza campo.' },
-      { type: 'p', text: 'L’indicatore in alto dice a che punto sono le cose: sincronizzato, in corso, offline, o quante modifiche sono ancora in attesa. Toccalo per sincronizzare subito.' },
+      { type: 'p', text: 'L’etichetta in alto a destra dice a che punto sono le cose: aggiornato, in corso, offline, server assente, e quante modifiche sono ancora in attesa. Toccala per vedere quali, quando questo dispositivo si è allineato l’ultima volta, e per sincronizzare subito.' },
       { type: 'p', text: 'Se la stessa voce viene modificata su due dispositivi nello stesso momento, vince la modifica più recente e alla fine tutti i dispositivi mostrano quella.' },
-      { type: 'p', text: 'Se il server rifiuta una voce — per esempio un numero di fattura appena usato da qualcun altro — l’indicatore lo segnala finché non te ne occupi. Toccalo per vedere quale voce e perché, poi correggila, inviala di nuovo o scartala.' },
+      { type: 'p', text: 'Se il server rifiuta una voce — per esempio un numero di fattura appena usato da qualcun altro — l’etichetta lo segnala finché non te ne occupi. Toccala per vedere quale voce e perché, poi correggila, inviala di nuovo o scartala.' },
     ],
   },
   {
@@ -198,7 +217,7 @@ export default [
     blocks: [
       { type: 'p', text: 'Il backup che conta si fa sulla macchina che ospita il bilancio, e lo fa chi se ne occupa, con il comando python manage.py backup. Scrive un solo file, da tenere su un altro disco. La guida all’installazione spiega come farne uno ogni settimana in automatico.' },
       { type: 'p', text: 'Quando si ripristina un backup, apri l’app una volta su ogni dispositivo. Ognuno confronta quello che ha con quello che è tornato, e invia ciò che manca: i movimenti registrati dopo il backup si perdono solo se nessun dispositivo li ha.' },
-      { type: 'p', text: 'Da Impostazioni puoi anche esportare il bilancio attivo in un file JSON, per usare i numeri altrove. DOMUS non può rileggere quel file.' },
+      { type: 'p', text: 'Da Impostazioni, in Bilancio, puoi anche esportare il bilancio attivo in un file JSON, per usare i numeri altrove. DOMUS non può rileggere quel file.' },
       { type: 'note', text: 'Qui dentro non esce mai niente da casa tua. Non c’è cloud, non c’è account, non c’è nessun terzo: l’unica macchina che i tuoi dati raggiungono è quella su cui hai scelto di far girare il server.' },
     ],
   },

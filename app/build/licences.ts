@@ -10,7 +10,6 @@ const SHIPPED = [
   'react',
   'react-dom',
   'scheduler',
-  'tailwindcss',
   '@fontsource-variable/archivo',
   '@fontsource/martian-mono',
 ]

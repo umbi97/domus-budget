@@ -1,8 +1,8 @@
 // Income and expenses as one list, and what it adds up to.
 //
 // Pure functions — no DOM, no IndexedDB — for the reason portfolio.js is: these
-// are the figures on the Statistics screen, and inside the view that draws them
-// nothing could test them. tests/js/flows.test.mjs does.
+// are the figures on the Statistics screen, and tests/js/flows.test.mjs holds
+// them.
 //
 // What counts as what:
 //

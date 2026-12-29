@@ -1,0 +1,506 @@
+/* ===========================================================================
+   DOMUS — forms, sheets and the small print around them
+   =========================================================================== */
+
+.form,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.stack--close {
+  gap: var(--s-2);
+}
+
+/* Inside a sheet the buttons stay in sight, however long the form is. */
+.form__foot {
+  display: flex;
+  gap: var(--s-2);
+  justify-content: flex-end;
+}
+
+.form__foot > .btn--primary {
+  flex: 1;
+}
+
+.dialog__body > .form > .form__foot {
+  position: sticky;
+  bottom: calc(var(--s-4) * -1);
+  z-index: 3;
+  margin: 0 calc(var(--s-4) * -1) calc(var(--s-4) * -1);
+  padding: var(--s-3) var(--s-4) calc(var(--s-3) + env(safe-area-inset-bottom, 0px));
+  background: var(--stock-raised);
+  border-top: var(--hair) solid var(--rule);
+}
+
+.form__under {
+  margin-top: var(--s-2);
+}
+
+.form__danger,
+.form__also {
+  padding-top: var(--s-4);
+  border-top: var(--hair) solid var(--rule);
+}
+
+.form__also {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.field-hint {
+  display: block;
+  margin-top: var(--s-1);
+  max-width: 68ch;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.45;
+}
+
+.quiet {
+  color: var(--ink-2);
+}
+
+/* --- amount --------------------------------------------------------------- */
+
+.amount-input {
+  display: flex;
+  gap: var(--s-1);
+}
+
+.amount-input > .input {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+/* Only where the keyboard on the screen may have no signs of its own. */
+.amount-input__signs {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .amount-input__signs {
+    display: flex;
+    gap: 2px;
+  }
+}
+
+.amount-input__signs > button {
+  width: 2.25rem;
+  border: var(--hair) solid var(--rule);
+  border-radius: var(--r-1);
+  background: var(--panel);
+  color: var(--cyan-deep);
+  font-size: var(--t-lg);
+  text-align: center;
+}
+
+.amount-note {
+  margin-top: var(--s-1);
+  color: var(--ink-2);
+}
+
+.amount-note:empty {
+  display: none;
+}
+
+.amount-note[data-wrong] {
+  color: var(--red-deep);
+}
+
+/* --- date ----------------------------------------------------------------- */
+
+.date-input {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.date-input > .input {
+  flex: 1;
+  min-width: 9.5rem;
+}
+
+.date-input > .pick {
+  min-height: 2.75rem;
+}
+
+/* --- things to pick ------------------------------------------------------- */
+
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.pick {
+  min-height: 2.25rem;
+  padding: var(--s-1) var(--s-3);
+  border: var(--hair) solid var(--rule-strong);
+  border-radius: var(--r-1);
+  background: var(--stock-raised);
+  font-size: var(--t-small);
+  font-weight: 500;
+}
+
+.pick:hover {
+  border-color: var(--ink-3);
+}
+
+.pick[aria-pressed='true'] {
+  border-color: var(--cyan);
+  background: var(--cyan-wash);
+  color: var(--cyan-dark);
+  box-shadow: inset 0 0 0 1px var(--cyan);
+}
+
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));
+  gap: var(--s-1);
+}
+
+.icon-grid > .icon-btn {
+  width: 100%;
+  border-color: var(--rule-2);
+}
+
+.icon-grid > .icon-btn[aria-pressed='true'] {
+  border-color: var(--cyan);
+}
+
+.icon-grid__own {
+  grid-column: span 4;
+  min-height: 2.5rem;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  cursor: pointer;
+}
+
+.check > input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  flex: none;
+}
+
+.check__name {
+  display: block;
+  font-weight: 600;
+}
+
+/* --- links that are not buttons ------------------------------------------- */
+
+.link,
+.back {
+  color: var(--cyan-deep);
+  font-size: var(--t-small);
+  font-weight: 600;
+}
+
+.link:hover,
+.back:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Room for a finger, without moving anything around it. */
+.link {
+  padding: var(--s-2);
+  margin: calc(var(--s-2) * -1);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--s-1);
+  min-height: 2rem;
+}
+
+.skip {
+  position: fixed;
+  top: var(--s-2);
+  left: var(--s-2);
+  z-index: 100;
+  padding: var(--s-2) var(--s-4);
+  background: var(--action);
+  color: var(--action-ink);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+/* --- facts: a label and what it is worth ---------------------------------- */
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s-1) var(--s-4);
+  align-items: baseline;
+}
+
+.facts > div {
+  display: contents;
+}
+
+.facts dd {
+  overflow-wrap: anywhere;
+}
+
+.line {
+  padding: var(--s-2) var(--s-3);
+  border-bottom: var(--hair) solid var(--rule-2);
+  font-size: var(--t-small);
+}
+
+.line:last-child {
+  border-bottom: none;
+}
+
+.legend--alert {
+  color: var(--red-deep);
+}
+
+/* --- the ladder ------------------------------------------------------------ */
+
+.ladder__rung {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: var(--s-2);
+  padding: var(--s-3) 0;
+  border-bottom: var(--hair) solid var(--rule-2);
+}
+
+.ladder__rung:last-child {
+  border-bottom: none;
+}
+
+.ladder__rung > .code {
+  color: var(--ink-3);
+  line-height: 1.4;
+}
+
+.ladder__name {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+/* The one it is on is in its own ink; the others are only the way there. */
+.ladder__rung:not([aria-current]) .status {
+  color: var(--ink-3);
+}
+
+.ladder__rung .status__lamp {
+  animation: none !important;
+}
+
+/* --- refused entries ------------------------------------------------------ */
+
+.refused {
+  padding: var(--s-3) var(--s-4);
+  border-top: 2px solid var(--red);
+}
+
+.refused__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.refused__reason {
+  margin-bottom: var(--s-3);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+
+/* --- budgets ---------------------------------------------------------------- */
+
+.budget {
+  background: var(--stock-raised);
+  border: var(--hair) solid var(--rule);
+  border-radius: var(--r-1);
+}
+
+.budget[aria-current] {
+  border-color: var(--cyan);
+  background: var(--cyan-wash);
+}
+
+.budget__pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  width: 100%;
+  padding: var(--s-3) var(--s-4) var(--s-2);
+}
+
+.budget__pick:hover:not(:disabled) {
+  background: var(--state-hover);
+}
+
+.budget__pick:disabled {
+  cursor: default;
+}
+
+.budget__pick .code {
+  color: var(--ink-3);
+}
+
+.budget__name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+
+.budget__marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-1);
+}
+
+.budget__acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-2);
+  padding: 0 var(--s-2) var(--s-2);
+}
+
+.pair-code {
+  min-height: 3.25rem;
+  font-size: var(--t-lg);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pair-code::placeholder {
+  text-transform: none;
+}
+
+/* --- things to do, side by side ------------------------------------------- */
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.pair {
+  align-items: center;
+}
+
+.pair__note {
+  color: var(--ink-3);
+  font-size: var(--t-micro);
+  white-space: nowrap;
+}
+
+/* --- a list whose rows can also be moved ---------------------------------- */
+
+.managed {
+  display: flex;
+  align-items: center;
+  border-bottom: var(--hair) solid var(--rule-2);
+}
+
+.managed:last-child {
+  border-bottom: none;
+}
+
+.managed > .row {
+  flex: 1;
+  min-width: 0;
+  border-bottom: none;
+}
+
+.managed__acts {
+  display: flex;
+  padding-right: var(--s-2);
+}
+
+/* --- the guide ------------------------------------------------------------ */
+
+.guide {
+  border-bottom: var(--hair) solid var(--rule-2);
+}
+
+.guide:last-child {
+  border-bottom: none;
+}
+
+.guide > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.guide > summary::-webkit-details-marker {
+  display: none;
+}
+
+.guide > summary:hover {
+  background: var(--state-hover);
+}
+
+.guide[open] > summary > svg {
+  transform: rotate(180deg);
+}
+
+.guide h2 {
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+
+.guide__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-1) var(--s-4) var(--s-5);
+}
+
+.guide__list,
+.guide__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  max-width: 68ch;
+  padding-left: var(--s-5);
+}
+
+.guide__list {
+  list-style: square;
+}
+
+.guide__steps {
+  list-style: decimal;
+}
+
+.guide__list ::marker,
+.guide__steps ::marker {
+  color: var(--ink-3);
+}
+
+.guide__note {
+  padding: var(--s-3);
+  border-left: 2px solid var(--cyan);
+  background: var(--cyan-wash);
+}

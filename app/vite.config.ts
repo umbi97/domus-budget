@@ -1,7 +1,6 @@
 import { realpathSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
 import licences from './build/licences'
 import serviceWorker from './build/service-worker'
 
@@ -40,7 +39,7 @@ function oneCopyOfEachModule(): Plugin {
 
 export default defineConfig({
   root: realpathSync.native(import.meta.dirname),
-  plugins: [react(), tailwindcss(), policyOnlyInTheBuild(), oneCopyOfEachModule(), licences(), serviceWorker()],
+  plugins: [react(), policyOnlyInTheBuild(), oneCopyOfEachModule(), licences(), serviceWorker()],
   server: { port: 5173 },
   build: {
     // Committed to git: a household runs the server with Python alone.

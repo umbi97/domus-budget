@@ -116,17 +116,22 @@ export function unitPriceMicroCents(netCents, quantityMicro) {
 // the currency can change without a reload, so there is nothing to invalidate.
 const quantityFmt = new Intl.NumberFormat(getLocale(), {
   maximumFractionDigits: QUANTITY_DECIMALS,
+  useGrouping: 'always',
 });
-const unitPriceFmtIn = (currency) => new Intl.NumberFormat(getLocale(), {
+const unitPriceFmtIn = (currency, decimals) => new Intl.NumberFormat(getLocale(), {
   style: 'currency',
   currency,
-  // More than the two decimals money gets elsewhere: a unit price of 0.0034 is
-  // a real price, and rounding it to 0.00 on screen makes the app look broken.
-  // As many as a price can hold, or 0.00000285 would still read as 0.000003.
   minimumFractionDigits: 2,
-  maximumFractionDigits: PRICE_DECIMALS,
+  maximumFractionDigits: decimals,
+  useGrouping: 'always',
 });
-const unitPriceFmt = unitPriceFmtIn(getCurrency());
+// More decimals than money gets elsewhere. A unit price of 0.0034 is a real
+// price, and 0.00 on screen would make the app look broken; so below one it has
+// as many as a price can hold. Above, four: 139.6390365 is harder to read, and
+// the field it is edited in still has all of it.
+const WHOLE = 1e8;
+const unitPriceFmt = unitPriceFmtIn(getCurrency(), 4);
+const smallPriceFmt = unitPriceFmtIn(getCurrency(), PRICE_DECIMALS);
 
 // Display only, so dividing into a double is fine here — nothing reads these
 // back. The editable spellings below are the ones that have to be exact.
@@ -136,9 +141,12 @@ export function formatQuantity(micro) {
 
 // `currency` is for a price that is not in the budget's own: one a provider has
 // just quoted, shown in the currency it was quoted in.
-export function formatUnitPrice(microCents, currency = null) {
-  const fmt = currency ? unitPriceFmtIn(currency) : unitPriceFmt;
-  return fmt.format(Math.trunc(microCents || 0) / 1e8);
+export function formatUnitPrice(microCents, currency) {
+  const value = Math.trunc(microCents || 0);
+  const small = Math.abs(value) < WHOLE;
+  const fmt = currency ? unitPriceFmtIn(currency, small ? PRICE_DECIMALS : 4)
+    : small ? smallPriceFmt : unitPriceFmt;
+  return fmt.format(value / WHOLE);
 }
 
 // Scaled integer -> the string an input should be prefilled with, spelled the

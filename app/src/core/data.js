@@ -3,7 +3,8 @@
 
 import { getLive } from './db.js';
 
-function normalize(text) {
+// Case and accents never tell two texts apart.
+export function normalize(text) {
   return (text || '')
     .toLowerCase()
     .normalize('NFD')
@@ -34,10 +35,12 @@ export async function transactionSubjects(query) {
   return rank(rows.map((r) => ({ value: r.subject, date: r.date })), query);
 }
 
+// Before there is a subject, any description used so far.
 export async function descriptionsForSubject(subject, query) {
   const rows = await getLive('transactions');
   const target = normalize(subject.trim());
-  const matching = rows.filter((r) => normalize(r.subject) === target);
+  const matching = target
+    ? rows.filter((r) => normalize(r.subject) === target) : rows;
   return rank(matching.map((r) => ({ value: r.description, date: r.date })), query);
 }
 

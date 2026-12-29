@@ -131,6 +131,8 @@ export async function newDevice(server, name, { role = 'editor' } = {}) {
       device.budget = await device.db.activeBudget();
       device.sync = await load('sync', page);
       device.recurring = await load('recurring', page);
+      device.replica = await load('replica', page);
+      device.exports = await load('export', page);
       device.states = [];
       device.sync.syncEvents.addEventListener('state', (event) => {
         device.states.push(event.detail);

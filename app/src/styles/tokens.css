@@ -1,0 +1,302 @@
+/* ===========================================================================
+   DOMUS — token layer
+   World: The Counter Slip. Giro slips, paying-in books, passbook counterfoils.
+
+   Use scene, which decides light/dark rather than category habit: a phone held
+   one-handed at a checkout at 7pm in winter, and the same household at a
+   kitchen table at 11pm with the lights low. Neither theme is the "real" one,
+   so dark is re-inked rather than inverted — light is the fresh printed slip
+   on a desk, dark is the night register under a lamp.
+
+   Process inks carry exactly one job each and never decorate:
+     cyan   — the instrument itself: primary action, active field, app voice
+     green  — money in, cleared, paid, synced
+     violet — pending, stamped, waiting to reach the house server
+     red    — needs attention: unpaid, conflict, ending soon
+     ink    — money out. Expenses are ink-black, never red: most rows in a
+              household ledger are expenses, and colouring them all as alarm
+              destroys both calm and scanability.
+   =========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* --- stock: the printed surface ------------------------------------- */
+  --stock: #f1f2ef;
+  --stock-raised: #ffffff;
+  --stock-sunken: #e3e6e1;
+  /* second neutral layer, for rails, toolbars and panel chrome */
+  --panel: #e7eae4;
+  --panel-raised: #eef0ec;
+
+  /* --- ink ------------------------------------------------------------- */
+  --ink: #12140f;
+  --ink-2: #4b5148;
+  --ink-3: #5f655b; /* also placeholders: 4.5:1 or more on every stock */
+  --ink-4: #969c92; /* disabled controls only: too pale to be read */
+  --rule: #c6cbc2; /* hairline rule */
+  --rule-2: #dde1d9; /* faint rule, inside dense tables */
+  --rule-strong: #9aa096;
+
+  /* --- process inks ---------------------------------------------------- */
+  --cyan: #00a0b8;
+  --cyan-deep: #00707e;
+  --cyan-dark: #00272e; /* text on a cyan field */
+  --cyan-field: #c6e6ec;
+  --cyan-field-2: #a6d9e2;
+  --cyan-wash: #e6f4f7;
+
+  --green: #6e9200;
+  --green-deep: #3f5600;
+  --green-field: #e1ecc2;
+  --green-wash: #f0f5e2;
+
+  --violet: #5a3fa0;
+  --violet-deep: #3b2870;
+  --violet-field: #e0daf2;
+  --violet-wash: #efecf8;
+
+  --red: #c8102e;
+  --red-deep: #8d0b20;
+  --red-field: #f7d9de;
+  --red-wash: #fbecef;
+
+  /* --- semantic state -------------------------------------------------- */
+  /* A filled control: white on --cyan is 3.1:1, so what carries text is printed
+     one step deeper. In the dark register the step is already light enough to
+     write on in ink. */
+  --action: var(--cyan-deep);
+  --action-hover: #005a66;
+  --action-ink: #ffffff;
+
+  /* The scrim behind a dialog. Stays dark in both themes — a scrim's job is
+     to sink the page, and an inverted one in dark mode would raise it. */
+  --scrim: rgb(8 10 7 / 0.42);
+
+  --state-hover: rgb(18 20 15 / 0.05);
+  --state-active: rgb(18 20 15 / 0.1);
+  --state-disabled-ink: var(--ink-4);
+  --state-disabled-stock: var(--stock-sunken);
+
+  --focus-ring: var(--cyan-deep);
+
+  --money-in: var(--green-deep);
+  --money-out: var(--ink);
+
+  /* --- chart series ----------------------------------------------------
+     Categorical identity only, assigned in this fixed order and never cycled.
+     Validated with the dataviz validator against this mode's surface: all six
+     checks pass (lightness band, chroma floor, CVD separation, normal-vision
+     floor, contrast). Dark has its own steps below — selected, not flipped.
+     Magnitude (share of total, allocation) uses the single cyan ramp instead,
+     which is why there is no donut anywhere in this app. */
+  --series-1: #0f7bc4;
+  --series-2: #c97a00;
+  --series-3: #b0176b;
+  --series-4: #4ca300;
+  --series-5: #6b4bd6;
+  --series-6: #00958c;
+
+  /* --- security tint: the guilloche pattern on the slip ---------------- */
+  --tint-line: rgb(0 160 184 / 0.16);
+  --tint-line-faint: rgb(0 160 184 / 0.08);
+
+  /* --- elevation: a slip laid on a desk, never a glow ------------------ */
+  --lift-1: 0 1px 2px rgb(18 20 15 / 0.06), 0 1px 1px rgb(18 20 15 / 0.04);
+  --lift-2: 0 2px 4px rgb(18 20 15 / 0.07), 0 4px 12px rgb(18 20 15 / 0.06);
+  --lift-3: 0 6px 12px rgb(18 20 15 / 0.09), 0 16px 40px rgb(18 20 15 / 0.1);
+
+  /* --- type ------------------------------------------------------------ */
+  --font-ui: 'Archivo Variable', 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  --font-code: 'Martian Mono', ui-monospace, 'SFMono-Regular', menlo, monospace;
+
+  /* Fixed rem scale, ratio ~1.15. Product UI is viewed at consistent DPI,
+     so headings do not fluidly resize. */
+  --t-nano: 0.625rem; /* 10px — inside a monogram square, a code ref, a key hint */
+  --t-legend: 0.6875rem; /* 11px — tracked caps, form legends */
+  --t-micro: 0.75rem; /* 12px — code lines, meta */
+  --t-small: 0.8125rem; /* 13px — dense table text */
+  --t-base: 0.875rem; /* 14px — UI default */
+  --t-body: 1rem; /* 16px — reading text */
+  --t-lg: 1.125rem; /* 18px */
+  --t-xl: 1.3125rem; /* 21px */
+  --t-2xl: 1.5rem; /* 24px */
+  --t-3xl: 1.875rem; /* 30px */
+  --t-4xl: 2.375rem; /* 38px */
+  /* the amount, and only the amount, is allowed past the scale */
+  --t-amount-sm: 2.75rem; /* 44px */
+  --t-amount: 3.75rem; /* 60px */
+  --t-amount-lg: 4.75rem; /* 76px */
+
+  /* --- space: 4px base ------------------------------------------------- */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.25rem;
+  --s-6: 1.5rem;
+  --s-8: 2rem;
+  --s-10: 2.5rem;
+  --s-12: 3rem;
+  --s-16: 4rem;
+
+  /* --- geometry: printed forms have square corners --------------------- */
+  --r-0: 0px;
+  --r-1: 2px;
+  --r-2: 3px;
+  --r-data-end: 4px; /* magnitude bars only; see DESIGN.md Shapes */
+  --hair: 1px;
+
+  /* --- motion: state, never decoration --------------------------------- */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 240ms;
+
+  --rail-w: 15rem;
+  --rail-w-collapsed: 3.75rem;
+}
+
+/* --- dark: the night register ------------------------------------------
+   Re-inked, not inverted. The stock becomes carbon; the process inks are
+   re-mixed for a dark ground so they hold the same saturation on screen.
+   Declared twice on purpose: once for the system preference (unless an
+   explicit light choice overrides it) and once for the explicit dark
+   choice, so the in-app toggle wins in BOTH directions.
+   ---------------------------------------------------------------------- */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --stock: #101310;
+    --stock-raised: #191d19;
+    --stock-sunken: #0a0c0a;
+    --panel: #141814;
+    --panel-raised: #1d221d;
+
+    --ink: #e9ece6;
+    --ink-2: #a9b0a5;
+    --ink-3: #939a8f;
+    --ink-4: #5c625a;
+    --rule: #2f362f;
+    --rule-2: #232922;
+    --rule-strong: #49514a;
+
+    --cyan: #2cc5de;
+    --cyan-deep: #7adcef;
+    --cyan-dark: #cbeff6;
+    --cyan-field: #06323a;
+    --cyan-field-2: #0a4653;
+    --cyan-wash: #0b2429;
+
+    --green: #a3cc33;
+    --green-deep: #c2e061;
+    --green-field: #24310a;
+    --green-wash: #1b230d;
+
+    --violet: #a98cf0;
+    --violet-deep: #c4aefa;
+    --violet-field: #241a44;
+    --violet-wash: #1a1531;
+
+    --red: #ff6072;
+    --red-deep: #ff8f9c;
+    --red-field: #3d1119;
+    --red-wash: #2a0f14;
+
+    --action: var(--cyan);
+    --action-hover: var(--cyan-deep);
+    --action-ink: #06232a;
+
+    --scrim: rgb(0 0 0 / 0.62);
+
+    --state-hover: rgb(233 236 230 / 0.06);
+    --state-active: rgb(233 236 230 / 0.12);
+    --focus-ring: var(--cyan-deep);
+
+    --money-in: var(--green-deep);
+    --money-out: var(--ink);
+
+    --series-1: #3e9be6;
+    --series-2: #bf841b;
+    --series-3: #e45296;
+    --series-4: #5fa82c;
+    --series-5: #8e6fe0;
+    --series-6: #17a092;
+
+    --tint-line: rgb(44 197 222 / 0.14);
+    --tint-line-faint: rgb(44 197 222 / 0.07);
+
+    --lift-1: 0 1px 2px rgb(0 0 0 / 0.5), 0 1px 1px rgb(0 0 0 / 0.4);
+    --lift-2: 0 2px 4px rgb(0 0 0 / 0.5), 0 4px 12px rgb(0 0 0 / 0.45);
+    --lift-3: 0 6px 12px rgb(0 0 0 / 0.55), 0 16px 40px rgb(0 0 0 / 0.6);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --stock: #101310;
+  --stock-raised: #191d19;
+  --stock-sunken: #0a0c0a;
+  --panel: #141814;
+  --panel-raised: #1d221d;
+
+  --ink: #e9ece6;
+  --ink-2: #a9b0a5;
+  --ink-3: #939a8f;
+  --ink-4: #5c625a;
+  --rule: #2f362f;
+  --rule-2: #232922;
+  --rule-strong: #49514a;
+
+  --cyan: #2cc5de;
+  --cyan-deep: #7adcef;
+  --cyan-dark: #cbeff6;
+  --cyan-field: #06323a;
+  --cyan-field-2: #0a4653;
+  --cyan-wash: #0b2429;
+
+  --green: #a3cc33;
+  --green-deep: #c2e061;
+  --green-field: #24310a;
+  --green-wash: #1b230d;
+
+  --violet: #a98cf0;
+  --violet-deep: #c4aefa;
+  --violet-field: #241a44;
+  --violet-wash: #1a1531;
+
+  --red: #ff6072;
+  --red-deep: #ff8f9c;
+  --red-field: #3d1119;
+  --red-wash: #2a0f14;
+
+  --action: var(--cyan);
+  --action-hover: var(--cyan-deep);
+  --action-ink: #06232a;
+
+  --scrim: rgb(0 0 0 / 0.62);
+
+  --state-hover: rgb(233 236 230 / 0.06);
+  --state-active: rgb(233 236 230 / 0.12);
+  --focus-ring: var(--cyan-deep);
+
+  --money-in: var(--green-deep);
+  --money-out: var(--ink);
+
+  --series-1: #3e9be6;
+  --series-2: #bf841b;
+  --series-3: #e45296;
+  --series-4: #5fa82c;
+  --series-5: #8e6fe0;
+  --series-6: #17a092;
+
+  --tint-line: rgb(44 197 222 / 0.14);
+  --tint-line-faint: rgb(44 197 222 / 0.07);
+
+  --lift-1: 0 1px 2px rgb(0 0 0 / 0.5), 0 1px 1px rgb(0 0 0 / 0.4);
+  --lift-2: 0 2px 4px rgb(0 0 0 / 0.5), 0 4px 12px rgb(0 0 0 / 0.45);
+  --lift-3: 0 6px 12px rgb(0 0 0 / 0.55), 0 16px 40px rgb(0 0 0 / 0.6);
+}

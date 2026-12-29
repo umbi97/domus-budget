@@ -6,10 +6,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Category names and icons are free text that syncs from one device to
-       every other, and they reach innerHTML in the charts and chips. Each of
-       those sites escapes, and this is the second line: without
-       'unsafe-inline' in script-src, an onerror= that slipped through does
-       not run. No hashes to keep in step — boot.js is a real file.
+       every other. React writes them as text, and this is the second line:
+       without 'unsafe-inline' in script-src, an onerror= that slipped through
+       does not run. No hashes to keep in step — boot.js is a real file.
 
        The server sends the same policy as a header (CSP in server/main.py) and
        that is the one that counts; this copy covers serving webapp/ some other
@@ -27,66 +26,20 @@
     object-src 'none';
     base-uri 'none';
     form-action 'none'">
-  <!-- Matches the header's own background (--surface in css/style.css), so the
-       browser chrome continues the app rather than sitting on top of it. -->
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16233a">
+  <!-- The bar a phone draws around the app continues its header. The theme says
+       which colour that is, so src/state/theme.ts corrects this one. -->
+  <meta name="theme-color" content="#e7eae4">
   <title>DOMUS</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <!-- iOS drops the alpha channel and composites on black, so this one is the
        opaque full-bleed build, not the transparent-cornered squircle. -->
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script type="module" crossorigin src="/assets/index-CszlItlC.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-BNa_H4po.css">
+  <script type="module" crossorigin src="/assets/index-DTjYz_n4.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-Cb1PQo-Z.css">
 </head>
 <body>
-  <!-- Text nodes carrying data-i18n are placeholders: app.js overwrites them
-       with the active catalogue at boot. They are written in English so a
-       load that stops before the module graph runs still reads sensibly. -->
-  <div class="app">
-    <header class="header">
-      <h1 class="header-title">
-        <button id="budget-switch" class="budget-switch" type="button"
-                aria-haspopup="dialog">
-          <span id="budget-name">DOMUS</span>
-          <span class="budget-caret" aria-hidden="true"></span>
-        </button>
-        <span id="budget-role" class="budget-role hidden-block"
-              data-i18n="role.viewer">Read-only</span>
-      </h1>
-      <button id="sync-pill" class="sync-pill sync-off" type="button">…</button>
-      <!-- Settings is configuration, not a fifth destination: it lives here on
-           mobile and at the foot of the sidebar on desktop, where app.js
-           reparents it alongside the title and the pill. One element either
-           way, so nothing has to know which layout is on screen.
-
-           The label stays in the DOM and is only hidden visually in the header:
-           it is the button's accessible name, and an aria-label would need a
-           translation mechanism that applyStaticText does not have. -->
-      <a id="settings-link" class="nav-item settings-link" data-route="settings"
-         href="#/settings">
-        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span class="nav-label" data-i18n="nav.settings">Settings</span>
-      </a>
-    </header>
-
-    <main id="view" class="view"></main>
-
-    <nav class="nav">
-      <a class="nav-item" data-route="add" href="#/add">
-        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="nav-label" data-i18n="nav.add">Add</span>
-      </a>
-      <a class="nav-item" data-route="movements" href="#/movements">
-        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span><span class="nav-label" data-i18n="nav.movements">Movements</span>
-      </a>
-      <a class="nav-item" data-route="stats" href="#/stats">
-        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></span><span class="nav-label" data-i18n="nav.stats">Statistics</span>
-      </a>
-      <a class="nav-item" data-route="investments" href="#/investments">
-        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 7-7"/><path d="M17 8h4v4"/></svg></span><span class="nav-label" data-i18n="nav.investments">Investments</span>
-      </a>
-    </nav>
-  </div>
+  <div id="root"></div>
   <!-- Classic, and loaded before the app on purpose: see public/boot.js. -->
   <script src="/boot.js"></script>
 </body>

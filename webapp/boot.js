@@ -20,6 +20,15 @@
     }
   } catch (e) { /* storage blocked: the markup default stands */ }
 
+  // The same head start for a theme chosen in Settings (src/state/theme.ts),
+  // or a dark room would get one white flash each time the app opens.
+  try {
+    var theme = localStorage.getItem('theme');
+    if (theme === 'light' || theme === 'dark') {
+      document.documentElement.dataset.theme = theme;
+    }
+  } catch (e) { /* storage blocked: the system's own preference stands */ }
+
   if (!('serviceWorker' in navigator)) return;
 
   // With no controller yet — first install, or the moment after a repair —

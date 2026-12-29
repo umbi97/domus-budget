@@ -1,0 +1,356 @@
+/* ===========================================================================
+   DOMUS — shell: counter header, rail, tab bar
+   =========================================================================== */
+
+.app-shell {
+  --head-h: calc(3rem + env(safe-area-inset-top, 0px));
+  display: grid;
+  min-height: 100dvh;
+  /* minmax(0, 1fr) rather than the implicit `auto`: a grid track sized `auto`
+     takes its child's min-content width, so one nowrap control anywhere inside
+     drags the whole page wider than the phone. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'head'
+    'main'
+    'tabs';
+  background: var(--stock);
+}
+
+.main {
+  grid-area: main;
+  min-width: 0;
+  max-width: 100%;
+  /* The page scrolls, not this: a scroll container here would hold on to the
+     headings that are meant to stick to the top of the window. */
+  overflow-x: clip;
+}
+
+.main:focus {
+  outline: none;
+}
+
+/* --- counter header ------------------------------------------------------- */
+
+.counter-head {
+  grid-area: head;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: var(--s-2);
+  height: var(--head-h);
+  padding: 0 var(--s-2) 0 var(--s-2);
+  padding-top: env(safe-area-inset-top, 0px);
+  background: var(--panel);
+  border-bottom: var(--hair) solid var(--rule);
+}
+
+.counter-head__budget {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: 0 var(--s-2);
+  color: var(--ink-2);
+  border-radius: var(--r-1);
+}
+
+.counter-head__budget:hover {
+  background: var(--state-hover);
+}
+
+.counter-head__words {
+  min-width: 0;
+}
+
+.counter-head__name {
+  display: block;
+  color: var(--ink);
+  font-size: var(--t-base);
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.counter-head__role {
+  display: block;
+  font-size: var(--t-legend);
+  font-weight: 600;
+  font-stretch: 88%;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.counter-head__status {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-1);
+}
+
+.counter-head__status:hover {
+  background: var(--state-hover);
+}
+
+/* The mark: a slip corner with its code line. */
+.domus-mark {
+  position: relative;
+  display: block;
+  width: 1.375rem;
+  height: 1.375rem;
+  flex: none;
+  background: var(--cyan);
+  border-radius: var(--r-1);
+  overflow: hidden;
+}
+
+.domus-mark > span {
+  position: absolute;
+  left: 0.25rem;
+  height: 2px;
+  background: var(--stock-raised);
+  opacity: 0.9;
+}
+
+.domus-mark > span:first-child {
+  top: 0.375rem;
+  width: 0.875rem;
+}
+
+.domus-mark > span:last-child {
+  top: 0.75rem;
+  width: 0.5rem;
+}
+
+.domus-mark::after {
+  content: '';
+  position: absolute;
+  right: -0.3125rem;
+  bottom: -0.3125rem;
+  width: 0.625rem;
+  height: 0.625rem;
+  background: var(--panel);
+  border-radius: 50%;
+}
+
+/* --- desktop rail --------------------------------------------------------- */
+
+.rail {
+  display: none;
+  grid-area: rail;
+  position: sticky;
+  top: var(--head-h);
+  height: calc(100dvh - var(--head-h));
+  overflow-y: auto;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--s-3) var(--s-2);
+  background: var(--panel);
+  border-right: var(--hair) solid var(--rule);
+}
+
+.rail ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 var(--s-3);
+  color: var(--ink-2);
+  border-radius: var(--r-1);
+  font-size: var(--t-base);
+  font-weight: 500;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.rail__item:hover {
+  background: var(--state-hover);
+  color: var(--ink);
+}
+
+.rail__item[aria-current='page'] {
+  background: var(--stock-raised);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--cyan);
+}
+
+.rail__label {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.rail__key {
+  color: var(--ink-3);
+  font-size: var(--t-nano);
+}
+
+.rail__foot {
+  border-top: var(--hair) solid var(--rule);
+  padding-top: var(--s-2);
+}
+
+/* --- mobile tab bar ------------------------------------------------------- */
+
+.tabs {
+  grid-area: tabs;
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  background: var(--panel);
+  border-top: var(--hair) solid var(--rule);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.tabs__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 3.25rem;
+  padding: var(--s-1) 2px;
+  color: var(--ink-3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-stretch: 90%;
+  letter-spacing: 0.01em;
+  position: relative;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.tabs__item[aria-current='page'] {
+  color: var(--cyan-deep);
+}
+
+.tabs__item[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1.75rem;
+  height: 2px;
+  background: var(--cyan);
+}
+
+.tabs__item:active {
+  background: var(--state-hover);
+}
+
+/* --- breakpoints ---------------------------------------------------------- */
+
+@media (min-width: 48rem) {
+  .app-shell {
+    --head-h: calc(3.25rem + env(safe-area-inset-top, 0px));
+    grid-template-columns: var(--rail-w-collapsed) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'head head'
+      'rail main';
+  }
+
+  .tabs {
+    display: none;
+  }
+
+  .rail {
+    display: flex;
+  }
+
+  .rail__item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .rail__label,
+  .rail__key {
+    display: none;
+  }
+
+}
+
+@media (min-width: 64rem) {
+  .app-shell {
+    grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  }
+
+  .rail__item {
+    justify-content: flex-start;
+    padding: 0 var(--s-3);
+  }
+
+  .rail__label,
+  .rail__key {
+    display: block;
+  }
+}
+
+/* --- page furniture ------------------------------------------------------- */
+
+.page {
+  padding: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+@media (min-width: 48rem) {
+  .page {
+    padding: var(--s-6);
+    gap: var(--s-5);
+  }
+}
+
+@media (min-width: 90rem) {
+  .page {
+    max-width: 96rem;
+  }
+}
+
+/* Settings and the guide are lists and text: wider would only be emptier. */
+.page--narrow {
+  max-width: 56rem;
+}
+
+.page-title {
+  font-size: var(--t-2xl);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+/* Wide data must scroll inside its own container, never the page body. */
+.scroll-x {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}

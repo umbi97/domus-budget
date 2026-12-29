@@ -38,10 +38,6 @@ function emitData() {
   syncEvents.dispatchEvent(new Event('data'));
 }
 
-export function currentState() {
-  return lastState;
-}
-
 // One sync at a time. Asking during a sync gets another one afterwards: the
 // running one has already collected what it sends, so whatever prompted the
 // request is not in it.

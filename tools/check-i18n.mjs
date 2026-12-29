@@ -87,14 +87,14 @@ for (const [lang, ids] of Object.entries(helpIds)) {
 // are each called what their own speakers call them.
 const NOT_TEXT = new Set([
   'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Delete',
-  'End', 'Enter', 'Escape', 'Home',
+  'End', 'Enter', 'Escape', 'Home', 'Alt', 'Digit',
   'Authorization', 'Bearer', 'Content-Type', 'Retry-After', 'VersionError',
   'IntersectionObserver', 'English', 'Italiano',
 ]);
 
 const looksLikeText = (literal) => literal
   .replace(/<[^>]*>/g, ' ')              // markup around a value
-  .split(/[\s,;:.()"']+/)
+  .split(/[\s,;:.()"'+]+/)
   .some((word) => /^\p{Lu}\p{Ll}{2,}/u.test(word) && !NOT_TEXT.has(word));
 
 // TypeScript reads both the plain JavaScript and the screens, and it is there
@@ -145,9 +145,6 @@ for (const name of await readdir(SOURCES, { recursive: true })) {
   const path = join(SOURCES, name);
   readSource(path, await readFile(path, 'utf8'));
 }
-
-for (const [, key] of (await readFile(join(APP, 'index.html'), 'utf8'))
-  .matchAll(/data-i18n="([^"]+)"/g)) used.add(key);
 
 // The other way round: text nobody shows any more still gets translated.
 for (const key of referenceKeys) {

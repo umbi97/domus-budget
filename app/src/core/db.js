@@ -486,6 +486,7 @@ export async function conflictRows() {
 // Scoped to the active budget by default: last_seq, the recurrence
 // materialisation memos and the renewal snooze all describe one budget.
 
+/** @param {any} [fallback] What to answer where nothing was ever set. */
 export async function getMeta(key, fallback = null) {
   const ctx = await context();
   if (!ctx.key) return fallback;

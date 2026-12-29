@@ -1,0 +1,387 @@
+/* ===========================================================================
+   DOMUS — charts
+   Magnitude (share of total, allocation) is a ranked list in one hue.
+   Identity (comparing categories over time) uses the validated categorical
+   series tokens, assigned in fixed order and never cycled. There is no donut
+   in this app: a ranked bar answers "how big, and how does that compare"
+   without asking anyone to judge an angle.
+   =========================================================================== */
+
+.chart {
+  position: relative;
+  width: 100%;
+  cursor: crosshair;
+  /* A finger moving sideways reads the chart, one moving up scrolls the page. */
+  touch-action: pan-y;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.chart__grid {
+  stroke: var(--rule-2);
+  stroke-width: 1;
+}
+
+.chart__axis {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.chart__label {
+  fill: var(--ink-3);
+  font-size: 0.6875rem;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__series {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart__crosshair {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+
+/* The month being read, behind its bars. */
+.chart__band {
+  fill: var(--state-hover);
+}
+
+/* A ring of paper, so that it stays whole where it crosses a line. */
+.chart__dot {
+  stroke: var(--stock-raised);
+  stroke-width: 2;
+}
+
+/* --- around a chart ------------------------------------------------------- */
+
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4) 0;
+}
+
+.chart-body {
+  padding: var(--s-4);
+}
+
+.chart-body > .legend-row {
+  margin-bottom: var(--s-3);
+}
+
+.chart-table {
+  max-height: 24rem;
+  margin-top: var(--s-3);
+  overflow-y: auto;
+}
+
+.panel-head + .chart-table {
+  margin-top: 0;
+}
+
+.chart-note {
+  padding: 0 var(--s-4) var(--s-4);
+  max-width: 68ch;
+  color: var(--ink-3);
+  font-size: var(--t-micro);
+}
+
+.chart-table + .chart-note {
+  padding-top: var(--s-3);
+}
+
+/* --- the statistics page -------------------------------------------------- */
+
+.scope {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.scope__dates {
+  max-width: 24rem;
+}
+
+.owed {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+}
+
+.owed > .amount {
+  margin-left: auto;
+}
+
+.two-up {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: start;
+}
+
+@media (min-width: 75rem) {
+  .scope {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  /* The two charts over time on one side, the list as long as it is on the
+     other. */
+  .two-up {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: var(--s-5);
+  }
+
+  .two-up__side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+.series__inside {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--s-2) var(--s-3);
+  padding: var(--s-2) 0 0 1.875rem;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+
+.series > .check {
+  font-weight: 600;
+}
+
+/* --- legend --------------------------------------------------------------- */
+
+.legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  align-items: center;
+}
+
+.legend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+
+.legend-key__swatch {
+  width: 0.875rem;
+  height: 0.25rem;
+  border-radius: 2px;
+  flex: none;
+}
+
+/* --- tooltip -------------------------------------------------------------- */
+
+.chart-tip {
+  position: absolute;
+  top: 0;
+  z-index: 10;
+  min-width: 9rem;
+  padding: var(--s-2) var(--s-3);
+  background: var(--stock-raised);
+  border: var(--hair) solid var(--rule-strong);
+  border-radius: var(--r-1);
+  box-shadow: var(--lift-2);
+  pointer-events: none;
+  font-size: var(--t-small);
+}
+
+.chart-tip__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  justify-content: space-between;
+  padding: 1px 0;
+}
+
+.chart-tip__key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--ink-2);
+  min-width: 0;
+}
+
+.chart-tip__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-tip__value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* --- ranked bars ---------------------------------------------------------- */
+
+.chart-body > .ranked,
+.panel > .ranked {
+  margin: calc(var(--s-4) * -1);
+}
+
+.panel > .ranked {
+  margin: 0;
+}
+
+.chart-controls + .chart-body > .ranked {
+  margin-top: 0;
+}
+
+.ranked > li {
+  border-bottom: var(--hair) solid var(--rule-2);
+}
+
+.ranked > li:last-child {
+  border-bottom: none;
+}
+
+.ranked__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  padding: var(--s-2) var(--s-4);
+  text-align: left;
+}
+
+button.ranked__row:hover {
+  background: var(--state-hover);
+}
+
+button.ranked__row > svg {
+  color: var(--ink-3);
+}
+
+button.ranked__row[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
+.ranked__inside {
+  padding: 0 0 var(--s-2) 2.75rem;
+}
+
+/* All the bars of a list are drawn to one length, with an arrow after them or
+   not, or two equal parts of the whole would look different. */
+.ranked[data-opens] div.ranked__row,
+.ranked__inside .ranked__row {
+  padding-right: calc(var(--s-4) + var(--s-3) + 14px);
+}
+
+.ranked__inside .ranked__track {
+  height: 0.25rem;
+}
+
+.ranked__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ranked__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.ranked__name {
+  min-width: 0;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.ranked__inside .ranked__name,
+.ranked__inside .ranked__value {
+  font-weight: 500;
+  font-size: var(--t-small);
+}
+
+.ranked__value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ranked__track {
+  display: block;
+  height: 0.5rem;
+  margin-top: 5px;
+  background: var(--stock-sunken);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.ranked__fill {
+  display: block;
+  height: 100%;
+  background: var(--cyan);
+  /* rounded.data-end: the one place the square-corner rule yields, so the eye
+     can find where a bar stops. */
+  border-radius: 0 var(--r-data-end) var(--r-data-end) 0;
+}
+
+.ranked[data-income] .ranked__fill {
+  background: var(--green);
+}
+
+.ranked__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--s-3);
+  margin-top: 3px;
+  color: var(--ink-3);
+  font-size: var(--t-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- table view ----------------------------------------------------------- */
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-small);
+}
+
+.data-table th,
+.data-table td {
+  padding: var(--s-2) var(--s-3);
+  border-bottom: var(--hair) solid var(--rule-2);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+
+.data-table thead th {
+  font-size: var(--t-legend);
+  font-weight: 600;
+  font-stretch: 88%;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  border-bottom-color: var(--rule);
+  position: sticky;
+  top: 0;
+  background: var(--stock-raised);
+}

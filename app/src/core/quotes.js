@@ -62,3 +62,14 @@ export async function fetchQuotes(symbols) {
       : { microCents, currency: currencies[symbol] || null }],
   ));
 }
+
+/**
+ * What can be done with one of them. `sure`: it is in the budget's currency.
+ * `foreign`: it is not, and saving it would count so many dollars as so many
+ * euro. `unsure`: nobody said, so it is for the person looking at it to say.
+ */
+export function offerOf(quote, currency) {
+  if (!quote) return 'none';
+  if (!quote.currency) return 'unsure';
+  return quote.currency === currency ? 'sure' : 'foreign';
+}

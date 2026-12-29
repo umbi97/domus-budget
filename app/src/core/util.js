@@ -58,6 +58,9 @@ export function addMonths(iso, months) {
 const moneyFmt = new Intl.NumberFormat(getLocale(), {
   style: 'currency',
   currency: getCurrency(),
+  // Some languages start grouping at five digits. In a column of amounts that
+  // sets 5879,28 under 11.826,55, and the two are hard to compare.
+  useGrouping: 'always',
 });
 
 export function formatMoney(cents) {
@@ -95,12 +98,6 @@ export function formatPercent(ratio) {
   return percentFmt.format(Number.isFinite(ratio) ? ratio : 0);
 }
 
-export function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text == null ? '' : String(text);
-  return div.innerHTML;
-}
-
 // Equal split in integer cents; remainder cents go to the first users.
 export function splitEqually(amountCents, userIds) {
   const n = userIds.length;
@@ -119,45 +116,4 @@ export function debounce(fn, ms) {
     clearTimeout(timer);
     timer = setTimeout(() => fn(...args), ms);
   };
-}
-
-// The live region must exist before content changes for screen readers to
-// announce it; app.js calls this once at boot.
-export function initToastRegion() {
-  let el = document.getElementById('toast');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'toast';
-    el.className = 'toast';
-    el.setAttribute('role', 'status');
-    el.setAttribute('aria-live', 'polite');
-    document.body.appendChild(el);
-  }
-  return el;
-}
-
-let toastTimer;
-export function toast(message, kind = 'ok', action = null) {
-  const el = initToastRegion();
-  // errors interrupt; confirmations wait their turn
-  el.setAttribute('role', kind === 'err' ? 'alert' : 'status');
-  el.setAttribute('aria-live', kind === 'err' ? 'assertive' : 'polite');
-  el.textContent = message;
-  if (action) {
-    const btn = document.createElement('button');
-    btn.className = 'toast-action';
-    btn.type = 'button';
-    btn.textContent = action.label;
-    btn.addEventListener('click', () => {
-      el.classList.remove('toast-visible');
-      action.fn();
-    });
-    el.append(btn);
-  }
-  el.className = `toast toast-${kind} toast-visible`;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(
-    () => el.classList.remove('toast-visible'),
-    action ? 5000 : 2600,
-  );
 }

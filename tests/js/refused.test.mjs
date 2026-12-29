@@ -5,7 +5,7 @@ import './setup.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { refusalText } = await import('../../app/src/old/views/refused.js');
+const { refusalText } = await import('../../app/src/core/refusal.js');
 const { parseAmount, evaluateAmount, MAX_AMOUNT_CENTS } = await import(
   '../../app/src/core/formula.js');
 const { choicesIncluding } = await import('../../app/src/core/taxonomy.js');

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const {
   buildFlows, flowsBetween, sumBy, byCategory, chartWindow, bucketize,
 } = await import('../../app/src/core/flows.js');
-const { axisTicks } = await import('../../app/src/old/charts.js');
+const { axisTicks } = await import('../../app/src/core/axis.js');
 
 const TODAY = '2026-12-29';
 const LAST_30_DAYS = { from: '2026-11-30', to: TODAY };

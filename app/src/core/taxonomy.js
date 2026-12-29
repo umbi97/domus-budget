@@ -40,15 +40,6 @@ async function loadSeed(lang) {
   return loadSeed(FALLBACK_LANG);
 }
 
-// { name: [subcategories...] } — the shape all views consume.
-export async function getTaxonomy() {
-  const out = {};
-  for (const row of await getCategoryRows()) {
-    out[row.name] = row.subcategories;
-  }
-  return out;
-}
-
 // What to offer when editing a record that carries `current`: the list, and
 // `current` itself when the list no longer has it. An entry keeps the category
 // it was saved with after somebody renames or deletes that category on another
@@ -59,30 +50,4 @@ export function choicesIncluding(names, current) {
     choices.push({ name: current, missing: true });
   }
   return choices;
-}
-
-// Map(name -> { id, icon, slot, sort_order, row }). `slot` feeds the chart
-// palette: it follows sort_order (stable across deletions), not array index.
-export async function getCategoryMeta() {
-  const meta = new Map();
-  for (const row of await getCategoryRows()) {
-    meta.set(row.name, {
-      id: row.id,
-      icon: row.icon,
-      slot: row.sort_order % 8,
-      sort_order: row.sort_order,
-      row,
-    });
-  }
-  return meta;
-}
-
-// Deterministic palette slot for a category no longer in the taxonomy
-// (renamed or deleted while historical movements still reference it).
-export function orphanSlot(name) {
-  let hash = 0;
-  for (let i = 0; i < name.length; i += 1) {
-    hash = (hash * 31 + name.charCodeAt(i)) | 0;
-  }
-  return Math.abs(hash) % 8;
 }

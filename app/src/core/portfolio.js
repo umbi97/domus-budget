@@ -38,19 +38,8 @@ export const STALE_AFTER_DAYS = 7;
 // The asset classes the app knows, as identifiers — English everywhere, like
 // `direction` and `invoice_type`. The server holds the same set in
 // sync.ASSET_CLASSES.
-//
-// The order is also the palette order (assetClassSlot below), so reshuffling it
-// repaints every chart. Append, do not reorder.
 export const ASSET_CLASSES = ['etf', 'fund', 'equity', 'bond', 'crypto',
   'cash', 'property', 'other'];
-
-// Palette slot for a class, so its colour follows the class itself and not its
-// rank in a sorted list — crypto overtaking bonds must not swap the two
-// colours. Same rule the categories use (taxonomy.js).
-export function assetClassSlot(assetClass) {
-  const index = ASSET_CLASSES.indexOf(assetClass);
-  return (index < 0 ? ASSET_CLASSES.length - 1 : index) % 8;
-}
 
 // Date order, then the two tiebreakers that make it deterministic: two devices
 // must reduce the same operations to the same average cost, and `date` alone
@@ -80,24 +69,25 @@ function balanceEffect(op, inside) {
 }
 
 /**
- * The first sale, in date order, of more units than were held at that moment:
- * `{ op, heldMicro }`, or null when every sale is covered.
+ * Every sale, in date order, of more units than were held at that moment, as
+ * `{ op, heldMicro }`.
  *
  * The whole sequence is checked, not only the last sale: moving a purchase to a
  * later date, or making it smaller, can leave a sale that was fine without the
  * units it sold.
  */
-export function findOversell(ops) {
+export function oversells(ops) {
+  const found = [];
   let heldMicro = 0;
   for (const op of ops.slice().sort(byOperationOrder)) {
     const quantity = op.quantity_micro || 0;
     if (op.kind === 'buy') heldMicro += quantity;
     else if (op.kind === 'sell') {
-      if (quantity > heldMicro) return { op, heldMicro };
-      heldMicro -= quantity;
+      if (quantity > heldMicro) found.push({ op, heldMicro });
+      heldMicro = Math.max(0, heldMicro - quantity);
     }
   }
-  return null;
+  return found;
 }
 
 // Latest price known on or before `asOf`, or null when the asset has never
@@ -355,12 +345,12 @@ export function portfolioTotals(positions) {
   };
 }
 
-// Value by asset class, largest first, for the allocation donut. Classes are
+// Value by asset class, largest first, for the allocation. Classes are
 // identifiers here; the view translates them.
 export function allocationByClass(positions) {
   const byClass = new Map();
   for (const p of positions) {
-    if (p.valueCents <= 0) continue;   // nothing to give a slice of the ring
+    if (p.valueCents <= 0) continue;   // nothing to draw
     const key = p.asset.asset_class || 'other';
     const current = byClass.get(key) || { assetClass: key, valueCents: 0, count: 0 };
     current.valueCents += p.valueCents;
@@ -400,7 +390,7 @@ export function valueSeries(assets, txs, valuations, keys, granularity,
       netContributedCents: totals.netContributedCents,
       totalReturnCents: totals.totalReturnCents,
       // The bucket today falls in, which is what `incomplete` means everywhere
-      // else in the app (bucketize in views/stats.js dims the same one). Not
+      // else in the app (bucketize in flows.js marks the same one). Not
       // "its closing date has not arrived": that would call the last day of the
       // month finished while it is still being lived through.
       incomplete: key === currentKey,
