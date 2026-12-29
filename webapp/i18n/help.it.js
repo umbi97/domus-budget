@@ -173,7 +173,8 @@ export default [
     blocks: [
       { type: 'p', text: 'Essere offline è uno stato normale, non un guasto. Tutto quello che fai viene salvato prima sul tuo dispositivo e inviato quando il server torna raggiungibile — puoi registrare un’intera spesa senza campo.' },
       { type: 'p', text: 'L’indicatore in alto dice a che punto sono le cose: sincronizzato, in corso, offline, o quante modifiche sono ancora in attesa. Toccalo per sincronizzare subito.' },
-      { type: 'p', text: 'Se la stessa voce viene modificata su due dispositivi nello stesso momento, vince la modifica più recente e l’altra viene segnalata perché tu possa guardarla.' },
+      { type: 'p', text: 'Se la stessa voce viene modificata su due dispositivi nello stesso momento, vince la modifica più recente e alla fine tutti i dispositivi mostrano quella.' },
+      { type: 'p', text: 'Se il server rifiuta una voce — per esempio un numero di fattura appena usato da qualcun altro — l’indicatore lo segnala finché non te ne occupi. Toccalo per vedere quale voce e perché, poi correggila, inviala di nuovo o scartala.' },
     ],
   },
   {

@@ -4,10 +4,12 @@
 
 import {
   getLive, getAll, putLocal, getMeta, deviceId, canEdit, activeBudget, TABLES,
+  unsettledCounts,
 } from '../db.js';
 import { requestSync, syncNow } from '../sync.js';
 import { el, field, openSheet, segmented } from '../components.js';
 import { openBudgetSwitcher, openAttachCodeSheet } from './budgets.js';
+import { openRefusedSheet } from './refused.js';
 import { uuid, nowIso, todayIso, formatMoney, formatDate, toast } from '../util.js';
 import {
   t, LANGUAGES, CURRENCIES, getLanguage, getCurrency, setLanguage, setCurrency,
@@ -244,7 +246,17 @@ async function buildSyncCard(rerender) {
     await syncNow();
     rerender();
   });
-  card.append(info, syncBtn);
+  card.append(info);
+  const { refused } = await unsettledCounts();
+  if (refused) {
+    const review = el('button', 'btn btn-secondary',
+      t('refused.review', { count: refused }));
+    review.type = 'button';
+    review.style.marginBottom = '8px';
+    review.addEventListener('click', () => openRefusedSheet(rerender));
+    card.append(review);
+  }
+  card.append(syncBtn);
   return card;
 }
 

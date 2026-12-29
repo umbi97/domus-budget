@@ -18,7 +18,7 @@
 // Bump on every change under webapp/. The prefix mirrors APP_ID in
 // js/config.js and server/main.py; nothing imports across those three, so
 // they are kept in step by hand.
-const CACHE = 'domus-v4';
+const CACHE = 'domus-v5';
 
 const SHELL = [
   '/',
@@ -57,6 +57,7 @@ const SHELL = [
   '/js/views/recurrences.js',
   '/js/views/budgets.js',
   '/js/views/help.js',
+  '/js/views/refused.js',
   '/i18n/en.js',
   '/i18n/it.js',
   // Imported dynamically when Help opens: precached anyway, or the one
@@ -71,9 +72,15 @@ const SHELL = [
   '/icons/icon-180.png',
 ];
 
+// 'reload' goes past the browser's own HTTP cache. Without it that cache may
+// answer with the copies it kept from the previous version, and the new name
+// ends up holding the old files.
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL))
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(
+        SHELL.map((path) => new Request(path, { cache: 'reload' })),
+      ))
       .then(() => self.skipWaiting()),
   );
 });

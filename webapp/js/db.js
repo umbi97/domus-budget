@@ -230,42 +230,136 @@ export async function getById(table, id) {
   return row && row.budget_id === key ? row : undefined;
 }
 
-// Local write: marks the row pending until the server acknowledges it.
-export async function putLocal(table, row) {
-  const { key, budget } = await context();
-  if (!key) throw new Error(t('error.noActiveBudget'));
+// Every function below that decides something from the stored row reads and
+// writes it in one transaction. A form can save at any moment, including
+// between two steps of a sync: IndexedDB runs overlapping writes one after the
+// other, and that is the only thing keeping one from undoing the other.
+
+// The time of an edit, always later than that of the version it replaces.
+//
+// Last-write-wins compares these across devices, and their clocks disagree. An
+// edit made on a phone ten minutes behind would carry an older time than the
+// entry it corrects, and lose to it. Being later than the version being edited
+// is what "later" has to mean, whatever the clock says.
+function stampAfter(previous) {
+  const now = nowIso();
+  if (!previous || now > previous) return now;
+  const time = Date.parse(previous);
+  if (Number.isNaN(time)) return now;
+  const next = new Date(time + 1).toISOString();
+  // Compared as text, here and on the server: "10:00:00Z", which is how Python
+  // writes a whole second, sorts after "10:00:00.001Z".
+  return next > previous ? next : new Date(time + 1000).toISOString();
+}
+
+async function writableContext() {
+  const ctx = await context();
+  if (!ctx.key) throw new Error(t('error.noActiveBudget'));
   // Structural guard: a read-only device must never accumulate work the
   // server will refuse, whatever a view forgot to disable.
-  if (budget.role !== 'editor') throw new Error(t('error.readOnlyBudget'));
-  const flagged = { ...row, budget_id: key, _pending: 1 };
+  if (ctx.budget.role !== 'editor') throw new Error(t('error.readOnlyBudget'));
+  return ctx;
+}
+
+// Local write: marks the row pending until the server acknowledges it. The
+// caller's updated_at is replaced, because only the stored row says what the
+// new one has to be later than.
+export async function putLocal(table, row) {
+  const { key } = await writableContext();
+  const s = await store(table, 'readwrite');
+  const previous = await requestToPromise(s.get(row.id));
+  const flagged = {
+    ...row,
+    updated_at: stampAfter(previous?.updated_at),
+    budget_id: key,
+    _pending: 1,
+  };
   delete flagged._conflict;
-  await requestToPromise((await store(table, 'readwrite')).put(flagged));
+  await requestToPromise(s.put(flagged));
   return flagged;
 }
 
-export async function putRemote(table, row) {
+// The time of a row nobody typed: older than any edit there can be.
+export const GENERATED_AT = '1970-01-01T00:00:00.000Z';
+
+// Adds a row the app worked out by itself, unless there is one already. Every
+// device works out the same row, some of them weeks late, and by then somebody
+// may have corrected or deleted it. Stamped with the moment it was generated,
+// the late copy would be the newest version and win; stamped like this, it
+// loses to anything a person did.
+// Returns whether the row was added.
+export async function putGenerated(table, row) {
+  const { key } = await writableContext();
+  const s = await store(table, 'readwrite');
+  if (await requestToPromise(s.get(row.id))) return false;
+  await requestToPromise(s.put({
+    ...row, updated_at: GENERATED_AT, budget_id: key, _pending: 1,
+  }));
+  return true;
+}
+
+// Stores a version received from the server, unless this device holds
+// something a person still has to see through:
+//   'pending'  an edit newer than it, not sent yet
+//   'refused'  an edit the server did not take, still waiting for an answer
+// A generated row the server refused is neither: nobody typed it.
+export async function mergeRemote(table, row) {
   const { key } = await context();
+  const s = await store(table, 'readwrite');
+  const local = await requestToPromise(s.get(row.id));
+  if (local && local.budget_id === key) {
+    if (local._conflict && local.updated_at !== GENERATED_AT) return 'refused';
+    if (local._pending && local.updated_at > row.updated_at) return 'pending';
+  }
   const clean = { ...row, budget_id: key };
   delete clean._pending;
   delete clean._conflict;
-  await requestToPromise((await store(table, 'readwrite')).put(clean));
+  await requestToPromise(s.put(clean));
+  return 'stored';
 }
 
-export async function markConflict(table, id, reason) {
+// The server's answer about one version of a row, named by its updated_at. If
+// the row has been edited since that version was sent, the answer is about
+// something else and the edit stays pending.
+async function answerPending(table, id, version, answer) {
   const s = await store(table, 'readwrite');
   const row = await requestToPromise(s.get(id));
-  if (!row) return;
+  if (!row || !row._pending || row.updated_at !== version) return;
   delete row._pending;
-  row._conflict = reason;
+  Object.assign(row, answer);
   await requestToPromise(s.put(row));
 }
 
-export async function clearPending(table, id) {
-  const s = await store(table, 'readwrite');
-  const row = await requestToPromise(s.get(id));
-  if (!row || !row._pending) return;
-  delete row._pending;
-  await requestToPromise(s.put(row));
+export function clearPending(table, id, version) {
+  return answerPending(table, id, version, {});
+}
+
+export function markConflict(table, id, version, reason) {
+  return answerPending(table, id, version, { _conflict: reason });
+}
+
+// Gives up on a refused version. What the server holds under that id, if
+// anything, went past this device's cursor long ago, so the cursor goes back
+// to the start and the next sync brings everything again.
+export async function discardConflict(table, id) {
+  const { db, key } = await context();
+  const tx = db.transaction([table, 'meta'], 'readwrite');
+  const row = await requestToPromise(tx.objectStore(table).get(id));
+  if (!row || row.budget_id !== key || !row._conflict) return;
+  tx.objectStore(table).delete(id);
+  await requestToPromise(
+    tx.objectStore('meta').put({ key: `b:${key}:last_seq`, value: 0 }),
+  );
+}
+
+// Moves the sync cursor, unless it moved since the sync began: a discard puts
+// it back to the start, and the reply on its way must not undo that.
+export async function advanceCursor(from, to) {
+  const { key } = await context();
+  const s = await store('meta', 'readwrite');
+  const id = `b:${key}:last_seq`;
+  const current = (await requestToPromise(s.get(id)))?.value ?? 0;
+  if (current === from) await requestToPromise(s.put({ key: id, value: to }));
 }
 
 export async function pendingChanges() {
@@ -285,8 +379,18 @@ export async function pendingChanges() {
   return changes;
 }
 
-export async function pendingCount() {
-  return (await pendingChanges()).length;
+// What this device still has to settle with the server: entries not sent yet,
+// and entries it refused.
+export async function unsettledCounts() {
+  let pending = 0;
+  let refused = 0;
+  for (const table of TABLES) {
+    for (const row of await getAll(table)) {
+      if (row._pending) pending += 1;
+      else if (row._conflict) refused += 1;
+    }
+  }
+  return { pending, refused };
 }
 
 // Pending rows of a budget that is not the active one, for the switcher.

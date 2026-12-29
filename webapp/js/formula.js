@@ -135,8 +135,21 @@ function parse(tokens) {
   return pos === tokens.length ? result : null;
 }
 
-// Returns integer cents, or null if the expression is invalid.
+// Ten billion, less a cent. Far past any household figure, and far enough below
+// Number.MAX_SAFE_INTEGER that totals over years of entries stay exact. It is
+// here to catch the slip of the finger the server would refuse.
+export const MAX_AMOUNT_CENTS = 999999999999;
+
+// Returns integer cents, or null if the expression is invalid or the result is
+// past the largest amount an entry can hold.
 export function parseAmount(input) {
+  const cents = evaluateAmount(input);
+  return cents === null || Math.abs(cents) > MAX_AMOUNT_CENTS ? null : cents;
+}
+
+// The same without the limit: lets the field tell "too large" from "not a
+// formula" when parseAmount says null.
+export function evaluateAmount(input) {
   if (!input || !input.trim()) return null;
   const tokens = tokenize(input);
   if (!tokens || tokens.length === 0) return null;
