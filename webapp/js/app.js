@@ -1,9 +1,9 @@
 // App shell: hash router, navigation, header sync indicator, budget switcher.
 
 import { startSyncLoop, stopSyncLoop, syncNow, syncEvents } from './sync.js';
-import { activeBudget, canEdit } from './db.js';
+import { activeBudget } from './db.js';
 import { refreshSession } from './pairing.js';
-import { materializeDue } from './recurring.js';
+import { materializeDue, catchUp } from './recurring.js';
 import { initToastRegion, debounce, todayIso } from './util.js';
 import { t, getLanguage } from './i18n.js';
 import { APP_NAME } from './config.js';
@@ -16,6 +16,7 @@ import { renderHelp } from './views/help.js';
 import {
   openBudgetSwitcher, openAttachCodeSheet, renderOnboarding,
 } from './views/budgets.js';
+import { openRefusedSheet } from './views/refused.js';
 
 // Route names are identifiers, not labels: they stay English in every
 // language, so a link or a bookmark means the same thing everywhere.
@@ -79,11 +80,17 @@ async function renderRoute() {
   main.scrollTop = 0;
 }
 
-function updateSyncPill({ state, pending }) {
+function updateSyncPill({ state, pending, refused = 0 }) {
   const pill = document.getElementById('sync-pill');
   const label = STATE_LABELS[state] || STATE_LABELS.idle;
-  const suffix = pending > 0 ? ` · ${t('sync.pending', { count: pending })}` : '';
-  pill.textContent = t(label.key) + suffix;
+  const parts = [t(label.key, { count: refused })];
+  // Said in every state, not only once synced: away from home is when somebody
+  // has the time to look into it.
+  if (refused > 0 && state !== 'conflict') {
+    parts.push(t('sync.refused', { count: refused }));
+  }
+  if (pending > 0) parts.push(t('sync.pending', { count: pending }));
+  pill.textContent = parts.join(' · ');
   pill.className = `sync-pill ${label.cls}`;
 }
 
@@ -156,31 +163,40 @@ async function boot() {
   desktopLayout.addEventListener('change', placeChrome);
   placeChrome();
 
-  syncEvents.addEventListener('state', (e) => updateSyncPill(e.detail));
+  let refusedCount = 0;
+  syncEvents.addEventListener('state', (e) => {
+    refusedCount = e.detail.refused;
+    updateSyncPill(e.detail);
+  });
   // sync applies batches in bursts: one redraw per burst, not per event.
   // Materialize first: a recurrence pulled from another device may be due.
-  syncEvents.addEventListener('data', debounce(async () => {
+  const refresh = debounce(async () => {
     await materializeDue();
     if (ROUTES[currentRoute]?.refreshOnData) renderRoute();
-  }, 300));
+  }, 300);
+  syncEvents.addEventListener('data', refresh);
   // The pill is where a stalled sync is noticed, so it is also where the way
-  // out of "no code" and "access revoked" has to be.
+  // out of "no code", "access revoked" and "refused" has to be.
   document.getElementById('sync-pill').addEventListener('click', async () => {
     const current = await activeBudget();
     if (!current.token || current.revoked) openAttachCodeSheet();
+    else if (refusedCount) openRefusedSheet(refresh);
     else syncNow();
   });
 
   // Occurrences coming due while the app stays open (PWA left running over
   // midnight — the 30s sync loop only reacts to data changes, not to dates):
   // re-check on a slow interval and whenever the tab becomes visible again.
+  // Through the same debounced redraw a sync uses: the sync inside catchUp may
+  // be asking for one as well.
   let materializeDay = todayIso();
+  const registerDue = async () => {
+    if (await catchUp()) refresh();
+  };
   const materializeOnNewDay = async () => {
     if (todayIso() === materializeDay) return;
     materializeDay = todayIso();
-    if (await materializeDue() && ROUTES[currentRoute]?.refreshOnData) {
-      renderRoute();
-    }
+    await registerDue();
   };
   setInterval(materializeOnNewDay, 15 * 60 * 1000);
   document.addEventListener('visibilitychange', () => {
@@ -198,11 +214,11 @@ async function boot() {
     else if (outcome === 'revoked') stopSyncLoop();
   });
 
-  if (await canEdit()) {
-    await materializeDue(); // register anything that came due while closed
-  }
+  // What this device already holds first, so opening the app never waits for a
+  // server; then the first sync, and anything that came due while closed.
   startSyncLoop();
   await renderRoute();
+  await registerDue();
 }
 
 boot();

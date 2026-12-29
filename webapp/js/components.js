@@ -1,7 +1,7 @@
 // Reusable UI widgets: segmented control, chips, autocomplete,
 // amount field with formula preview, date field, bottom sheet / drawer.
 
-import { parseAmount } from './formula.js';
+import { parseAmount, evaluateAmount } from './formula.js';
 import { formatMoney, todayIso, escapeHtml, toast } from './util.js';
 import { t, decimalSeparator } from './i18n.js';
 
@@ -297,7 +297,9 @@ export function amountField(initial = '') {
     const cents = parseAmount(input.value);
     const isFormula = /[+\-*/×÷()]/.test(input.value.replace(/^-/, ''));
     if (cents === null) {
-      preview.textContent = input.value.trim() ? t('common.invalidFormula') : '';
+      const reason = evaluateAmount(input.value) === null
+        ? 'common.invalidFormula' : 'common.amountTooLarge';
+      preview.textContent = input.value.trim() ? t(reason) : '';
       preview.className = 'amount-preview invalid';
     } else {
       preview.textContent = isFormula ? `= ${formatMoney(cents)}` : '';

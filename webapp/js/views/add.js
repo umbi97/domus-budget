@@ -3,7 +3,9 @@
 
 import { getLive, putLocal, deviceId, canEdit, rowMeta } from '../db.js';
 import { requestSync } from '../sync.js';
-import { getTaxonomy, getCategoryMeta } from '../taxonomy.js';
+import {
+  getTaxonomy, getCategoryMeta, choicesIncluding,
+} from '../taxonomy.js';
 import { materializeDue } from '../recurring.js';
 import {
   el, field, segmented, chipSelect, autocomplete, amountField, dateField,
@@ -212,14 +214,22 @@ async function buildMovimentoForm(existing, onSaved) {
   subject.input.addEventListener('change', () => suggestCategory());
   description.input.addEventListener('change', () => suggestCategory());
 
+  // The saved category may be gone from the taxonomy by now: see
+  // choicesIncluding.
+  const choiceLabel = ({ name, missing }) => (
+    missing ? t('add.noLongerListed', { name }) : name);
+
   const subcatHost = el('div');
   let fSubcat = null;
   const drawSubcats = () => {
     subcatHost.innerHTML = '';
     fSubcat = null;
     if (!state.category) return;
+    const saved = existing?.category === state.category
+      ? existing.subcategory : null;
     fSubcat = field(t('add.subcategory'), chipSelect({
-      options: taxonomy[state.category].map((s) => ({ value: s, label: s })),
+      options: choicesIncluding(taxonomy[state.category] || [], saved)
+        .map((s) => ({ value: s.name, label: choiceLabel(s) })),
       value: state.subcategory,
       onChange: (v) => {
         state.subcategory = v;
@@ -230,9 +240,10 @@ async function buildMovimentoForm(existing, onSaved) {
     subcatHost.append(fSubcat);
   };
   const categoryCtl = chipSelect({
-    options: Object.keys(taxonomy).map((c) => ({
-      value: c, label: c, icon: catMeta.get(c)?.icon,
-    })),
+    options: choicesIncluding(Object.keys(taxonomy), existing?.category)
+      .map((c) => ({
+        value: c.name, label: choiceLabel(c), icon: catMeta.get(c.name)?.icon,
+      })),
     value: state.category,
     onChange: (v) => {
       state.category = v;
