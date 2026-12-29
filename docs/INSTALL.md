@@ -623,4 +623,4 @@ Worth knowing before you enable it:
 ---
 
 All set? The user manual is **inside the app**, under *Settings → Guide*.
-Back to the overview: **[README.md](../README.md)**.
+Back to the overview: **[README.md](https://github.com/umbi97/domus-budget#readme)**.

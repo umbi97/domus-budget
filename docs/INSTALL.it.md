@@ -640,4 +640,4 @@ Da sapere prima di attivarlo:
 ---
 
 Installato tutto? Il manuale d'uso è **dentro l'app**, in *Impostazioni →
-Guida*. Torna alla presentazione: **[README.it.md](../README.it.md)**.
+Guida*. Torna alla presentazione: **[README.it.md](https://github.com/umbi97/domus-budget/blob/main/README.it.md)**.
