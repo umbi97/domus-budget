@@ -301,7 +301,58 @@ def _add_generation(conn: sqlite3.Connection) -> None:
     new_generation(conn)
 
 
-MIGRATIONS = (_first_tables, _add_generation)
+def _categories_by_id(conn: sqlite3.Connection) -> None:
+    """Entries say their category by id, where they used to say its name.
+
+    Until here a name was the only link, and renaming a category rewrote it on
+    every entry: at this point the names agree, and finding the ids by them is
+    exact. An entry whose category is gone gets none, and keeps its names.
+
+    The ids of the subcategories are made from what is there, not at random: a
+    backup from before this step, put back later, gets the ones that the devices
+    already have. No row gets a new number, because a device that learns there
+    are ids asks for everything by itself: see syncOnce in app/src/core/sync.js.
+    """
+    for column in ("category_id", "subcategory_id"):
+        conn.execute(f"ALTER TABLE transactions"
+                     f" ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+    # The column held names; from here on it holds {"id", "name"}.
+    for row in conn.execute(
+            "SELECT id, subcategories FROM categories").fetchall():
+        parts = [{"id": f"{row['id']}:{name}", "name": name}
+                 for name in json.loads(row["subcategories"])]
+        conn.execute("UPDATE categories SET subcategories = ? WHERE id = ?",
+                     (json.dumps(parts, ensure_ascii=False), row["id"]))
+
+    filed = {}
+    for row in conn.execute(
+            "SELECT id, name, subcategories FROM categories WHERE deleted = 0"
+            " ORDER BY COALESCE(created_at, ''), id").fetchall():
+        if row["name"] in filed:
+            continue
+        parts = {part["name"]: part["id"]
+                 for part in json.loads(row["subcategories"])}
+        filed[row["name"]] = (row["id"], parts)
+        conn.execute("UPDATE transactions SET category_id = ?"
+                     " WHERE category = ?", (row["id"], row["name"]))
+        for name, part in parts.items():
+            conn.execute("UPDATE transactions SET subcategory_id = ?"
+                         " WHERE category_id = ? AND subcategory = ?",
+                         (part, row["id"], name))
+    # Only the live ones: a deleted one may hold no template to speak of. And
+    # what is inside a template was never checked, so it may be anything.
+    for row in conn.execute(
+            "SELECT id, template FROM recurrences"
+            " WHERE deleted = 0 AND record_type = 'transaction'").fetchall():
+        template = json.loads(row["template"])
+        category, parts = filed.get(str(template.get("category")), ("", {}))
+        template.update(category_id=category, subcategory_id=parts.get(
+            str(template.get("subcategory")), ""))
+        conn.execute("UPDATE recurrences SET template = ? WHERE id = ?",
+                     (json.dumps(template, ensure_ascii=False), row["id"]))
+
+
+MIGRATIONS = (_first_tables, _add_generation, _categories_by_id)
 SCHEMA_VERSION = len(MIGRATIONS)
 
 
@@ -377,7 +428,9 @@ def _seed_categories(conn: sqlite3.Connection, seed_lang: str) -> None:
             " device_id, created_at, updated_at, deleted, server_seq)"
             " VALUES (?, ?, ?, ?, ?, 'server', ?, ?, 0, ?)",
             (str(uuid.uuid4()), name, entry.get("icon", ""), index,
-             json.dumps(entry.get("subcategories", []), ensure_ascii=False),
+             json.dumps([{"id": str(uuid.uuid4()), "name": part}
+                         for part in entry.get("subcategories", [])],
+                        ensure_ascii=False),
              now, now, next_seq(conn)),
         )
 
