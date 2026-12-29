@@ -72,7 +72,7 @@ ASSETS = [
     # name, symbol, class, account, tracked, icon, monthly_units, unit_price
     ("World ETF", "VWCE.DE", "etf", "Broker", 1, "🌍", "2", 118.40),
     ("Euro Bonds", "IBGL.AS", "bond", "Broker", 1, "🏛️", "1", 96.20),
-    ("A Big Company", "AAPL.US", "equity", "Broker", 1, "📱", None, 214.75),
+    ("A Big Company", "AAPL", "equity", "Broker", 1, "📱", None, 214.75),
     ("Savings account", "", "cash", "Bank", 0, "🏦", None, None),
 ]
 

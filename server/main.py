@@ -215,19 +215,21 @@ def sync(request: SyncRequest, authorization: str = Header(None)) -> dict:
 
 
 @app.get("/api/quotes")
-def get_quotes(symbols: str = "", authorization: str = Header(None)) -> dict:
+def get_quotes(symbols: str = "", currency: str = "EUR",
+               authorization: str = Header(None)) -> dict:
     """Prices for the given symbols, when this server has been told to fetch.
 
     Off unless an administrator enabled it (python manage.py quotes --enable),
-    and the provider is a server setting: the caller sends symbols and nothing
-    else, so no request can aim this at an address of its choosing.
+    and the provider is a server setting: the caller sends symbols and the
+    currency its budget is kept in, and nothing else, so no request can aim this
+    at an address of its choosing.
 
     Reading is allowed for a read-only device too — it is a lookup, not a write,
     and writing the resulting price is refused by /api/sync as usual.
     """
     _session_or_401(authorization)
     try:
-        return quotes.lookup(symbols)
+        return quotes.lookup(symbols, currency)
     except quotes.QuotesDisabled:
         # 501: the server understood and has no such capability turned on. Not
         # 404, which the app would read as "wrong address".
