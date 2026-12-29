@@ -15,6 +15,10 @@
 export const APP_ID = 'domus';
 export const APP_NAME = 'DOMUS';
 
+// The release, as CHANGELOG.md names it. Shown in Settings: a phone runs the
+// version it last downloaded, and this is how somebody can tell which.
+export const APP_VERSION = '1.0.0';
+
 // Where this build points for its source and for supporting the author. A fork
 // running on someone else's server changes them here — or empties SUPPORT_URL,
 // which drops the button and leaves the rest of the About card standing.

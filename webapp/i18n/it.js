@@ -447,6 +447,7 @@ export default {
   // --- impostazioni: informazioni ----------------------------------------
   'settings.about.title': 'Informazioni su DOMUS',
   'settings.about.body': 'Software libero e open source, con licenza MIT. Non c’è nessun account e non c’è nessuna azienda dietro, e niente di come lo usi esce dai tuoi dispositivi.',
+  'settings.about.version': 'Versione {version}',
   'settings.about.repo': 'Vedi il codice su GitHub',
   'settings.about.supportHint': 'DOMUS è gratuito e resta così: non sblocca niente, e l’app non te lo chiederà più.',
   'settings.about.support': 'Offrimi un caffè',

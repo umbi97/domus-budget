@@ -19,8 +19,8 @@ offline shell to test, and no cache to get wrong.
 
 You will also want:
 
-- **Node 22.15 or later** — for the two consistency checks and the JavaScript
-  tests. Nothing is installed; both use only what ships with Node.
+- **Node 22.15 or later** — for the consistency checks and the JavaScript tests.
+  Nothing is installed; they use only what ships with Node.
 - **`pytest` and `httpx`** — for the Python tests: `pip install pytest httpx`.
   They stay out of `server/requirements.txt`, which is what a *user* installs.
 - **Pillow**, only if you need to regenerate the icons with
@@ -42,8 +42,10 @@ module next to an old one does not degrade gracefully. It fails to link, and
 nothing runs at all. A changed file that keeps the old `CACHE` name simply
 never reaches devices.
 
-`node tools/check-shell.mjs` verifies `SHELL` against what is on disk, and runs
-in CI. Run it before opening a pull request.
+`node tools/check-shell.mjs` verifies `SHELL` against what is on disk, and
+`node tools/check-version.mjs origin/dev` that `CACHE` moved if anything in
+`webapp/` did. If somebody else's change was merged first with the same new name,
+take the next one. Both run in CI. Run them before opening a pull request.
 
 ## Text and translations
 
@@ -78,7 +80,7 @@ the code.
 4. Register the language in `LANGUAGES` and `CATALOGUES` in
    `webapp/js/i18n.js`, and in `LOADERS` in `webapp/js/views/help.js`.
 5. Add every new file to `SHELL` and bump `CACHE`.
-6. Run both checks in `tools/`.
+6. Run the checks in `tools/`.
 
 ## Conventions
 
@@ -96,13 +98,14 @@ the code.
 ## Testing
 
 ```
-node tools/check-shell.mjs        # SHELL matches what is on disk
-node tools/check-i18n.mjs         # catalogues agree, no text left in the code
-node --test "tests/js/*.test.mjs" # syncing, recurrences, amounts, every figure
-python -m pytest tests/python -q  # merging, validation, access codes, API, quotes
+node tools/check-shell.mjs               # SHELL matches what is on disk
+node tools/check-version.mjs origin/dev  # CACHE moved, the version is the changelog's
+node tools/check-i18n.mjs                # catalogues agree, no text left in the code
+node --test "tests/js/*.test.mjs"        # syncing, recurrences, amounts, every figure
+python -m pytest tests/python -q         # merging, validation, access, backups, quotes
 ```
 
-All four run in CI, on Linux and on Windows, for every pull request. Run them
+All five run in CI, on Linux and on Windows, for every pull request. Run them
 before opening one.
 
 The tests cover the parts where being wrong is expensive and invisible: the
@@ -128,13 +131,43 @@ as well: `1,234.56` and `1.234,56` must produce the same stored value.
 devices in it.** `tests/js/household.mjs` runs the real `db.js`, `sync.js` and
 `recurring.js` once per device, over an in-memory IndexedDB and a small stand-in
 for the server; `tests/python/test_sync_merge.py` holds the real server to the
-same rules. Two of those rules are easy to break without noticing:
+same rules. Three of those rules are easy to break without noticing:
 
 - `putLocal` stamps an edit later than the version it replaces, whatever the
   device's clock says. Nothing else may write `updated_at` on a person's edit.
 - A row the app generates by itself goes through `putGenerated`, which stamps it
   to lose to every edit. Stamped with the current time, a phone opened after
   weeks would undo what the household did in the meantime.
+- `last_seq` means something only within one **generation** of a budget file. When
+  a backup is put back the file gets a new one, and that is what makes every
+  device send back what the backup did not have. Whatever replaces a budget file
+  has to call `new_generation`, or entries stay on the phones marked as sent.
+
+## Changing the database
+
+Every household has files written by some earlier version, so a table is never
+edited where it is defined. In `server/db.py`, add a function to the end of
+`MIGRATIONS` that brings a file from the version before to the new one, and leave
+the ones above it alone: `SCHEMA_VERSION` follows by itself. A file is upgraded on
+its first sync, in one transaction, and by `manage.py upgrade` and `restore`.
+
+Test it with a file that has entries in it, from the version before: see
+`tests/python/test_db.py`. Then think of the phones, which are updated days after
+the server. A row they cannot store must not be sent to them, as `NEW_IN_1_0` does
+in `server/sync.py`.
+
+On the device, `webapp/js/db.js` has a version of its own, `DB_VERSION`. A device
+that gains a table there has to ask the server for everything once more, which
+`forgetGenerations` sees to.
+
+## Releasing
+
+1. Write what changed at the top of `CHANGELOG.md`, for the people who use it
+   rather than for whoever wrote it, under a new version and date.
+2. Set the same version in `APP_VERSION`, in `webapp/js/config.js`, and bump
+   `CACHE`. `check-version` refuses a version that is not the changelog's.
+3. Merge `dev` into `main`, then tag that merge: `git tag -a v1.0.0 -m "1.0.0"`
+   and `git push origin v1.0.0`.
 
 There are no tests for the views, and adding a DOM harness would mean adding
 the first frontend dependency this project has. That trade has not been worth
