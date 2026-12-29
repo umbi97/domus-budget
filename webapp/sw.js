@@ -18,7 +18,7 @@
 // Bump on every change under webapp/. The prefix mirrors APP_ID in
 // js/config.js and server/main.py; nothing imports across those three, so
 // they are kept in step by hand.
-const CACHE = 'domus-v5';
+const CACHE = 'domus-v6';
 
 const SHELL = [
   '/',
@@ -43,9 +43,11 @@ const SHELL = [
   '/js/data.js',
   '/js/taxonomy.js',
   '/js/buckets.js',
+  '/js/flows.js',
   '/js/portfolio.js',
   '/js/recurring.js',
   '/js/renewals.js',
+  '/js/draw.js',
   '/js/components.js',
   '/js/charts.js',
   '/js/views/add.js',

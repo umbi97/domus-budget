@@ -424,30 +424,40 @@ forever. If you would rather your own server looked them up, turn it on here:
 
 ```
 python server/manage.py quotes                              # show the state
-python server/manage.py quotes --enable --provider stooq    # listed instruments
+python server/manage.py quotes --enable --provider yahoo    # shares, ETFs, funds
 python server/manage.py quotes --enable --provider coingecko # crypto
 python server/manage.py quotes --disable
 ```
 
 Then give an asset a ticker (in the app: Investments → the asset → Edit asset →
-Ticker) and a **Fetch prices** button appears.
+Ticker) and a **Fetch prices** button appears. It shows what was found, each price
+with its currency, and saves the ones you accept.
 
 Worth knowing before you enable it:
 
-- **This machine asks, not the phones.** The provider sees this server's address
-  and the symbols asked about. It never sees quantities, amounts, or anything
-  else in the budget — no budget data is sent in the request.
+- **This machine asks, not the phones.** The provider sees this server's address,
+  the symbols asked about and, for CoinGecko, the currency to quote them in. It
+  never sees quantities, amounts, or anything else in the budget.
 - **What it brings back is an ordinary price**, saved for today, which you can
   edit or delete like a price you typed. Nothing depends on the provider
   remaining reachable, or existing.
-- **Symbols are spelled the provider's way.** Stooq wants `vwce.de`, `aapl.us`,
-  `^spx`; CoinGecko wants ids like `bitcoin`, not tickers. A symbol it does not
-  know simply comes back without a price.
-- **Prices are in whatever currency the provider quotes**, and DOMUS converts
-  nothing. CoinGecko is asked in euro. If your budget is kept in another
-  currency, type crypto prices in by hand rather than accept euros silently.
+- **Symbols are spelled the provider's way.** Yahoo wants the exchange after the
+  ticker: `VWCE.DE` for Xetra, `VWCE.MI` for Milan, `VOD.L` for London, and plain
+  `AAPL` for New York. CoinGecko wants ids like `bitcoin`, not tickers. A symbol
+  it does not know simply comes back without a price.
+- **Nothing is converted.** Yahoo quotes each share in the currency of its
+  exchange, and DOMUS will not save a price in another currency than yours. If
+  your budget is in euro, use the ticker of an exchange that quotes in euro.
+  CoinGecko quotes in the currency your app is set to.
+- **Yahoo does not offer this as a service.** It is the address its own pages
+  read from, not a public API: it can change or stop answering without notice,
+  and its terms of use are Yahoo's, so read them before you rely on it.
 - Neither provider needs an account or an API key, and no key is stored
   anywhere.
+- **Coming from Stooq?** It stopped answering programs, so it is gone. If you had
+  it enabled, prices are not fetched until you choose another provider with the
+  command above. Most of its European symbols work unchanged (`vwce.de`);
+  American ones lose the ending (`aapl.us` becomes `AAPL`).
 
 ## Troubleshooting
 

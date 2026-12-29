@@ -4,6 +4,7 @@ import { startSyncLoop, stopSyncLoop, syncNow, syncEvents } from './sync.js';
 import { activeBudget } from './db.js';
 import { refreshSession } from './pairing.js';
 import { materializeDue, catchUp } from './recurring.js';
+import { draw, watchTyping } from './draw.js';
 import { initToastRegion, debounce, todayIso } from './util.js';
 import { t, getLanguage } from './i18n.js';
 import { APP_NAME } from './config.js';
@@ -74,10 +75,14 @@ async function renderRoute() {
     if (active) el.setAttribute('aria-current', 'page');
     else el.removeAttribute('aria-current');
   });
-  const main = document.getElementById('view');
-  main.innerHTML = '';
-  await ROUTES[currentRoute].render(main);
-  main.scrollTop = 0;
+  await drawRoute();
+  // A new screen starts at the top. Redrawing the one already open does not
+  // come through here, and stays where it is.
+  window.scrollTo(0, 0);
+}
+
+function drawRoute() {
+  return draw(document.getElementById('view'), ROUTES[currentRoute].render);
 }
 
 function updateSyncPill({ state, pending, refused = 0 }) {
@@ -170,10 +175,19 @@ async function boot() {
   });
   // sync applies batches in bursts: one redraw per burst, not per event.
   // Materialize first: a recurrence pulled from another device may be due.
+  //
+  // Not while somebody is typing on the screen, though: the new page would
+  // replace the field and what is in it. It waits until they are done.
+  const view = document.getElementById('view');
+  const typing = watchTyping(view);
+  let owed = false;
   const refresh = debounce(async () => {
     await materializeDue();
-    if (ROUTES[currentRoute]?.refreshOnData) renderRoute();
+    if (!ROUTES[currentRoute]?.refreshOnData) return;
+    owed = typing();
+    if (!owed) drawRoute();
   }, 300);
+  view.addEventListener('focusout', () => { if (owed) refresh(); });
   syncEvents.addEventListener('data', refresh);
   // The pill is where a stalled sync is noticed, so it is also where the way
   // out of "no code", "access revoked" and "refused" has to be.

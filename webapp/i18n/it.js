@@ -112,6 +112,7 @@ export default {
   'stats.vsPreviousNone': 'vs periodo prec.: —',
   'stats.vsPrevious': '{arrow} {percent} vs periodo prec.',
   'stats.showTable': 'Vedi tabella',
+  'stats.wholePeriods': 'Dal {from} al {to}: periodi interi, così si possono confrontare.',
   'stats.noData': 'Nessun dato nel periodo selezionato.',
   'stats.pickSeries': 'Seleziona almeno una serie e un periodo con più intervalli.',
 
@@ -132,6 +133,7 @@ export default {
   'stats.totalExpenses': 'Totale uscite',
   'stats.addSeries': '+ Aggiungi serie',
   'stats.seriesSheet': 'Serie del grafico',
+  'stats.seriesHint': 'Seleziona fino a {max} serie (categorie o sottocategorie).',
   'stats.apply': 'Applica',
   'stats.removeSeries': 'Rimuovi serie: {name}',
 
@@ -472,11 +474,12 @@ export default {
   'investments.value': 'Valore oggi',
   'investments.invested': 'Investito',
   'investments.gain': 'Guadagno/perdita',
+  // L’importo è il massimo versato in un solo momento.
+  'investments.gainRatio': '{percent} su {amount} versati',
   'investments.unrealized': 'Non realizzato',
   'investments.realized': 'Realizzato',
   'investments.income': 'Dividendi e interessi',
   'investments.fees': 'Commissioni pagate',
-  'investments.totalReturn': 'Risultato complessivo',
   'investments.allocation': 'Composizione',
   'investments.positions': 'Posizioni',
   'investments.operations': 'Operazioni',
@@ -521,6 +524,12 @@ export default {
     one: '1 prezzo è più vecchio di una settimana.',
     other: '{count} prezzi sono più vecchi di una settimana.',
   },
+  'investments.note.oversold': {
+    one: '1 asset ha più quote vendute che comprate: le cifre escludono l’eccedenza.',
+    other: '{count} asset hanno più quote vendute che comprate: le cifre escludono l’eccedenza.',
+  },
+  'investments.oversoldBadge': 'controlla le vendite',
+  'investments.oversold': 'Risultano vendute {quantity} quote mai comprate. Restano fuori da ogni cifra finché le operazioni non vengono corrette.',
 
   // Scaricare i prezzi è disattivato a meno che il server di casa non sia stato
   // configurato per farlo, ed è quel server a interrogare il fornitore: il
@@ -530,15 +539,24 @@ export default {
     one: '1 prezzo aggiornato',
     other: '{count} prezzi aggiornati',
   },
-  'investments.fetchPrices.partial': {
-    one: '1 prezzo aggiornato, {missed} senza quotazione',
-    other: '{count} prezzi aggiornati, {missed} senza quotazione',
+  'investments.fetchPrices.title': 'Prezzi trovati',
+  'investments.fetchPrices.found': '{price} · {symbol}',
+  'investments.fetchPrices.foreign': '{price} — non è in {currency}, quindi non si può salvare. Usa il ticker di una borsa che quota in {currency}, oppure inserisci il prezzo a mano.',
+  'investments.fetchPrices.noCurrency': '{price} — il server non ha detto in quale valuta. Spuntalo solo se è la tua.',
+  'investments.fetchPrices.none': 'Nessun prezzo per {symbol}',
+  'investments.fetchPrices.save': {
+    one: 'Salva 1 prezzo',
+    other: 'Salva {count} prezzi',
   },
   'investments.fetchPrices.disabled': 'Il server di questo budget non scarica le quotazioni. Chi lo gestisce può attivarle con: python manage.py quotes --enable',
   'investments.fetchPrices.unreachable': 'Server non raggiungibile. I prezzi si possono sempre inserire a mano.',
 
   'investments.closeAsset': 'Chiudi questo asset',
-  'investments.closeAsset.hint': 'Conserva lo storico e lo toglie dal portafoglio attivo. Puoi riaprirlo quando vuoi.',
+  'investments.closeAsset.hint': 'Conserva lo storico e lo toglie dal portafoglio attivo. Se contiene ancora qualcosa, ti verrà chiesto quanto hai ricevuto. Puoi riaprirlo quando vuoi.',
+  'investments.closing.title': 'Chiudi {name}',
+  'investments.closing.body': 'Chiudere significa che dentro non resta niente. Indica cosa ne è uscito alla fine: la vendita, o l’ultimo prelievo.',
+  'investments.closing.amount': 'Importo ricevuto',
+  'investments.closing.amountHint': 'È già inserito l’ultimo valore. Correggilo con quanto hai ricevuto davvero, o metti 0 se l’hai già registrato.',
   'investments.reopenAsset': 'Riapri questo asset',
   'investments.closed': 'Asset chiuso',
   'investments.reopened': 'Asset riaperto',
@@ -555,7 +573,7 @@ export default {
 
   // --- investimenti: il form dell'asset -----------------------------------
   'asset.symbol': 'Ticker o ISIN',
-  'asset.symbolPlaceholder': 'VWCE',
+  'asset.symbolPlaceholder': 'VWCE.DE',
   'asset.symbolHint': 'Facoltativo, e serve solo come promemoria a meno che questo budget scarichi le quotazioni.',
   'asset.class': 'Tipo',
   'asset.tracked': 'Come si possiede',
@@ -592,6 +610,8 @@ export default {
   'invTx.error.date': 'Scegli una data',
   'invTx.error.amount': 'Inserisci l\'importo mosso',
   'invTx.error.quantity': 'Inserisci la quantità',
+  'invTx.error.oversell': 'Il {date} possedevi solo {held} quote',
+  'invTx.error.oversellLater': 'Così alla vendita del {date} resterebbero solo {held} quote da vendere',
   'invTx.error.fees': 'Commissione non valida',
 
   // --- investimenti: il foglio del prezzo ---------------------------------
@@ -600,7 +620,7 @@ export default {
   'valuation.unitPrice': 'Prezzo per quota',
   'valuation.unitPrice.hint': 'Quanto valeva una quota a quella data. Il valore della posizione si ricava dalla quantità posseduta.',
   'valuation.totalValue': 'Valore a quella data',
-  'valuation.totalValue.hint': 'Quanto valeva l\'insieme a quella data.',
+  'valuation.totalValue.hint': 'Quanto valeva l’insieme alla fine di quel giorno. I versamenti e i prelievi successivi si sommano finché non inserisci un nuovo valore.',
   'valuation.saved': 'Prezzo salvato',
   'valuation.error.price': 'Inserisci un prezzo valido',
 

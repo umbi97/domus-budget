@@ -19,6 +19,7 @@ import {
 import { buildRenewalBanner } from './recurrences.js';
 import { buildInvestmentForm } from './investment-form.js';
 import { uuid, nowIso, todayIso, splitEqually, toast } from '../util.js';
+import { draw } from '../draw.js';
 import { formatAmountInput } from '../formula.js';
 import { t } from '../i18n.js';
 
@@ -49,23 +50,20 @@ export async function renderAdd(container) {
   // Recurrences about to stop: this is the screen the family opens every day,
   // so it is where the notice has the best chance of being seen in time.
   const noticeHost = el('div');
-  const drawNotice = async () => {
-    noticeHost.innerHTML = '';
-    const banner = await buildRenewalBanner(() => drawNotice());
-    if (banner) noticeHost.append(banner);
-  };
+  const drawNotice = () => draw(noticeHost, async (host, redrawNotice) => {
+    const banner = await buildRenewalBanner(redrawNotice);
+    if (banner) host.append(banner);
+  });
   container.append(noticeHost);
   await drawNotice();
 
   const formHost = el('div');
-  const drawForm = async () => {
-    formHost.innerHTML = '';
-    const form = await buildRecordForm(activeType, null, (message) => {
+  const drawForm = () => draw(formHost, async (host, fresh) => {
+    host.append(await buildRecordForm(activeType, null, (message) => {
       toast(message || t('add.saved'));
-      drawForm(); // fresh form for the next entry
-    });
-    formHost.append(form);
-  };
+      fresh();   // for the next entry
+    }));
+  });
 
   container.append(
     segmented(TYPE_OPTIONS, activeType, (value) => {

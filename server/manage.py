@@ -14,7 +14,7 @@ issuing or revoking access codes happens only here, never from the app.
     python manage.py rename home "New home"
     python manage.py upgrade
     python manage.py quotes
-    python manage.py quotes --enable --provider stooq
+    python manage.py quotes --enable --provider yahoo
 """
 
 import argparse
@@ -129,7 +129,12 @@ def cmd_quotes(args) -> int:
     print(f"Price quotes: {'on' if quotes.is_enabled() else 'off'}")
     print(f"Provider:     {quotes.provider_name()}"
           f"   (available: {', '.join(sorted(quotes.PROVIDERS))})")
-    if quotes.is_enabled():
+    if quotes.is_enabled() and quotes.provider_name() not in quotes.PROVIDERS:
+        print()
+        print("  This provider is no longer available, so no prices are fetched.")
+        print("  Choose another: python manage.py quotes --provider "
+              f"{quotes.DEFAULT_PROVIDER}")
+    elif quotes.is_enabled():
         print()
         print("  This machine asks the provider, so phones still talk only to")
         print("  this server. The provider sees this server's address and the")

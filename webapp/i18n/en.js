@@ -117,6 +117,7 @@ export default {
   'stats.vsPreviousNone': 'vs previous period: —',
   'stats.vsPrevious': '{arrow} {percent} vs previous period',
   'stats.showTable': 'Show table',
+  'stats.wholePeriods': 'From {from} to {to}: whole periods, so that they can be compared.',
   'stats.noData': 'No data in the selected period.',
   'stats.pickSeries': 'Select at least one series and a period spanning more than one interval.',
 
@@ -137,6 +138,7 @@ export default {
   'stats.totalExpenses': 'Total expenses',
   'stats.addSeries': '+ Add series',
   'stats.seriesSheet': 'Chart series',
+  'stats.seriesHint': 'Choose up to {max} series (categories or subcategories).',
   'stats.apply': 'Apply',
   'stats.removeSeries': 'Remove series: {name}',
 
@@ -476,11 +478,12 @@ export default {
   'investments.value': 'Value now',
   'investments.invested': 'Invested',
   'investments.gain': 'Gain/loss',
+  // The amount is the most that was ever paid in at one time.
+  'investments.gainRatio': '{percent} of {amount} paid in',
   'investments.unrealized': 'Unrealised',
   'investments.realized': 'Realised',
   'investments.income': 'Dividends & interest',
   'investments.fees': 'Fees paid',
-  'investments.totalReturn': 'Total return',
   'investments.allocation': 'Allocation',
   'investments.positions': 'Positions',
   'investments.operations': 'Operations',
@@ -525,6 +528,12 @@ export default {
     one: '1 price is more than a week old.',
     other: '{count} prices are more than a week old.',
   },
+  'investments.note.oversold': {
+    one: '1 asset has more sold than was ever bought: its figures leave the excess out.',
+    other: '{count} assets have more sold than was ever bought: their figures leave the excess out.',
+  },
+  'investments.oversoldBadge': 'check the sales',
+  'investments.oversold': '{quantity} units were sold that were never bought. They are left out of every figure until the operations are corrected.',
 
   // Fetching prices is off unless the household's own server was told to do it,
   // and it is that server which asks the provider — the phone never does.
@@ -533,15 +542,24 @@ export default {
     one: '1 price updated',
     other: '{count} prices updated',
   },
-  'investments.fetchPrices.partial': {
-    one: '1 price updated, {missed} with no quote',
-    other: '{count} prices updated, {missed} with no quote',
+  'investments.fetchPrices.title': 'Prices found',
+  'investments.fetchPrices.found': '{price} · {symbol}',
+  'investments.fetchPrices.foreign': '{price} — not in {currency}, so it cannot be saved. Use the ticker of an exchange that quotes in {currency}, or enter the price by hand.',
+  'investments.fetchPrices.noCurrency': '{price} — the server did not say in which currency. Tick it only if it is yours.',
+  'investments.fetchPrices.none': 'No price for {symbol}',
+  'investments.fetchPrices.save': {
+    one: 'Save 1 price',
+    other: 'Save {count} prices',
   },
   'investments.fetchPrices.disabled': 'This budget\'s server does not fetch prices. Whoever runs it can turn it on with: python manage.py quotes --enable',
   'investments.fetchPrices.unreachable': 'Could not reach the server. Prices can always be entered by hand.',
 
   'investments.closeAsset': 'Close this asset',
-  'investments.closeAsset.hint': 'Keeps the history and takes it out of the active portfolio. You can reopen it at any time.',
+  'investments.closeAsset.hint': 'Keeps the history and takes it out of the active portfolio. If there is still something in it, you will be asked what you received for it. You can reopen it at any time.',
+  'investments.closing.title': 'Close {name}',
+  'investments.closing.body': 'Closing means there is nothing left in it. Say what came out at the end: the sale, or the last withdrawal.',
+  'investments.closing.amount': 'Amount received',
+  'investments.closing.amountHint': 'Filled in with the latest value. Correct it to what you really received, or enter 0 if you have already recorded it.',
   'investments.reopenAsset': 'Reopen this asset',
   'investments.closed': 'Asset closed',
   'investments.reopened': 'Asset reopened',
@@ -558,7 +576,7 @@ export default {
 
   // --- investments: the asset form ---------------------------------------
   'asset.symbol': 'Ticker or ISIN',
-  'asset.symbolPlaceholder': 'VWCE',
+  'asset.symbolPlaceholder': 'VWCE.DE',
   'asset.symbolHint': 'Optional, and only a note to yourself unless prices are fetched for this budget.',
   'asset.class': 'Type',
   'asset.tracked': 'How it is held',
@@ -595,6 +613,8 @@ export default {
   'invTx.error.date': 'Choose a date',
   'invTx.error.amount': 'Enter the amount moved',
   'invTx.error.quantity': 'Enter the quantity',
+  'invTx.error.oversell': 'Only {held} units were held on {date}',
+  'invTx.error.oversellLater': 'This would leave the sale of {date} with only {held} units to sell',
   'invTx.error.fees': 'Invalid commission',
 
   // --- investments: the price sheet --------------------------------------
@@ -603,7 +623,7 @@ export default {
   'valuation.unitPrice': 'Price per unit',
   'valuation.unitPrice.hint': 'What one unit was worth on that date. The value of the position is worked out from the quantity held.',
   'valuation.totalValue': 'Value on that date',
-  'valuation.totalValue.hint': 'What the whole thing was worth on that date.',
+  'valuation.totalValue.hint': 'What the whole thing was worth at the end of that day. Money paid in or taken out later is added to it until you enter a new value.',
   'valuation.saved': 'Price saved',
   'valuation.error.price': 'Enter a valid price',
 

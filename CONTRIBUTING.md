@@ -65,7 +65,8 @@ No user-visible string is written inline. Everything goes through `t()` from
   localised, in `webapp/taxonomy/<lang>.json`, and only at budget creation.
 
 `node tools/check-i18n.mjs` verifies that every catalogue carries the same keys
-as English and that plural entries agree.
+as English, that plural entries agree, and that no text is written directly in
+the code.
 
 ### Adding a language
 
@@ -96,8 +97,8 @@ as English and that plural entries agree.
 
 ```
 node tools/check-shell.mjs        # SHELL matches what is on disk
-node tools/check-i18n.mjs         # catalogues agree with English
-node --test "tests/js/*.test.mjs" # syncing, recurrences, amounts, the portfolio
+node tools/check-i18n.mjs         # catalogues agree, no text left in the code
+node --test "tests/js/*.test.mjs" # syncing, recurrences, amounts, every figure
 python -m pytest tests/python -q  # merging, validation, access codes, API, quotes
 ```
 
@@ -112,10 +113,13 @@ interface still has to be driven in a real browser against a demo budget**, in
 both languages.
 
 **Money arithmetic goes in a module with no DOM in it.** `formula.js`,
-`units.js` and `portfolio.js` are that shape on purpose: they can be imported by
-`node --test`, and they are. The financial arithmetic inside `views/stats.js` is
-the counter-example — tangled into the DOM that displays it, and therefore
-untested. Do not add to that pile.
+`units.js`, `portfolio.js` and `flows.js` are that shape on purpose: they can be
+imported by `node --test`, and they are. A figure worked out inside a view is a
+figure nothing can check.
+
+**A screen is drawn through `draw()`** (`js/draw.js`), which hands the view a
+`redraw` to call. A view that empties its own container and fills it again will
+sooner or later show its contents twice, because two drawings can overlap.
 
 If you change anything touching amounts, check both separator spellings by hand
 as well: `1,234.56` and `1.234,56` must produce the same stored value.

@@ -2,17 +2,18 @@
 // previous-period deltas, unpaid invoices, category donut + sorted
 // expandable table, multi-series trend (chart + table).
 //
-// Money flow rules: invoices count as income on their payment date (unpaid
-// ones appear in the dedicated widget instead); contracts count as income
-// on their payment date; per-user figures use the equal-split shares.
+// What counts as income, what adds up to what and which days a chart covers are
+// settled in js/flows.js, which has tests. This file arranges the results.
 
 import { getLive } from '../db.js';
 import { getTaxonomy, getCategoryMeta, orphanSlot } from '../taxonomy.js';
 import { el, field, segmented, openSheet } from '../components.js';
 import { pairedBars, donut, multiLine, palette } from '../charts.js';
-import { bucketKey, bucketLabel, bucketKeysBetween } from '../buckets.js';
 import {
-  formatMoney, todayIso, addDays, escapeHtml, formatPercent,
+  buildFlows, flowsBetween, sumBy, byCategory, chartWindow, bucketize,
+} from '../flows.js';
+import {
+  formatMoney, formatDate, todayIso, addDays, escapeHtml, formatPercent,
 } from '../util.js';
 import { t, getLocale } from '../i18n.js';
 
@@ -43,17 +44,13 @@ const FMT = {
   value: (cents) => formatMoney(cents),
 };
 
-export async function renderStats(container) {
+export async function renderStats(container, redraw) {
   const [transactions, invoices, contracts, users, taxonomy, catMeta] =
     await Promise.all([
       getLive('transactions'), getLive('invoices'), getLive('contracts'),
       getLive('users'), getTaxonomy(), getCategoryMeta(),
     ]);
   const userName = new Map(users.map((u) => [u.id, u.name]));
-  const redraw = () => {
-    container.innerHTML = '';
-    renderStats(container);
-  };
 
   // ---- shared controls ---------------------------------------------------
   // The period is resolved first: the controls display its two ends, whatever
@@ -63,17 +60,19 @@ export async function renderStats(container) {
 
   const previous = previousPeriod(period);
   const flows = buildFlows(transactions, invoices, contracts, state.userId);
-  const inPeriod = flows.filter((f) => f.date >= period.from && f.date <= period.to);
-  const inPrevious = flows.filter((f) => f.date >= previous.from && f.date <= previous.to);
+  const inPeriod = flowsBetween(flows, period);
+  const inPrevious = flowsBetween(flows, previous);
 
-  // ---- 1. riepilogo saldo --------------------------------------------------
+  // ---- 1. balance ---------------------------------------------------------
   container.append(el('h2', 'section-title', t('stats.summary')));
   container.append(buildTiles(inPeriod, inPrevious));
 
-  const monthly = bucketize(inPeriod, period, 'month');
+  const months = chartedPeriod(period, 'month');
+  const monthly = bucketize(flows, months, 'month');
   if (monthly.length > 1) {
     const card = el('div', 'card');
     card.append(el('h3', 'card-title', t('stats.byMonth')));
+    appendIfAny(card, wholePeriodsNote(months, period));
     const scroll = el('div', 'chart-scroll');
     scroll.append(pairedBars(monthly.map((b) => ({
       label: b.label,
@@ -86,7 +85,7 @@ export async function renderStats(container) {
     container.append(card);
   }
 
-  // ---- 2. fatture non pagate -----------------------------------------------
+  // ---- 2. unpaid invoices -------------------------------------------------
   const unpaid = invoices.filter((i) => !i.payment_date &&
     (!state.userId || i.user_id === state.userId));
   if (unpaid.length) {
@@ -113,7 +112,7 @@ export async function renderStats(container) {
 
   // ---- 3. analysis by category ----------------------------------------------
   container.append(el('h2', 'section-title', t('stats.byCategory')));
-  container.append(buildCategoryCard(inPeriod, inPrevious, taxonomy, catMeta, redraw));
+  container.append(buildCategoryCard(inPeriod, inPrevious, catMeta, redraw));
 
   // ---- 4. trend over time ---------------------------------------------------
   container.append(el('h2', 'section-title', t('stats.overTime')));
@@ -220,6 +219,23 @@ function resolvePeriod() {
   }
 }
 
+// What a chart by month, four months or year covers: see chartWindow.
+const chartedPeriod = (period, granularity) => chartWindow(period, granularity,
+  { lastMonths: state.preset === '12m' ? 12 : 0 });
+
+// Said wherever a chart covers more days than the period chosen above it, or
+// its bars would look like they fail to add up to the totals.
+function wholePeriodsNote(span, period) {
+  if (span.from === period.from && span.to === period.to) return null;
+  return el('p', 'muted small chart-note', t('stats.wholePeriods', {
+    from: formatDate(span.from), to: formatDate(span.to),
+  }));
+}
+
+function appendIfAny(host, node) {
+  if (node) host.append(node);
+}
+
 // The equivalent window immediately before (calendar presets → previous year).
 function previousPeriod({ from, to }) {
   if (state.preset === 'ytd' || state.preset === 'prev') {
@@ -234,38 +250,7 @@ function previousPeriod({ from, to }) {
   return { from: addDays(prevEnd, -(days - 1)), to: prevEnd };
 }
 
-// --- flows ----------------------------------------------------------------------
-
-function buildFlows(transactions, invoices, contracts, userId) {
-  const flows = [];
-  for (const t of transactions) {
-    let cents = t.amount_cents;
-    if (userId) {
-      const share = (t.shares || []).find((s) => s.user_id === userId);
-      if (!share) continue;
-      cents = share.share_cents;
-    }
-    flows.push({
-      date: t.date, cents, kind: t.direction,
-      category: t.category, subcategory: t.subcategory,
-    });
-  }
-  for (const inv of invoices) {
-    if (!inv.payment_date) continue; // unpaid → dedicated widget only
-    if (userId && inv.user_id !== userId) continue;
-    flows.push({ date: inv.payment_date, cents: inv.amount_cents, kind: 'income' });
-  }
-  for (const c of contracts) {
-    if (userId && c.user_id !== userId) continue;
-    flows.push({ date: c.payment_date, cents: c.amount_cents, kind: 'income' });
-  }
-  return flows;
-}
-
-const sumBy = (flows, kind) =>
-  flows.filter((f) => f.kind === kind).reduce((s, f) => s + f.cents, 0);
-
-// --- riepilogo -------------------------------------------------------------------
+// --- summary -------------------------------------------------------------------
 
 function buildTiles(current, previous) {
   const income = sumBy(current, 'income');
@@ -352,33 +337,9 @@ function buildMonthlyTable(buckets) {
   return details;
 }
 
-// --- bucketing --------------------------------------------------------------------
-
-// bucketKey, bucketLabel and bucketKeysBetween live in js/buckets.js: the
-// portfolio plots its value on the same grid, and two copies of this
-// arithmetic would eventually disagree about which month a date belongs to.
-
-function bucketize(flows, period, granularity) {
-  const keys = bucketKeysBetween(period.from, period.to, granularity);
-  const multiYear = period.from.slice(0, 4) !== period.to.slice(0, 4);
-  const todayKey = bucketKey(todayIso(), granularity);
-  const map = new Map(keys.map((k) => [k, { income: 0, expense: 0 }]));
-  for (const f of flows) {
-    const bucket = map.get(bucketKey(f.date, granularity));
-    if (bucket) bucket[f.kind] += f.cents;
-  }
-  return keys.map((key) => ({
-    key,
-    label: bucketLabel(key, granularity, multiYear),
-    income: map.get(key).income,
-    expense: map.get(key).expense,
-    incomplete: key === todayKey,
-  }));
-}
-
 // --- analysis by category ---------------------------------------------------
 
-function buildCategoryCard(current, previous, taxonomy, catMeta, redraw) {
+function buildCategoryCard(current, previous, catMeta, redraw) {
   const card = el('div', 'card');
   card.append(segmented(
     [{ value: 'expense', label: t('stats.expenses') },
@@ -388,22 +349,12 @@ function buildCategoryCard(current, previous, taxonomy, catMeta, redraw) {
     'segmented-inout',
   ));
 
-  const P = palette();
-  const totals = new Map();
-  const subTotals = new Map();
-  const prevTotals = new Map();
-  for (const f of current) {
-    if (f.kind !== state.catKind || !f.category) continue;
-    totals.set(f.category, (totals.get(f.category) || 0) + f.cents);
-    const subKey = `${f.category}||${f.subcategory}`;
-    subTotals.set(subKey, (subTotals.get(subKey) || 0) + f.cents);
-  }
-  for (const f of previous) {
-    if (f.kind !== state.catKind || !f.category) continue;
-    prevTotals.set(f.category, (prevTotals.get(f.category) || 0) + f.cents);
-  }
-
-  const total = [...totals.values()].reduce((a, b) => a + b, 0);
+  // Grouped by what was recorded, not by the current list of categories: an
+  // entry whose category was renamed or deleted elsewhere still counts, and so
+  // do invoices and contracts, which have none.
+  const groups = byCategory(current, state.catKind);
+  const previousGroups = byCategory(previous, state.catKind);
+  const total = sumBy(current, state.catKind);
   if (!total) {
     const empty = el('div', 'empty-state');
     empty.innerHTML = '<div class="empty-icon" aria-hidden="true">📊</div>'
@@ -412,16 +363,16 @@ function buildCategoryCard(current, previous, taxonomy, catMeta, redraw) {
     return card;
   }
 
-  // Union of taxonomy and observed names: movements whose category was
-  // renamed or deleted still count (they'd silently vanish otherwise).
-  const categories = [...new Set([...Object.keys(taxonomy), ...totals.keys()])];
-  const sorted = categories
-    .map((c) => ({
-      name: c,
-      value: totals.get(c) || 0,
-      // fixed slot per category (sort_order-based) — color follows the entity
-      color: P.slots[(catMeta.get(c)?.slot ?? orphanSlot(c)) % P.slots.length],
-      fmtValue: formatMoney(totals.get(c) || 0),
+  const colorFor = groupColors(groups, catMeta);
+  const sorted = [...groups.values()]
+    .map((group) => ({
+      key: group.key,
+      name: groupName(group),
+      icon: GROUP_ICON[group.source] || catMeta.get(group.category)?.icon || '',
+      value: group.cents,
+      color: colorFor.get(group.key),
+      fmtValue: formatMoney(group.cents),
+      subcategories: group.subcategories,
     }))
     .filter((d) => d.value > 0)
     .sort((a, b) => b.value - a.value);
@@ -432,7 +383,7 @@ function buildCategoryCard(current, previous, taxonomy, catMeta, redraw) {
     sorted,
     t(state.catKind === 'expense' ? 'stats.expenses' : 'stats.income'),
     formatMoney(total),
-    (item) => toggleRow(item.name),
+    (item) => toggleRow(item.key),
   ));
   layout.append(donutHost);
 
@@ -445,31 +396,36 @@ function buildCategoryCard(current, previous, taxonomy, catMeta, redraw) {
     + `<th class="num">${escapeHtml(t('stats.col.delta'))}</th></tr></thead>`;
   const tbody = el('tbody');
 
-  const rowByName = new Map();
+  const rowByKey = new Map();
   for (const item of sorted) {
-    const tr = el('tr', 'expandable');
+    // Invoices and contracts have no subcategories to open.
+    const opens = item.subcategories.size > 0;
+    const tr = el('tr', opens ? 'expandable' : '');
     const pct = formatPercent(item.value / total);
-    const prev = prevTotals.get(item.name) || 0;
+    const prev = previousGroups.get(item.key)?.cents || 0;
     const deltaText = prev
       ? `${item.value >= prev ? '+' : '−'}`
         + formatPercent(Math.abs((item.value - prev) / prev))
       : t('common.emptyValue');
+    const label = `<span class="legend-swatch" aria-hidden="true"></span>`
+      + `${escapeHtml(item.icon)} ${escapeHtml(item.name)}`;
     tr.innerHTML =
-      `<td><button type="button" class="row-toggle" aria-expanded="false">` +
-      `<span class="legend-swatch" aria-hidden="true"></span>` +
-      `${escapeHtml(catMeta.get(item.name)?.icon || '')} ${escapeHtml(item.name)}</button></td>` +
+      `<td>${opens
+        ? `<button type="button" class="row-toggle" aria-expanded="false">${label}</button>`
+        : `<span class="row-toggle-static">${label}</span>`}</td>` +
       `<td class="num">${item.fmtValue}</td><td class="num">${pct}</td>` +
       `<td class="num muted">${deltaText}</td>`;
     tbody.append(tr);
     // Set here rather than as a style= attribute in the markup above, so the
     // page's CSP can refuse inline styles outright.
     tr.querySelector('.legend-swatch').style.background = item.color;
+    if (!opens) continue;
     const btn = tr.querySelector('.row-toggle');
-    rowByName.set(item.name, { tr, btn, expanded: false, subRows: [] });
-    btn.addEventListener('click', () => toggleRow(item.name));
+    rowByKey.set(item.key, { item, tr, btn, expanded: false, subRows: [] });
+    btn.addEventListener('click', () => toggleRow(item.key));
     // whole-row tap still works, without double-firing on the button itself
     tr.addEventListener('click', (e) => {
-      if (!e.target.closest('.row-toggle')) toggleRow(item.name);
+      if (!e.target.closest('.row-toggle')) toggleRow(item.key);
     });
   }
   table.append(tbody);
@@ -477,8 +433,8 @@ function buildCategoryCard(current, previous, taxonomy, catMeta, redraw) {
   layout.append(scroll);
   card.append(layout);
 
-  function toggleRow(name) {
-    const entry = rowByName.get(name);
+  function toggleRow(key) {
+    const entry = rowByKey.get(key);
     if (!entry) return;
     if (entry.expanded) {
       entry.subRows.forEach((r) => r.remove());
@@ -487,14 +443,8 @@ function buildCategoryCard(current, previous, taxonomy, catMeta, redraw) {
       entry.btn.setAttribute('aria-expanded', 'false');
       return;
     }
-    // taxonomy subs ∪ observed subs, so renamed/deleted ones keep showing
-    const subNames = new Set(taxonomy[name] || []);
-    for (const key of subTotals.keys()) {
-      const [cat, subName] = key.split('||');
-      if (cat === name) subNames.add(subName);
-    }
-    const subs = [...subNames]
-      .map((s) => ({ name: s, value: subTotals.get(`${name}||${s}`) || 0 }))
+    const subs = [...entry.item.subcategories]
+      .map(([name, value]) => ({ name, value }))
       .filter((s) => s.value > 0)
       .sort((a, b) => b.value - a.value);
     for (const sub of subs.reverse()) {
@@ -514,23 +464,47 @@ function buildCategoryCard(current, previous, taxonomy, catMeta, redraw) {
   return card;
 }
 
-// --- andamento nel tempo --------------------------------------------------------------
+// Invoices and contracts go by the names and icons they have in Movements.
+const GROUP_ICON = { invoice: '🧾', contract: '📄' };
+const groupName = ({ source, category }) => (
+  source === 'invoice' ? t('movements.tab.invoices')
+    : source === 'contract' ? t('movements.tab.contracts') : category);
+
+// Colour follows the category: its slot comes from the category's own position,
+// never from its rank here. Invoices and contracts have no slot of their own,
+// so they take ones that nothing else in this chart is using.
+function groupColors(groups, catMeta) {
+  const P = palette();
+  const colors = new Map();
+  const used = new Set();
+  for (const { key, source, category } of groups.values()) {
+    if (source !== 'transaction') continue;
+    const slot = (catMeta.get(category)?.slot ?? orphanSlot(category))
+      % P.slots.length;
+    used.add(slot);
+    colors.set(key, P.slots[slot]);
+  }
+  const free = P.slots.filter((_, slot) => !used.has(slot)).reverse();
+  for (const source of ['invoice', 'contract']) {
+    colors.set(source, free.shift() || P.context);
+  }
+  return colors;
+}
+
+// --- trend over time ----------------------------------------------------------------
 
 function buildTrendCard(flows, period, taxonomy, catMeta, redraw) {
   const card = el('div', 'card');
-  const expenses = flows.filter((f) =>
-    f.kind === 'expense' && f.date >= period.from && f.date <= period.to);
+  const span = chartedPeriod(period, state.granularity);
+  const expenses = flowsBetween(flows, span)
+    .filter((f) => f.kind === 'expense');
 
   // default: top 3 categories by spend
   if (state.trendSeries === null) {
-    const totals = new Map();
-    for (const f of expenses) {
-      totals.set(f.category, (totals.get(f.category) || 0) + f.cents);
-    }
-    state.trendSeries = [...totals.entries()]
-      .sort((a, b) => b[1] - a[1])
+    state.trendSeries = [...byCategory(expenses, 'expense').values()]
+      .sort((a, b) => b.cents - a.cents)
       .slice(0, 3)
-      .map(([c]) => c);
+      .map((group) => group.category);
   }
   for (const key of state.trendSeries) {
     if (!slotBySeries.has(key)) assignSlot(key);
@@ -578,21 +552,12 @@ function buildTrendCard(flows, period, taxonomy, catMeta, redraw) {
   chipRow.append(addChip);
   card.append(chipRow);
 
-  const keys = bucketKeysBetween(period.from, period.to, state.granularity);
-  const multiYear = period.from.slice(0, 4) !== period.to.slice(0, 4);
-  const labels = keys.map((k) => bucketLabel(k, state.granularity, multiYear));
-  const todayKey = bucketKey(todayIso(), state.granularity);
-  const incompleteLast = keys[keys.length - 1] === todayKey;
-
-  const seriesValues = (filter) => {
-    const map = new Map(keys.map((k) => [k, 0]));
-    for (const f of expenses) {
-      if (!filter(f)) continue;
-      const key = bucketKey(f.date, state.granularity);
-      if (map.has(key)) map.set(key, map.get(key) + f.cents);
-    }
-    return keys.map((k) => map.get(k));
-  };
+  const seriesBuckets = (filter) =>
+    bucketize(expenses.filter(filter), span, state.granularity);
+  const seriesValues = (filter) => seriesBuckets(filter).map((b) => b.expense);
+  const buckets = seriesBuckets(() => true);
+  const labels = buckets.map((b) => b.label);
+  const incompleteLast = buckets[buckets.length - 1].incomplete;
 
   const seriesList = state.trendSeries.map((key) => {
     const [category, subcategory] = key.split('||');
@@ -614,7 +579,7 @@ function buildTrendCard(flows, period, taxonomy, catMeta, redraw) {
     });
   }
 
-  if (!seriesList.length || keys.length < 2) {
+  if (!seriesList.length || buckets.length < 2) {
     const empty = el('div', 'empty-state');
     empty.innerHTML = '<div class="empty-icon" aria-hidden="true">📈</div>'
       + escapeHtml(t('stats.pickSeries'));
@@ -622,6 +587,7 @@ function buildTrendCard(flows, period, taxonomy, catMeta, redraw) {
     return card;
   }
 
+  appendIfAny(card, wholePeriodsNote(span, period));
   const scroll = el('div', 'chart-scroll');
   scroll.append(multiLine(labels, seriesList, FMT));
   card.append(scroll);
@@ -678,7 +644,7 @@ function openSeriesSheet(taxonomy, catMeta, redraw) {
   const content = el('div');
   const MAX = 6;
   content.append(Object.assign(el('p', 'muted small'), {
-    textContent: `Seleziona fino a ${MAX} serie (categorie o sottocategorie).`,
+    textContent: t('stats.seriesHint', { max: MAX }),
   }));
   const selected = new Set(state.trendSeries);
   const boxes = [];

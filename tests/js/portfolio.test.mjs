@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 
 const {
   buildPositions, portfolioTotals, allocationByClass, valueSeries,
-  assetClassSlot, ASSET_CLASSES, ONE_UNIT,
+  assetClassSlot, ASSET_CLASSES, ONE_UNIT, findOversell,
 } = await import('../../webapp/js/portfolio.js');
 const { parseQuantity, parseUnitPrice } = await import('../../webapp/js/units.js');
 
@@ -356,6 +356,208 @@ test('an account that has returned more than it was given goes below zero', () =
   assert.equal(p.netContributedCents, -20000);
 });
 
+// --- what goes through the asset, and what does not -----------------------
+
+const account = (over = {}) => asset({
+  asset_class: 'cash', quantity_tracked: 0, ...over,
+});
+const house = (over = {}) => asset({
+  asset_class: 'property', quantity_tracked: 0, ...over,
+});
+
+test('a fee taken from an account costs what it cost, once', () => {
+  // 1000.00 paid in, 10.00 charged by the bank: the balance is 990.00. The
+  // balance already says so, and counting the charge again would make it 20.00.
+  const p = only([account()], [
+    op({ kind: 'buy', amount_cents: 100000 }),
+    op({ kind: 'fee', date: '2026-02-01', amount_cents: 1000 }),
+  ], [price('2026-06-01', '990')]);
+  assert.equal(p.chargesCents, 1000);
+  assert.equal(p.unrealizedCents, 0);
+  assert.equal(p.totalReturnCents, -1000);
+  assert.equal(p.netContributedCents, 100000);
+});
+
+test('the rent of a house is income, and its charges are a cost', () => {
+  // Neither passes through the house: it is worth 200000.00 before and after.
+  const p = only([house()], [
+    op({ kind: 'buy', amount_cents: 20000000 }),
+    op({ kind: 'dividend', date: '2026-02-01', amount_cents: 90000 }),
+    op({ kind: 'fee', date: '2026-03-01', amount_cents: 25000 }),
+  ], [price('2026-06-01', '200000')]);
+  assert.equal(p.valueCents, 20000000);
+  assert.equal(p.costBasisCents, 20000000);
+  assert.equal(p.unrealizedCents, 0);
+  assert.equal(p.totalReturnCents, 90000 - 25000);
+});
+
+test('money paid in after the last valuation is not a loss', () => {
+  // Valued at 5000.00 on 1 June, then 1000.00 in and 200.00 out: 5800.00,
+  // until somebody types what the bank says.
+  const p = only([account()], [
+    op({ kind: 'buy', amount_cents: 500000 }),
+    op({ kind: 'buy', date: '2026-06-10', amount_cents: 100000 }),
+    op({ kind: 'sell', date: '2026-06-12', amount_cents: 20000 }),
+  ], [price('2026-06-01', '5000')]);
+  assert.equal(p.valueCents, 580000);
+  assert.equal(p.totalReturnCents, 0);
+  // The price is still the old one, and still says its age.
+  assert.equal(p.priceDate, '2026-06-01');
+  assert.equal(p.stale, true);
+});
+
+test('a valuation is the close of its day: it includes what happened then', () => {
+  const p = only([account()], [
+    op({ kind: 'buy', amount_cents: 500000 }),
+    op({ kind: 'buy', date: '2026-06-01', amount_cents: 100000 }),
+  ], [price('2026-06-01', '6000')]);
+  assert.equal(p.valueCents, 600000);
+  assert.equal(p.totalReturnCents, 0);
+});
+
+test('interest and fees after the last valuation move the balance too', () => {
+  const p = only([account()], [
+    op({ kind: 'buy', amount_cents: 500000 }),
+    op({ kind: 'dividend', date: '2026-06-10', amount_cents: 3000 }),
+    op({ kind: 'fee', date: '2026-06-11', amount_cents: 1000 }),
+  ], [price('2026-06-01', '5000')]);
+  assert.equal(p.valueCents, 502000);
+  assert.equal(p.totalReturnCents, 2000);
+});
+
+test('something only ever valued has gained nothing yet', () => {
+  // A house that was already there when the household started keeping count.
+  // Nobody said what it cost, so its first value is where it starts.
+  const first = only([house()], [], [price('2026-01-01', '250000')]);
+  assert.equal(first.valueCents, 25000000);
+  assert.equal(first.totalReturnCents, 0);
+  assert.equal(first.costBasisCents, 25000000);
+
+  // From there on it gains and loses like anything else.
+  const later = only([house()], [],
+    [price('2026-01-01', '250000'), price('2026-06-01', '260000')]);
+  assert.equal(later.totalReturnCents, 1000000);
+
+  // Paying more into an account that started that way adds to it.
+  const topped = only([account()], [
+    op({ kind: 'buy', date: '2026-06-05', amount_cents: 100000 }),
+  ], [price('2026-01-01', '5000'), price('2026-06-20', '6100')]);
+  assert.equal(topped.netContributedCents, 600000);
+  assert.equal(topped.totalReturnCents, 10000);
+});
+
+test('an account emptied and valued at nothing is over, gain and all', () => {
+  // 4900.00 in, 5010.00 out: it made 110.00, and there is nothing left in it.
+  const p = only([account({ closed: 1 })], [
+    op({ kind: 'buy', amount_cents: 490000 }),
+    op({ kind: 'sell', date: '2026-06-10', amount_cents: 501000 }),
+  ], [price('2026-06-01', '5000'), price('2026-06-10', '0')]);
+  assert.equal(p.held, false);
+  assert.equal(p.valueCents, 0);
+  assert.equal(p.costBasisCents, 0);
+  assert.equal(p.unrealizedCents, 0);
+  assert.equal(p.realizedCents, 11000);
+  assert.equal(p.totalReturnCents, 11000);
+
+  const totals = portfolioTotals([p]);
+  assert.equal(totals.openCount, 0);
+  assert.equal(totals.valueCents, 0);
+  assert.equal(totals.costBasisCents, 0);
+  assert.equal(totals.totalReturnCents, 11000);
+});
+
+test('taking out more than the last valuation leaves nothing, not a debt', () => {
+  // The bank paid 10.00 more than the last value typed in: that is interest
+  // nobody recorded, not an account worth minus 10.00.
+  const p = only([account()], [
+    op({ kind: 'buy', amount_cents: 490000 }),
+    op({ kind: 'sell', date: '2026-06-10', amount_cents: 501000 }),
+  ], [price('2026-06-01', '5000')]);
+  assert.equal(p.valueCents, 0);
+  assert.equal(p.held, false);
+  assert.equal(p.totalReturnCents, 11000);
+});
+
+// --- sales bigger than the holding -----------------------------------------
+
+test('units that were never bought are not sold at a profit', () => {
+  // 5 units for 500.00, "9" sold for 900.00. The 4 nobody had bring in
+  // nothing: 5 units went for their share, 500.00, which breaks even.
+  const p = only([asset()], [
+    op({ quantity_micro: parseQuantity('5'), amount_cents: 50000 }),
+    op({ kind: 'sell', date: '2026-02-01', quantity_micro: parseQuantity('9'),
+      amount_cents: 90000 }),
+  ], []);
+  assert.equal(p.realizedCents, 0);
+  assert.equal(p.netContributedCents, 0);
+  assert.equal(p.oversoldMicro, parseQuantity('4'));
+  assert.equal(portfolioTotals([p]).oversoldCount, 1);
+});
+
+test('a sale is checked against what was held on its own date', () => {
+  const rows = [
+    op({ id: 'b1', date: '2026-01-10', quantity_micro: parseQuantity('5') }),
+    op({ id: 'b2', date: '2026-03-10', quantity_micro: parseQuantity('5') }),
+  ];
+  const sale = (date, quantity, over = {}) => op({ id: 's', kind: 'sell', date,
+    quantity_micro: parseQuantity(quantity), ...over });
+
+  assert.equal(findOversell([...rows, sale('2026-04-01', '10')]), null);
+  // Ten today, but only five in February.
+  const early = findOversell([...rows, sale('2026-02-01', '6')]);
+  assert.equal(early.op.id, 's');
+  assert.equal(early.heldMicro, parseQuantity('5'));
+  // Five in February is fine by itself, and leaves the sale in April short:
+  // the operation named is the one that no longer holds.
+  const later = findOversell([...rows, sale('2026-02-01', '5'),
+    op({ id: 's2', kind: 'sell', date: '2026-04-01',
+      quantity_micro: parseQuantity('8') })]);
+  assert.equal(later.op.id, 's2');
+  assert.equal(later.heldMicro, parseQuantity('5'));
+});
+
+// --- the return, as a percentage -------------------------------------------
+
+test('selling most of a holding does not multiply its return', () => {
+  // 1000.00 in; 900.00 of it sold for 1080.00; the rest is worth 100.00. The
+  // gain is 180.00 on 1000.00: 18%, not 180% of the 100.00 still invested.
+  const p = only([asset()], [
+    op({ quantity_micro: parseQuantity('100'), amount_cents: 100000 }),
+    op({ kind: 'sell', date: '2026-02-01', quantity_micro: parseQuantity('90'),
+      amount_cents: 108000 }),
+  ], [price('2026-06-29', '10')]);
+  const totals = portfolioTotals([p]);
+  assert.equal(totals.totalReturnCents, 18000);
+  assert.equal(totals.peakContributedCents, 100000);
+  assert.equal(totals.returnRatio, 0.18);
+});
+
+test('moving the same money to another fund does not dilute the return', () => {
+  // 1000.00 becomes 1100.00, all of it goes into a second fund, which reaches
+  // 1210.00. The household put in 1000.00 and has 210.00 more.
+  const positions = buildPositions(
+    [asset({ id: 'a1' }), asset({ id: 'a2' })],
+    [
+      op({ date: '2026-01-10', quantity_micro: parseQuantity('10'),
+        amount_cents: 100000 }),
+      op({ kind: 'sell', date: '2026-02-10',
+        quantity_micro: parseQuantity('10'), amount_cents: 110000 }),
+      op({ asset_id: 'a2', date: '2026-02-10',
+        quantity_micro: parseQuantity('10'), amount_cents: 110000 }),
+    ],
+    [price('2026-06-29', '121', { id: 'a2:x', asset_id: 'a2' })],
+    { asOf: TODAY },
+  );
+  const totals = portfolioTotals(positions);
+  assert.equal(totals.totalReturnCents, 21000);
+  assert.equal(totals.peakContributedCents, 100000);
+  assert.equal(totals.returnRatio, 0.21);
+});
+
+test('with nothing paid in there is no percentage to show', () => {
+  assert.equal(portfolioTotals([]).returnRatio, null);
+});
+
 // --- filtering by person --------------------------------------------------
 
 test('a person sees their own assets, not the household ones', () => {
@@ -450,6 +652,25 @@ test('a bucket that has not finished is marked and valued as of today', () => {
   // June is the month TODAY falls in: its close has not arrived.
   assert.equal(series[1].incomplete, true);
   assert.equal(series[1].asOf, TODAY);
+});
+
+test('the gain over time ends at the gain in the summary', () => {
+  // One figure, one definition: dividends and charges are part of the gain in
+  // the summary, so they are part of it month by month as well.
+  const assets = [asset()];
+  const txs = [
+    op({ date: '2026-01-15', quantity_micro: parseQuantity('10'),
+      amount_cents: 100000 }),
+    op({ kind: 'dividend', date: '2026-03-10', amount_cents: 5000 }),
+    op({ kind: 'fee', date: '2026-05-10', amount_cents: 1000 }),
+  ];
+  const prices = [price('2026-01-31', '100'), price('2026-06-29', '110')];
+  const series = valueSeries(assets, txs, prices,
+    ['2026-01', '2026-03', '2026-06'], 'month', { asOf: TODAY });
+  const totals = portfolioTotals(
+    buildPositions(assets, txs, prices, { asOf: TODAY }));
+  assert.deepEqual(series.map((b) => b.totalReturnCents), [0, 5000, 14000]);
+  assert.equal(series[2].totalReturnCents, totals.totalReturnCents);
 });
 
 // --- colour ---------------------------------------------------------------

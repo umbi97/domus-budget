@@ -436,31 +436,42 @@ attiva qui:
 
 ```
 python server/manage.py quotes                               # mostra lo stato
-python server/manage.py quotes --enable --provider stooq     # titoli quotati
+python server/manage.py quotes --enable --provider yahoo     # azioni, ETF, fondi
 python server/manage.py quotes --enable --provider coingecko # cripto
 python server/manage.py quotes --disable
 ```
 
 Poi dai un ticker a un asset (nell'app: Investimenti → l'asset → Modifica asset
-→ Ticker) e comparirà un pulsante **Scarica prezzi**.
+→ Ticker) e comparirà un pulsante **Scarica prezzi**. Mostra quello che ha
+trovato, ogni prezzo con la sua valuta, e salva quelli che accetti.
 
 Da sapere prima di attivarlo:
 
 - **È questa macchina a chiedere, non i telefoni.** Il fornitore vede
-  l'indirizzo di questo server e i simboli richiesti. Non vede quantità,
-  importi, né altro del bilancio: nessun dato del bilancio viene inviato.
+  l'indirizzo di questo server, i simboli richiesti e, per CoinGecko, la valuta
+  in cui quotarli. Non vede quantità, importi, né altro del bilancio.
 - **Quello che riporta è un prezzo normale**, salvato con la data di oggi, che
   puoi modificare o cancellare come un prezzo scritto a mano. Niente dipende dal
   fatto che il fornitore resti raggiungibile, o esista.
-- **I simboli si scrivono come li scrive il fornitore.** Stooq vuole `vwce.de`,
-  `aapl.us`, `^spx`; CoinGecko vuole id come `bitcoin`, non i ticker. Un simbolo
-  che non conosce torna semplicemente senza prezzo.
-- **I prezzi sono nella valuta in cui il fornitore quota**, e DOMUS non converte
-  nulla. A CoinGecko vengono chiesti in euro. Se tieni il bilancio in un'altra
-  valuta, inserisci i prezzi delle cripto a mano invece di accettare euro in
-  silenzio.
+- **I simboli si scrivono come li scrive il fornitore.** Yahoo vuole la borsa
+  dopo il ticker: `VWCE.DE` per Xetra, `VWCE.MI` per Milano, `VOD.L` per Londra,
+  e il solo `AAPL` per New York. CoinGecko vuole id come `bitcoin`, non i ticker.
+  Un simbolo che non conosce torna semplicemente senza prezzo.
+- **Non viene convertito niente.** Yahoo quota ogni titolo nella valuta della sua
+  borsa, e DOMUS non salva un prezzo in una valuta diversa dalla tua. Se il
+  bilancio è in euro, usa il ticker di una borsa che quota in euro. CoinGecko
+  quota nella valuta impostata nell'app.
+- **Yahoo non lo offre come servizio.** È l'indirizzo da cui leggono le sue
+  pagine, non un'API pubblica: può cambiare o smettere di rispondere senza
+  preavviso, e le condizioni d'uso sono quelle di Yahoo: leggile prima di farci
+  affidamento.
 - Nessuno dei due fornitori richiede un account o una chiave API, e nessuna
   chiave viene memorizzata da nessuna parte.
+- **Usavi Stooq?** Non risponde più ai programmi, quindi è stato tolto. Se
+  l'avevi attivato, i prezzi non vengono scaricati finché non scegli un altro
+  fornitore con il comando qui sopra. Quasi tutti i suoi simboli europei
+  funzionano senza modifiche (`vwce.de`); quelli americani perdono la
+  desinenza (`aapl.us` diventa `AAPL`).
 
 ## Se qualcosa non funziona
 

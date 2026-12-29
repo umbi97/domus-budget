@@ -623,6 +623,8 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* When the line says what to do about the row, all of it has to be readable. */
+.row-sub-full { white-space: normal; overflow-wrap: anywhere; }
 .row-amount {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -793,6 +795,14 @@ body {
   cursor: pointer;
   text-align: left;
 }
+/* A category row with nothing to open: the same line, not a button. */
+.row-toggle-static {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Which days a chart covers, between its title and the chart. */
+.chart-note { margin: 0 0 10px; }
 .row-toggle:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

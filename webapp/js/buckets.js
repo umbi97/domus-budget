@@ -47,6 +47,17 @@ export function bucketKeysBetween(from, to, granularity) {
   return keys;
 }
 
+// The first calendar day a bucket covers.
+export function bucketStartDate(key, granularity) {
+  if (granularity === 'year') return `${key}-01-01`;
+  if (granularity === 'quad') {
+    const [year, q] = key.split('-Q');
+    const month = Number(q) * 4 - 3;   // January, May, September
+    return `${year}-${String(month).padStart(2, '0')}-01`;
+  }
+  return `${key}-01`;
+}
+
 // The last calendar day a bucket covers. A holding is worth what it was worth
 // at the close of the period, so the value series is sampled here.
 export function bucketEndDate(key, granularity) {
