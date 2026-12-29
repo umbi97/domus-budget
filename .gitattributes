@@ -1,0 +1,10 @@
+# One line ending in the repository and in every working copy, whatever the
+# machine's core.autocrlf says. The tools in tools/ read these files as text,
+# and a checkout that differs from CI's is a check that passes in one place and
+# fails in the other.
+* text=auto eol=lf
+
+# cmd.exe misreads a batch file with bare LF line endings.
+*.bat text eol=crlf
+
+*.png binary
