@@ -178,9 +178,10 @@ export async function setActiveBudget(key) {
   location.reload();
 }
 
-// Drops a budget and everything it owns from this device.
+// Drops a budget and everything it owns from this device. The one that is open
+// stays open, unless it is the one that goes.
 export async function removeBudget(key) {
-  const { db } = await context();
+  const { db, key: open } = await context();
   await new Promise((resolve, reject) => {
     const tx = db.transaction([...TABLES, 'meta', 'budgets'], 'readwrite');
     tx.oncomplete = resolve;
@@ -203,11 +204,9 @@ export async function removeBudget(key) {
     };
     tx.objectStore('budgets').delete(key);
   });
-  const remaining = await listBudgets();
+  const next = key === open ? (await listBudgets())[0]?.key : open;
   await requestToPromise(
-    (await store('meta', 'readwrite')).put({
-      key: 'active_budget', value: remaining[0] ? remaining[0].key : null,
-    }),
+    (await store('meta', 'readwrite')).put({ key: 'active_budget', value: next ?? null }),
   );
 }
 

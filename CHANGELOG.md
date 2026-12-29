@@ -45,6 +45,8 @@ one at a time: 1.0.0 and 1.1.0 sync with the same server.
 
 - A sale of more units than were held was accepted if another sale of the same
   asset already had that problem.
+- On a device with three budgets or more, removing one that was not open could
+  open another the next time.
 - Text that was too pale to read easily, on buttons and in the smaller notes.
 - A price entered for a day that already has one says what it replaces.
 - A phone just added to a budget says that it is fetching it, instead of asking
