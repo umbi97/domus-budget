@@ -9,10 +9,15 @@
 
 import {
   TABLES, pendingChanges, unsettledCounts, mergeRemote, clearPending,
-  markConflict, getMeta, advanceCursor, knownGeneration, meetGeneration,
-  deviceId, activeBudget, updateBudget,
+  markConflict, getMeta, setMeta, advanceCursor, knownGeneration,
+  meetGeneration, deviceId, activeBudget, updateBudget,
 } from './db.js';
 import { debounce } from './util.js';
+
+// How this app writes a row, and which of the ways the server knows it wants an
+// answer in: 2 files entries by the id of their category. A server from before
+// version 1.2 says nothing about it, and that is 1. See server/sync.py.
+const FORMAT = 2;
 
 export const syncEvents = new EventTarget();
 
@@ -78,6 +83,7 @@ async function syncOnce() {
       device_id: await deviceId(),
       last_seq: cursor,
       generation: await knownGeneration(),
+      format: FORMAT,
       changes,
     };
     const response = await fetch(new URL('/api/sync', budget.base_url), {
@@ -126,6 +132,18 @@ async function syncOnce() {
         askedAgain = true;
       }
       cursor = 0;
+    }
+
+    // The rows on this device are as a server wrote them that has been updated
+    // since, without the ids it gives them now. They are all needed once more:
+    // unless this reply is already all of them, the next one will be.
+    const format = Math.min(result.format ?? 1, FORMAT);
+    if (format !== await getMeta('format', 1)) {
+      if (cursor > 0) {
+        await setMeta('last_seq', 0);
+        askedAgain = true;
+      }
+      await setMeta('format', format);
     }
 
     let applied = 0;

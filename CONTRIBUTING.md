@@ -80,9 +80,9 @@ No user-visible string is written inline. Everything goes through `t()` from
 - Dates, numbers, percentages and money come from the helpers in
   `app/src/core/util.js`, which are built from the active locale. No hardcoded
   locale, no hardcoded currency symbol, no `.replace('.', ',')`.
-- Category names are **data, not labels**: they are typed by users and stored
-  inside every entry. They are never translated. Only the starting set is
-  localised, in `app/public/taxonomy/<lang>.json`, and only at budget creation.
+- Category names are **data, not labels**: they are typed by users. They are
+  never translated. Only the starting set is localised, in
+  `app/public/taxonomy/<lang>.json`, and only at budget creation.
 
 `node tools/check-i18n.mjs` verifies that every catalogue carries the same keys
 as English, that plural entries agree, and that no text is written directly in
@@ -113,6 +113,12 @@ the code.
   every read by the active budget. Its `putLocal` refuses writes on a read-only
   budget: that guard, not the buttons a screen leaves out, is what makes the
   role real.
+- **An entry says its category by id.** The names on it are a copy, there for
+  apps from before 1.2 and for when the category is gone. Whatever renames a
+  category changes that one row: the server brings the copies up to date without
+  giving the entries a new time, so it never wins over somebody's correction.
+  `server/filing.py` and `app/src/core/categories.js` apply the same rule, and
+  `tests/filing-cases.json` tests both. Change all three together.
 - **How it looks is written down** in [DESIGN.md](DESIGN.md), with the reasons.
   Colours, sizes and spaces come from `app/src/styles/tokens.css`, in both themes;
   a value written into a component is one the other theme does not know about.

@@ -111,6 +111,9 @@ class SyncRequest(BaseModel):
     # Which copy of the data last_seq is about; empty from a device that has
     # never been told, absent from an app too old to know. See db.generation.
     generation: str | None = Field(default=None, max_length=64)
+    # How the rows below are written; 1 from an app that does not say. See
+    # sync.FORMAT.
+    format: int = Field(default=1, ge=1)
     changes: list = Field(default_factory=list)
 
 
@@ -213,7 +216,8 @@ def sync(request: SyncRequest, authorization: str = Header(None)) -> dict:
         # fail the whole sync.
         upgrade_schema(conn)
         return handle_sync(conn, request.last_seq, request.changes,
-                           session["role"], request.generation)
+                           session["role"], request.generation,
+                           request.format)
     except NewerDatabase as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     finally:

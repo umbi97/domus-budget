@@ -175,7 +175,7 @@ export default [
     title: 'Categories',
     blocks: [
       { type: 'p', text: 'Your budget starts with a set of categories and subcategories. They are yours to change: rename, reorder, add and remove them in Settings.' },
-      { type: 'note', text: 'Renaming a category also rewrites the entries already recorded under it, and the templates of any repetitions, so your history stays consistent. A category still in use cannot be deleted — move those entries elsewhere first.' },
+      { type: 'note', text: 'A category or a subcategory you rename takes its new name on every entry already recorded under it, and on any repetitions. Whatever others correct in the meantime is kept. A category still in use cannot be deleted — move those entries elsewhere first.' },
       { type: 'p', text: 'Category changes apply to the whole household, not just your device.' },
     ],
   },
@@ -187,7 +187,7 @@ export default [
       { type: 'p', text: 'The appearance is light or dark. Left as it comes, it follows the device.' },
       { type: 'p', text: 'The language also decides how dates and numbers are written, and how the amount field reads what you type.' },
       { type: 'note', text: 'Changing the currency changes only how amounts are displayed. Nothing is converted — the numbers already recorded stay exactly as they are.' },
-      { type: 'p', text: 'Category names are not translated, because they are data rather than labels: they were typed by someone in your household and are stored inside every entry. Rename them yourself if you would rather have them in another language.' },
+      { type: 'p', text: 'Category names are not translated, because they are data rather than labels: they were typed by someone in your household. Rename them yourself if you would rather have them in another language.' },
     ],
   },
   {

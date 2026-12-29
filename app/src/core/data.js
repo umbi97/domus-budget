@@ -47,7 +47,8 @@ export async function descriptionsForSubject(subject, query) {
 // Category/subcategory of the most recent movement sharing the same
 // Subject+Description pair — the entry form uses it to fill both in advance.
 // Comparison is normalized (case and accents ignored), like the suggestions.
-// → { category, subcategory, date } | null
+// → the labels of that movement and its date, or null. They are as it was last
+// stored, so they still have to be placed: see placer in categories.js.
 export async function lastCategoryForPair(subject, description) {
   const wantedSubject = normalize(subject.trim());
   const wantedDescription = normalize(description.trim());
@@ -64,9 +65,9 @@ export async function lastCategoryForPair(subject, description) {
       || (row.date === best.date && (row.updated_at || '') > (best.updated_at || ''));
     if (newer) best = row;
   }
-  return best
-    ? { category: best.category, subcategory: best.subcategory, date: best.date }
-    : null;
+  if (!best) return null;
+  const { category_id, category, subcategory_id, subcategory, date } = best;
+  return { category_id, category, subcategory_id, subcategory, date };
 }
 
 export async function invoiceSubjectsForUser(userId, query) {

@@ -172,7 +172,7 @@ function Categories() {
       >
         <ul>
           {rows.map((row, index) => (
-            <li key={row.name} className="managed">
+            <li key={row.id ?? row.name} className="managed">
               <RowLine
                 glyph={<Glyph icon={row.icon} />}
                 title={row.name}

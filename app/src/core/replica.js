@@ -4,6 +4,7 @@
 // changes, a form saved or a sync that brought something, all of it is read
 // again and replaced at once, so two parts of a screen cannot disagree.
 
+import { placedRow, placer } from './categories.js';
 import { getLive } from './db.js';
 import { getCategoryRows } from './taxonomy.js';
 
@@ -21,13 +22,17 @@ export async function readReplica() {
     ...['users', 'transactions', 'invoices', 'contracts', 'recurrences', 'assets',
       'investment_transactions', 'valuations'].map(getLive),
   ]);
+  // By the categories as they are now: one may have been renamed on this device
+  // since the server last sent these.
+  const place = placer(categories);
+  const placed = (table, rows) => rows.map((row) => placedRow(table, row, place));
   return {
     categories,
     users: users.sort(bySeniority),
-    transactions,
+    transactions: placed('transactions', transactions),
     invoices,
     contracts,
-    recurrences,
+    recurrences: placed('recurrences', recurrences),
     assets: assets.sort((a, b) => a.sort_order - b.sort_order || bySeniority(a, b)),
     investment_transactions,
     valuations,

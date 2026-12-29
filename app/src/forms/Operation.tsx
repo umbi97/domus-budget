@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { placer } from '../core/categories.js'
 import { getMeta, setMeta } from '../core/db.js'
 import { formatAmountInput, parseAmount } from '../core/formula.js'
 import { t } from '../core/i18n.js'
@@ -12,7 +13,7 @@ import { kindLabel } from '../lib/labels'
 import { save, useReplica } from '../state/replica'
 import type { Operation, OperationKind } from '../state/types'
 import { AssetSheet } from './Asset'
-import { AmountInput, CategoryFields, DateInput, PeopleField } from './fields'
+import { AmountInput, CategoryFields, DateInput, PeopleField, useFiling } from './fields'
 import type { FormProps } from './types'
 import { useForm, type Check } from './useForm'
 
@@ -56,15 +57,13 @@ export function OperationForm({ existing, cents: typed, assetId: about, closing,
   // and one that has an entry is not offered a second: two devices editing the
   // two sides apart would fight, and the loser would be somebody's balance.
   const [inLedger, setInLedger] = useState(false)
-  const [category, setCategory] = useState('')
-  const [subcategory, setSubcategory] = useState('')
+  const [{ category, subcategory }, file] = useFiling()
   const [people, setPeople] = useState(() => users.map((user) => user.id))
   useEffect(() => {
-    getMeta(CASH_CATEGORY).then((last) => {
+    getMeta(CASH_CATEGORY).then((saved) => {
+      const last = saved && placer(categories)(saved)
       const row = categories.find((one) => one.name === last?.category)
-      if (!row) return
-      setCategory(row.name)
-      if (row.subcategories.includes(last.subcategory)) setSubcategory(last.subcategory)
+      if (row) file(row.name, row.subcategories.includes(last.subcategory) ? last.subcategory : '')
     })
     // Only what to start from: once, whatever the categories do afterwards.
   }, [])
@@ -140,7 +139,9 @@ export function OperationForm({ existing, cents: typed, assetId: about, closing,
           shares: splitEqually(cents!, people),
         })
         values.linked_transaction_id = entry.id
-        await setMeta(CASH_CATEGORY, { category, subcategory })
+        await setMeta(CASH_CATEGORY, {
+          category_id: entry.category_id, category, subcategory_id: entry.subcategory_id, subcategory,
+        })
       }
       await save('investment_transactions', values, existing)
     }
@@ -237,10 +238,7 @@ export function OperationForm({ existing, cents: typed, assetId: about, closing,
                 category={category}
                 subcategory={subcategory}
                 errors={errors}
-                onChange={(nextCategory, nextSubcategory) => {
-                  setCategory(nextCategory)
-                  setSubcategory(nextSubcategory)
-                }}
+                onChange={file}
               />
               <PeopleField
                 label={t('add.person')}

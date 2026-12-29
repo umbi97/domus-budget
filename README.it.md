@@ -161,13 +161,13 @@ Poi:
 - **La lingua** è una preferenza del dispositivo, salvata in locale. Cambia
   l'interfaccia e il modo in cui vengono scritte date e numeri; la valuta è
   un'impostazione separata, e cambiarla non converte niente. I nomi delle
-  categorie sono dati, non etichette — li scrive qualcuno della famiglia e sono
-  memorizzati dentro ogni voce — quindi non vengono mai tradotti. I bilanci
+  categorie sono dati, non etichette — li scrive qualcuno della famiglia —
+  quindi non vengono mai tradotti. I bilanci
   nuovi partono dalla lingua scelta al momento della creazione.
 
 ```
-server/    FastAPI + SQLite (main.py, db.py, sync.py, registry.py, backup.py,
-           quotes.py, manage.py)
+server/    FastAPI + SQLite (main.py, db.py, sync.py, filing.py, registry.py,
+           backup.py, quotes.py, manage.py)
 app/       l'app: TypeScript e React sopra un motore in JavaScript puro
 webapp/    l'app come la distribuisce il server, costruita da app/
 tools/     controlli di coerenza, si lanciano con node

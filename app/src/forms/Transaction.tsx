@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { placer } from '../core/categories.js'
 import { descriptionsForSubject, lastCategoryForPair, transactionSubjects } from '../core/data.js'
 import { formatAmountInput, parseAmount } from '../core/formula.js'
 import { t } from '../core/i18n.js'
@@ -6,7 +7,7 @@ import { formatMoney, splitEqually, todayIso } from '../core/util.js'
 import { Button, Field, Segmented } from '../components/ui'
 import { save, useReplica } from '../state/replica'
 import type { Direction, Transaction } from '../state/types'
-import { AmountInput, CategoryFields, DateInput, PeopleField, Suggested } from './fields'
+import { AmountInput, CategoryFields, DateInput, PeopleField, Suggested, useFiling } from './fields'
 import { endsAfter, ONCE, RepeatFields, startRepeating } from './Repeat'
 import type { FormProps } from './types'
 import { useForm } from './useForm'
@@ -21,8 +22,7 @@ FormProps<Transaction> & { direction?: Direction }) {
   const [date, setDate] = useState(existing?.date ?? todayIso())
   const [subject, setSubject] = useState(existing?.subject ?? '')
   const [description, setDescription] = useState(existing?.description ?? '')
-  const [category, setCategory] = useState(existing?.category ?? '')
-  const [subcategory, setSubcategory] = useState(existing?.subcategory ?? '')
+  const [{ category, subcategory }, file] = useFiling(existing)
   const [suggested, setSuggested] = useState(false)
   // The whole household is the common case.
   const [people, setPeople] = useState(
@@ -41,18 +41,16 @@ FormProps<Transaction> & { direction?: Direction }) {
     const turn = lookup.current
     const match = await lastCategoryForPair(forSubject, forDescription)
     if (turn !== lookup.current) return
-    const row = match && categories.find((one) => one.name === match.category)
+    const last = match && placer(categories)(match)
+    const row = last && categories.find((one) => one.name === last.category)
     setSuggested(!!row)
-    if (!row) return
-    setCategory(row.name)
-    setSubcategory(row.subcategories.includes(match.subcategory) ? match.subcategory : '')
+    if (row) file(row.name, row.subcategories.includes(last.subcategory) ? last.subcategory : '')
   }
   const choose = (nextCategory: string, nextSubcategory: string) => {
     // Chosen by hand: a lookup still on its way must not undo it.
     lookup.current += 1
     setSuggested(false)
-    setCategory(nextCategory)
-    setSubcategory(nextSubcategory)
+    file(nextCategory, nextSubcategory)
   }
 
   const submit = () => once(async () => {
