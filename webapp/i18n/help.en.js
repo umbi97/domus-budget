@@ -196,8 +196,9 @@ export default [
     id: 'backup',
     title: 'Keeping your data safe',
     blocks: [
-      { type: 'p', text: 'The real database is the file on the machine hosting the budget. Copy it somewhere else from time to time — that is the backup that matters.' },
-      { type: 'p', text: 'From Settings you can also export the active budget as a JSON file, as a portable second copy or to feed the numbers into something else.' },
+      { type: 'p', text: 'The backup that matters is made on the machine hosting the budget, by whoever looks after it, with the command python manage.py backup. It writes one file, to be kept on another disk. The installation guide explains how to make one every week by itself.' },
+      { type: 'p', text: 'When a backup is put back, open the app once on every device. Each one compares what it has with what came back, and sends what is missing: entries made after the backup are lost only if no device has them.' },
+      { type: 'p', text: 'From Settings you can also export the active budget as a JSON file, to use the numbers in something else. DOMUS cannot read that file back in.' },
       { type: 'note', text: 'Nothing here ever leaves your household. There is no cloud, no account and no third party: the only machine your data reaches is the one you chose to run the server on.' },
     ],
   },

@@ -45,7 +45,9 @@ export class PairError extends Error {
   }
 }
 
-async function requestPairing(baseUrl, code, deviceName) {
+// Trades a code for a token. What it opens is in the answer, and nothing is
+// stored yet: see attachPaired for why somebody may have to look at it first.
+export async function requestPairing(baseUrl, code, deviceName = '') {
   const base = normalizeBaseUrl(baseUrl);
   if (!base) {
     throw new PairError('address', t('pairing.invalidAddress'));
@@ -96,13 +98,25 @@ export async function pairBudget(baseUrl, code, deviceName = '') {
   return addBudget(await requestPairing(baseUrl, code, deviceName));
 }
 
+// Whether a code opens some other budget than the one this replica is of. Names
+// say nothing: two households can both have a "Home".
+export function opensAnother(budget, paired) {
+  return !!budget.remote_uid && budget.remote_uid !== paired.remote_uid;
+}
+
 // Gives a code to a budget this device already holds data for: the replica
 // inherited from before access codes existed, or one whose code was revoked.
 // Updating in place keeps that replica — and anything still pending in it.
-export async function attachCode(budget, baseUrl, code, deviceName = '') {
-  const paired = await requestPairing(baseUrl, code, deviceName);
+//
+// From there on, whatever this device has and the server does not is sent to it.
+// That is what fills a new, empty budget after the old one was lost, and what
+// would pour one household's entries into another's if the code is for that one.
+// So with opensAnother, ask first.
+export async function attachPaired(budget, paired) {
   return updateBudget(budget.key, { ...paired, revoked: false });
 }
+
+export { addBudget as addPaired };
 
 // Re-checks the stored token at boot: how a device notices that its code was
 // revoked, or that its role changed, without waiting for a write to fail.

@@ -196,8 +196,9 @@ export default [
     id: 'backup',
     title: 'Mettere al sicuro i dati',
     blocks: [
-      { type: 'p', text: 'Il database vero è il file sulla macchina che ospita il bilancio. Copialo altrove ogni tanto: quello è il backup che conta.' },
-      { type: 'p', text: 'Da Impostazioni puoi anche esportare il bilancio attivo come file JSON, come seconda copia trasportabile o per portare i numeri altrove.' },
+      { type: 'p', text: 'Il backup che conta si fa sulla macchina che ospita il bilancio, e lo fa chi se ne occupa, con il comando python manage.py backup. Scrive un solo file, da tenere su un altro disco. La guida all’installazione spiega come farne uno ogni settimana in automatico.' },
+      { type: 'p', text: 'Quando si ripristina un backup, apri l’app una volta su ogni dispositivo. Ognuno confronta quello che ha con quello che è tornato, e invia ciò che manca: i movimenti registrati dopo il backup si perdono solo se nessun dispositivo li ha.' },
+      { type: 'p', text: 'Da Impostazioni puoi anche esportare il bilancio attivo in un file JSON, per usare i numeri altrove. DOMUS non può rileggere quel file.' },
       { type: 'note', text: 'Qui dentro non esce mai niente da casa tua. Non c’è cloud, non c’è account, non c’è nessun terzo: l’unica macchina che i tuoi dati raggiungono è quella su cui hai scelto di far girare il server.' },
     ],
   },

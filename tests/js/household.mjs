@@ -12,7 +12,8 @@
 //
 // The server here only stands in for server/sync.py, whose own rules are tested
 // in tests/python. What it reproduces is the merge: newest (updated_at,
-// device_id) wins, and a device whose edit lost is sent the row that won.
+// device_id) wins, a device whose edit lost is sent the row that won, and one
+// that knew another generation of the file is sent everything.
 
 import './setup.mjs';
 import { registerHooks } from 'node:module';
@@ -49,10 +50,11 @@ const reply = (body, status = 200) => ({
   ok: status < 400, status, json: async () => structuredClone(body),
 });
 
-export function newServer() {
+export function newServer(fileName = 'g') {
   const host = `server-${servers.size + 1}.test`;
-  const rows = new Map();
+  let rows = new Map();
   let seq = 0;
+  let generation = `${fileName}1`;
 
   const server = {
     url: `http://${host}`,
@@ -65,6 +67,17 @@ export function newServer() {
     refuse: () => null,
 
     row: (table, id) => rows.get(`${table}/${id}`)?.row,
+
+    // What manage.py does. A backup is a copy of the file, and putting it back
+    // starts a new generation.
+    backup: () => ({ rows: new Map(rows), seq }),
+    restore(copy) {
+      rows = new Map(copy.rows);
+      seq = copy.seq;
+      generation = `${generation}+`;
+    },
+    // Before 1.0 a server neither read nor sent a generation.
+    speaksOfGenerations: true,
 
     // A version that reached the server from somewhere else.
     store(table, row) {
@@ -90,10 +103,13 @@ export function newServer() {
         server.store(table, row);
         return { ...result, status: 'applied' };
       });
+      const told = server.speaksOfGenerations ? { generation } : {};
+      const since = told.generation && request.generation !== generation
+        ? 0 : request.last_seq;
       const changes = [...rows].filter(([key, entry]) => (
-        entry.row.server_seq > request.last_seq || outdated.has(key)
+        entry.row.server_seq > since || outdated.has(key)
       )).map(([, entry]) => entry);
-      return reply({ new_seq: seq, results, changes });
+      return reply({ new_seq: seq, ...told, results, changes });
     },
   };
   servers.set(host, server);
@@ -103,6 +119,7 @@ export function newServer() {
 export async function newDevice(server, name, { role = 'editor' } = {}) {
   const profile = new FakeIndexedDB();
   const device = {
+    profile,
     // Closes the app and opens it again: same database, everything else new.
     async reopen() {
       pages += 1;

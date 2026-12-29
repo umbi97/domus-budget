@@ -169,9 +169,15 @@ async function boot() {
   placeChrome();
 
   let refusedCount = 0;
+  let revoked = !!budget.revoked;
   syncEvents.addEventListener('state', (e) => {
     refusedCount = e.detail.refused;
     updateSyncPill(e.detail);
+    // Settings has the way back in, and was drawn before anybody knew.
+    if (e.detail.state === 'revoked' && !revoked) {
+      revoked = true;
+      refresh();
+    }
   });
   // sync applies batches in bursts: one redraw per burst, not per event.
   // Materialize first: a recurrence pulled from another device may be due.

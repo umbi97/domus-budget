@@ -302,6 +302,13 @@ export default {
   'budgets.revokedIntro': 'L’accesso di questo dispositivo è stato revocato. Inserisci un codice valido per riprendere la sincronizzazione: i dati già presenti qui restano al loro posto.',
   'budgets.noCodeIntro': 'Questo bilancio è già su questo dispositivo ma non ha ancora un codice di accesso. Inseriscilo per riprendere a sincronizzare: i dati già presenti qui restano al loro posto.',
 
+  'budgets.another.title': 'È un bilancio diverso',
+  'budgets.another.body': 'Il codice apre “{other}”. Quello che c’è su questo dispositivo è “{name}”, che non è lo stesso bilancio, anche se i nomi coincidono.',
+  'budgets.another.add': 'Aggiungilo come bilancio a parte',
+  'budgets.another.addHint': '“{name}” resta su questo dispositivo com’è, e puoi passare dall’uno all’altro.',
+  'budgets.another.fill': 'Copiaci dentro i dati di questo dispositivo',
+  'budgets.another.fillHint': 'Solo se il server ha perso “{name}” e questo bilancio nuovo è stato creato per prenderne il posto. Tutto quello che c’è su questo dispositivo ci finisce dentro, per chiunque lo usi.',
+
   'budgets.switcherTitle': 'Bilanci',
   'budgets.codeRequired': 'codice richiesto',
   'budgets.accessRevoked': 'accesso revocato',
@@ -433,7 +440,7 @@ export default {
   'settings.sync.info': 'Dispositivo: {device} · Ultima sequenza ricevuta: {seq}. I dati vengono sincronizzati automaticamente quando il server del bilancio è raggiungibile.',
   'settings.sync.now': 'Sincronizza ora',
   'settings.backup.title': 'Backup',
-  'settings.backup.body': 'Scarica una copia del bilancio attivo in formato JSON. Il database vero è il file SQLite sulla macchina che ospita il bilancio: fanne una copia periodica.',
+  'settings.backup.body': 'Scarica il bilancio attivo in un file JSON, per usare i numeri altrove. DOMUS non può rileggerlo: il backup che si può ripristinare si fa sulla macchina che ospita il bilancio, con python manage.py backup.',
   'settings.backup.export': 'Esporta dati (JSON)',
   'settings.backup.filename': 'bilancio-backup',
 
