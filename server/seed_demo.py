@@ -102,6 +102,9 @@ def build_changes(months: int, lang: str, rng: random.Random) -> list:
     day = start
     n = 0
     while day <= today:
+        # Entered on the day they are dated, as in a budget somebody has kept:
+        # the app lists what was recorded today.
+        entered = {**meta, "created_at": f"{day.isoformat()}T06:00:00Z"}
         # One salary each, on the 27th.
         if day.day == 27:
             for user in users:
@@ -116,7 +119,7 @@ def build_changes(months: int, lang: str, rng: random.Random) -> list:
                     "category": salary_cat,
                     "subcategory": salary_sub,
                     "shares": [{"user_id": user["id"], "share_cents": amount}],
-                    **meta,
+                    **entered,
                 }})
 
         # Rent on the 1st, then a handful of everyday expenses per day.
@@ -147,7 +150,7 @@ def build_changes(months: int, lang: str, rng: random.Random) -> list:
                 "category": category,
                 "subcategory": subcategory,
                 "shares": shares,
-                **meta,
+                **entered,
             }})
         day += timedelta(days=1)
 

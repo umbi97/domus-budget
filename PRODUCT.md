@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-The interface is React 19 + Vite + TypeScript + Tailwind v4, with CSS-variable design tokens,
+The interface is React 19 + Vite + TypeScript, styled with CSS and CSS-variable design tokens,
 over an engine in plain JavaScript that keeps a full copy of the budget on the device and
 syncs it. The server is FastAPI + SQLite. DOMUS is self-hosted, so the interface ships
 already built, as static files that each household's own instance serves: nobody needs Node

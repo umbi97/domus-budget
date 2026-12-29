@@ -1,10 +1,11 @@
 # Contributing
 
-There is no build step, no bundler, and no frontend dependencies. Edit a file
-under `webapp/`, reload, and that is the whole loop. The server is Python with
-FastAPI and SQLite; `pip install -r server/requirements.txt` is the only setup.
+DOMUS is two programs. The server, in `server/`, is Python with FastAPI and
+SQLite. The app, in `app/`, is TypeScript and React over an engine in plain
+JavaScript, and is built into `webapp/`, which is what the server gives out.
 
 ```
+pip install -r server/requirements.txt
 python server/seed_demo.py          # a budget full of invented data
 cd server && python -m uvicorn main:app --host 0.0.0.0 --port 8321
 ```
@@ -12,15 +13,26 @@ cd server && python -m uvicorn main:app --host 0.0.0.0 --port 8321
 `seed_demo.py` prints an access code. Use that rather than your own budget:
 nothing personal should ever end up in a screenshot or an issue.
 
-**Develop against `http://localhost:8321`, not the machine's LAN address.**
-`localhost` is a secure context and a bare `http://192.168.…` is not, so the
-service worker only registers on the former — on the LAN address there is no
-offline shell to test, and no cache to get wrong.
+To change the app, leave the server running and in another terminal:
+
+```
+cd app
+npm install
+npm run dev        # the app at http://localhost:5173, redrawn as you save
+npm run build      # the types are checked, and webapp/ is written again
+```
+
+At `localhost:5173` the app asks for the address of a server: give it
+`localhost:8321`. **What only exists in the build is tried at
+`http://localhost:8321`**: the service worker, the content security policy and
+opening the app offline. Not at the machine's LAN address: `localhost` is a
+secure context and a bare `http://192.168.…` is not, so there is no service
+worker there to try.
 
 You will also want:
 
-- **Node 22.15 or later** — for the consistency checks and the JavaScript tests.
-  Nothing is installed; they use only what ships with Node.
+- **Node 22.15 or later** — for the build, the consistency checks and the
+  JavaScript tests.
 - **`pytest` and `httpx`** — for the Python tests: `pip install pytest httpx`.
   They stay out of `server/requirements.txt`, which is what a *user* installs.
 - **Pillow**, only if you need to regenerate the icons with
@@ -30,41 +42,47 @@ Code is not the only way to help: a bug report with clear steps is worth as
 much, and if you would rather [buy a coffee](https://buymeacoffee.com/umbymoscaq),
 that works too.
 
-## The one rule
+## The build
 
-**Any change under `webapp/` must bump `CACHE` in `webapp/sw.js`, and any new
-file must be added to `SHELL`.**
+**Never edit `webapp/`. Change `app/`, run `npm run build`, and commit the two
+together.**
 
-This is not a convention, it is how the app avoids breaking. The service worker
-caches the shell as a *set*, filled atomically, and never refreshes one file at
-a time — because the shell is a graph of ES modules, and a cache holding a new
-module next to an old one does not degrade gracefully. It fails to link, and
-nothing runs at all. A changed file that keeps the old `CACHE` name simply
-never reaches devices.
+`webapp/` is committed because a household runs DOMUS with Python alone: nobody
+should need Node to keep a budget. CI builds it again and stops if the result
+differs, on Linux and on Windows.
 
-`node tools/check-shell.mjs` verifies `SHELL` against what is on disk, and
-`node tools/check-version.mjs origin/dev` that `CACHE` moved if anything in
-`webapp/` did. If somebody else's change was merged first with the same new name,
-take the next one. Both run in CI. Run them before opening a pull request.
+The build also writes `webapp/sw.js`, the service worker, from `app/build/sw.js`.
+It caches the app as a *set*, filled atomically, and never refreshes one file at
+a time: a new page beside an old script would not run at all. `SHELL` is the list
+of what was built, and `CACHE` is named after its contents, so that a phone finds
+out there is something new. `node tools/check-shell.mjs` and `node
+tools/check-version.mjs origin/dev` verify both.
+
+If two branches changed the app, merge `app/` and build again; there is nothing
+to merge in `webapp/` by hand.
+
+**A dependency has to earn its place.** Whatever is added is downloaded by every
+phone and trusted with a household's accounts. There are two that ship, React and
+the typefaces, and their licences are written to `webapp/licences.txt`.
 
 ## Text and translations
 
 No user-visible string is written inline. Everything goes through `t()` from
-`webapp/js/i18n.js`, with the text in `webapp/i18n/en.js` and
-`webapp/i18n/it.js`. English is the reference catalogue.
+`app/src/core/i18n.js`, with the text in `app/src/i18n/en.js` and
+`app/src/i18n/it.js`. English is the reference catalogue.
 
 - Catalogue entries are **plain text, never markup**. Where a string needs a
-  link or emphasis, compose the nodes in the view. This is what makes it
+  link or emphasis, compose the elements on the screen. This is what makes it
   impossible for a translation to introduce HTML.
 - Anything that varies with a number uses a plural entry
   (`{ one: …, other: … }`) and a `count` parameter, selected with
   `Intl.PluralRules`. Never write `item${n === 1 ? '' : 's'}`.
 - Dates, numbers, percentages and money come from the helpers in
-  `webapp/js/util.js`, which are built from the active locale. No hardcoded
+  `app/src/core/util.js`, which are built from the active locale. No hardcoded
   locale, no hardcoded currency symbol, no `.replace('.', ',')`.
 - Category names are **data, not labels**: they are typed by users and stored
   inside every entry. They are never translated. Only the starting set is
-  localised, in `webapp/taxonomy/<lang>.json`, and only at budget creation.
+  localised, in `app/public/taxonomy/<lang>.json`, and only at budget creation.
 
 `node tools/check-i18n.mjs` verifies that every catalogue carries the same keys
 as English, that plural entries agree, and that no text is written directly in
@@ -72,15 +90,15 @@ the code.
 
 ### Adding a language
 
-1. Copy `webapp/i18n/en.js` to `webapp/i18n/<code>.js` and translate the
+1. Copy `app/src/i18n/en.js` to `app/src/i18n/<code>.js` and translate the
    values.
-2. Copy `webapp/i18n/help.en.js` likewise, keeping the section `id`s identical.
-3. Optionally add `webapp/taxonomy/<code>.json` for a starting category set;
+2. Copy `app/src/i18n/help.en.js` likewise, keeping the section `id`s identical.
+3. Optionally add `app/public/taxonomy/<code>.json` for a starting category set;
    the server picks it up automatically.
 4. Register the language in `LANGUAGES` and `CATALOGUES` in
-   `webapp/js/i18n.js`, and in `LOADERS` in `webapp/js/views/help.js`.
-5. Add every new file to `SHELL` and bump `CACHE`.
-6. Run the checks in `tools/`.
+   `app/src/core/i18n.js`, in `LOADERS` in `app/src/screens/Help.tsx`, and in the
+   first lines of `app/public/boot.js`.
+5. Build, and run the checks in `tools/`.
 
 ## Conventions
 
@@ -91,9 +109,13 @@ the code.
 - The app has **no privileged surface**. Creating budgets and issuing or
   revoking codes lives only in `server/manage.py`. Please keep it that way — it
   is the reason nothing on a phone can give a budget away.
-- `webapp/js/db.js` is the single point of IndexedDB access, and partitions
+- `app/src/core/db.js` is the single point of IndexedDB access, and partitions
   every read by the active budget. Its `putLocal` refuses writes on a read-only
-  budget: that guard, not view-level gating, is what makes the role real.
+  budget: that guard, not the buttons a screen leaves out, is what makes the
+  role real.
+- **How it looks is written down** in [DESIGN.md](DESIGN.md), with the reasons.
+  Colours, sizes and spaces come from `app/src/styles/tokens.css`, in both themes;
+  a value written into a component is one the other theme does not know about.
 
 ## Testing
 
@@ -115,14 +137,14 @@ accepts. They are not a substitute for opening the app — **anything touching t
 interface still has to be driven in a real browser against a demo budget**, in
 both languages.
 
-**Money arithmetic goes in a module with no DOM in it.** `formula.js`,
-`units.js`, `portfolio.js` and `flows.js` are that shape on purpose: they can be
-imported by `node --test`, and they are. A figure worked out inside a view is a
-figure nothing can check.
+**Whatever can be wrong goes in `app/src/core/`**, which has no interface in it:
+money, dates, filters, who may do what. The tests import it, and they do. A figure
+worked out inside a component is a figure nothing can check.
 
-**A screen is drawn through `draw()`** (`js/draw.js`), which hands the view a
-`redraw` to call. A view that empties its own container and fills it again will
-sooner or later show its contents twice, because two drawings can overlap.
+**A screen never reads the database.** It draws what `useReplica()` gives it, the
+whole budget in memory, and writes through `save` and `put` in
+`app/src/state/replica.ts`, which store the row, ask for a sync and show the
+result. That is what keeps two parts of a screen from disagreeing.
 
 If you change anything touching amounts, check both separator spellings by hand
 as well: `1,234.56` and `1.234,56` must produce the same stored value.
@@ -156,7 +178,7 @@ Test it with a file that has entries in it, from the version before: see
 the server. A row they cannot store must not be sent to them, as `NEW_IN_1_0` does
 in `server/sync.py`.
 
-On the device, `webapp/js/db.js` has a version of its own, `DB_VERSION`. A device
+On the device, `app/src/core/db.js` has a version of its own, `DB_VERSION`. A device
 that gains a table there has to ask the server for everything once more, which
 `forgetGenerations` sees to.
 
@@ -164,11 +186,10 @@ that gains a table there has to ask the server for everything once more, which
 
 1. Write what changed at the top of `CHANGELOG.md`, for the people who use it
    rather than for whoever wrote it, under a new version and date.
-2. Set the same version in `APP_VERSION`, in `webapp/js/config.js`, and bump
-   `CACHE`. `check-version` refuses a version that is not the changelog's.
+2. Set the same version in `APP_VERSION`, in `app/src/core/config.js`, and build.
+   `check-version` refuses a version that is not the changelog's.
 3. Merge `dev` into `main`, then tag that merge: `git tag -a v1.0.0 -m "1.0.0"`
    and `git push origin v1.0.0`.
 
-There are no tests for the views, and adding a DOM harness would mean adding
-the first frontend dependency this project has. That trade has not been worth
-making so far.
+There are no automatic tests for the screens. What they show comes from the engine,
+which has them; whether they show it well takes a pair of eyes.

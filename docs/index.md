@@ -18,8 +18,8 @@ household, with per-person shares. Available in English and Italian.
 
 <p align="center">
   <img src="{{ '/screenshots/add.png' | relative_url }}" alt="Recording a household expense offline in DOMUS" width="230">
-  <img src="{{ '/screenshots/movements.png' | relative_url }}" alt="The movements list — income and expenses by month" width="230">
-  <img src="{{ '/screenshots/stats.png' | relative_url }}" alt="Household spending statistics by category and per person" width="230">
+  <img src="{{ '/screenshots/movements.png' | relative_url }}" alt="The ledger — income and expenses, day by day, with their totals" width="230">
+  <img src="{{ '/screenshots/stats.png' | relative_url }}" alt="Household income and spending, by month and per person" width="230">
 </p>
 
 [Install it]({{ '/install/' | relative_url }}) ·
@@ -114,5 +114,5 @@ For a real installation — the server on a machine that stays on, the app on
 phones, and HTTPS so offline works — follow the
 [install guide]({{ '/install/' | relative_url }}).
 
-Free software under the MIT licence. Python + FastAPI on the server, plain
-JavaScript in the browser: no build step and two dependencies in total.
+Free software under the MIT licence. Python + FastAPI on the server, two
+dependencies in total, and an interface that comes ready to serve.
