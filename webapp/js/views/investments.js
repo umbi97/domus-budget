@@ -20,14 +20,14 @@ import {
   buildPositions, portfolioTotals, allocationByClass, valueSeries,
   assetClassSlot,
 } from '../portfolio.js';
-import { formatQuantity, formatUnitPrice } from '../units.js';
+import { formatQuantity, formatUnitPrice, formatUnitPriceInput } from '../units.js';
 import {
   formatMoney, formatDate, formatPercent, escapeHtml, todayIso, toast, nowIso,
 } from '../util.js';
-import { t, getLocale } from '../i18n.js';
+import { t, getLocale, getCurrency } from '../i18n.js';
 import {
   buildInvestmentForm, openAssetSheet, openValuationSheet, assetClassLabel,
-  kindLabel, isTracked, priceNote, valuationId,
+  kindLabel, isTracked, priceNote, saveValuation,
 } from './investment-form.js';
 
 const state = {
@@ -44,15 +44,11 @@ const FMT = {
   value: (cents) => formatMoney(cents),
 };
 
-export async function renderInvestments(container) {
+export async function renderInvestments(container, redraw) {
   const [assets, txs, valuations, users, editable] = await Promise.all([
     getLive('assets'), getLive('investment_transactions'),
     getLive('valuations'), getLive('users'), canEdit(),
   ]);
-  const redraw = () => {
-    container.innerHTML = '';
-    renderInvestments(container);
-  };
 
   if (!assets.length) {
     container.append(buildEmptyState(editable, redraw));
@@ -63,18 +59,22 @@ export async function renderInvestments(container) {
     { userId: state.userId });
   // A closed asset with nothing left in it is history: out of the list unless
   // asked for. A closed one still holding something stays visible regardless —
-  // hiding money because a flag was set would be the worse surprise.
+  // hiding money because a flag was set would be the worse surprise. Closing
+  // asks what came out of it (openClosingSheet), so that is an asset closed by
+  // an earlier version, or paid into since.
   const shown = positions.filter(
     (p) => state.showClosed || !p.asset.closed || p.held,
   );
-  const totals = portfolioTotals(shown);
+  // Every position, whatever the list is showing: what a closed fund earned was
+  // earned, and a total must not change because a box was ticked.
+  const totals = portfolioTotals(positions);
 
   container.append(buildControls(users, positions, redraw));
   container.append(buildTiles(totals));
   const note = buildHonestyNote(totals);
   if (note) container.append(note);
 
-  const allocation = allocationByClass(shown);
+  const allocation = allocationByClass(positions);
   if (allocation.length) {
     container.append(el('h2', 'section-title', t('investments.allocation')));
     container.append(buildAllocationCard(allocation, totals));
@@ -115,7 +115,7 @@ function buildEmptyState(editable, redraw) {
 
 function buildControls(users, positions, redraw) {
   const card = el('div', 'card');
-  const userSel = el('select', 'sort-select');
+  const userSel = el('select', 'input');
   for (const option of [{ id: '', name: t('stats.user.everyone') }]
     .concat(users)) {
     const node = el('option', '', option.name);
@@ -130,8 +130,7 @@ function buildControls(users, positions, redraw) {
   card.append(field(t('investments.owner.label'), userSel));
 
   // Only offered once there is something to reveal.
-  const closed = positions.filter((p) => p.asset.closed
-    && p.quantityMicro === 0);
+  const closed = positions.filter((p) => p.asset.closed && !p.held);
   if (closed.length) {
     const toggle = el('label', 'check-row');
     const box = el('input');
@@ -172,14 +171,16 @@ function tile(label, cents, kind, extra) {
   return box;
 }
 
-// Return over what was actually put in. Not annualised: that is a different
-// figure and claiming it here without the maths behind it would be a lie.
+// The gain as a percentage, with the amount it is a percentage of beside it:
+// without that, nobody could check it.
 function returnRatio(totals) {
-  const base = totals.costBasisCents || totals.netContributedCents;
-  if (!base) return null;
-  const ratio = totals.totalReturnCents / Math.abs(base);
+  const ratio = totals.returnRatio;
+  if (ratio === null) return null;
   const node = el('div', 'tile-delta');
-  node.textContent = formatPercent(ratio);
+  node.textContent = t('investments.gainRatio', {
+    percent: formatPercent(ratio),
+    amount: formatMoney(totals.peakContributedCents),
+  });
   node.classList.add(ratio > 0.0005 ? 'up' : ratio < -0.0005 ? 'down' : 'flat');
   return node;
 }
@@ -193,6 +194,9 @@ function buildHonestyNote(totals) {
   }
   if (totals.staleCount) {
     parts.push(t('investments.note.stale', { count: totals.staleCount }));
+  }
+  if (totals.oversoldCount) {
+    parts.push(t('investments.note.oversold', { count: totals.oversoldCount }));
   }
   if (!parts.length) return null;
   return Object.assign(el('p', 'muted small'), {
@@ -311,17 +315,22 @@ function buildPositionRow(position, editable, redraw) {
   value.textContent = formatMoney(position.valueCents);
   right.append(value);
 
-  if (position.priced && position.costBasisCents) {
+  // The same gain as in the summary, so that the list adds up to it. Without a
+  // price there is none to speak of, unless a sale or a dividend brought one.
+  if ((position.priced && position.held) || position.totalReturnCents) {
     const gain = el('div', 'row-gain');
-    gain.textContent = signed(position.unrealizedCents);
-    gain.classList.add(position.unrealizedCents >= 0 ? 'income' : 'expense');
+    gain.textContent = signed(position.totalReturnCents);
+    gain.classList.add(position.totalReturnCents >= 0 ? 'income' : 'expense');
     right.append(gain);
   }
-  if (!position.priced || position.stale) {
+  if (position.held && (!position.priced || position.stale)) {
     right.append(badge(priceNote(position),
       position.priced ? 'stale' : 'unpriced'));
   }
-  if (asset.closed && position.quantityMicro === 0) {
+  if (position.oversoldMicro) {
+    right.append(badge(t('investments.oversoldBadge'), 'unpriced'));
+  }
+  if (asset.closed) {
     right.append(badge(t('investments.closedBadge'), 'closed'));
   }
 
@@ -364,7 +373,7 @@ function openPositionSheet(position, redraw) {
   const actions = el('div', 'form-actions');
   const addOp = el('button', 'btn btn-primary', t('investments.newOperation'));
   addOp.type = 'button';
-  addOp.addEventListener('click', async () => {
+  addOp.addEventListener('click', () => {
     sheet.close();
     openOperationSheet(null, { assetId: asset.id }, redraw);
   });
@@ -408,8 +417,7 @@ function buildPositionFigures(position) {
     rows.push([t('investments.fees'),
       formatMoney(position.tradeFeesCents + position.chargesCents)]);
   }
-  rows.push([t('investments.totalReturn'),
-    signed(position.totalReturnCents)]);
+  rows.push([t('investments.gain'), signed(position.totalReturnCents)]);
 
   const host = el('div');
   for (const [label, value] of rows) {
@@ -419,9 +427,16 @@ function buildPositionFigures(position) {
       + `<strong>${escapeHtml(value)}</strong>`;
     host.append(strip);
   }
-  host.append(Object.assign(el('p', 'muted small'), {
-    textContent: priceNote(position),
-  }));
+  if (position.oversoldMicro) {
+    host.append(el('p', 'banner', t('investments.oversold', {
+      quantity: formatQuantity(position.oversoldMicro),
+    })));
+  }
+  if (position.held) {
+    host.append(Object.assign(el('p', 'muted small'), {
+      textContent: priceNote(position),
+    }));
+  }
   return host;
 }
 
@@ -482,7 +497,11 @@ function buildOperationsList(position, redraw, parentSheet) {
 }
 
 // Closing an asset keeps its history and takes it out of the active portfolio.
+// With something still in it, that means saying what came out of it first.
 // Deleting is offered only while it has nothing to lose.
+//
+// Every sheet on this screen redraws the page when it closes, so nothing in one
+// does it a second time.
 function buildAssetStateActions(position, redraw, sheet) {
   const { asset } = position;
   const host = el('div');
@@ -491,11 +510,16 @@ function buildAssetStateActions(position, redraw, sheet) {
   const closeBtn = el('button', 'btn btn-secondary btn-block',
     t(asset.closed ? 'investments.reopenAsset' : 'investments.closeAsset'));
   closeBtn.type = 'button';
-  closeBtn.addEventListener('click', async () => {
-    await saveAsset({ ...asset, closed: asset.closed ? 0 : 1 });
+  guardedSave(closeBtn, async () => {
+    if (!asset.closed && position.held) {
+      sheet.close();
+      openClosingSheet(position, redraw);
+      return;
+    }
+    if (asset.closed) await reopenAsset(asset);
+    else await saveAsset({ ...asset, closed: 1 });
     toast(t(asset.closed ? 'investments.reopened' : 'investments.closed'));
     sheet.close();
-    redraw();
   });
   host.append(closeBtn, Object.assign(el('p', 'muted small'), {
     textContent: t('investments.closeAsset.hint'),
@@ -512,11 +536,10 @@ function buildAssetStateActions(position, redraw, sheet) {
         { count: position.operations.length }),
     }));
   } else {
-    del.addEventListener('click', async () => {
+    guardedSave(del, async () => {
       await saveAsset({ ...asset, deleted: 1 });
       toast(t('investments.assetDeleted'));
       sheet.close();
-      redraw();
     });
     host.append(del);
   }
@@ -530,6 +553,53 @@ async function saveAsset(row) {
   requestSync();
 }
 
+// The last thing that happens to an asset: everything in it comes out. The same
+// form as any other withdrawal or sale, filled in with all that is left, so the
+// commission and the movement in the current account are offered here as well.
+async function openClosingSheet(position, redraw) {
+  const { asset } = position;
+  const content = el('div');
+  const sheet = openSheet(t('investments.closing.title', { name: asset.name }),
+    content, { onClose: redraw });
+  content.append(
+    el('p', 'muted small', t('investments.closing.body')),
+    await buildInvestmentForm(null, async (_message, { date }) => {
+      if (!position.tracked) await valueAtNothing(position, date);
+      await saveAsset({ ...asset, closed: 1 });
+      toast(t('investments.closed'));
+      sheet.close();
+    }, {
+      assetId: asset.id,
+      closing: {
+        quantityMicro: position.tracked ? position.quantityMicro : 0,
+        amountCents: position.valueCents,
+      },
+    }),
+  );
+}
+
+// An account has no units to run out of: what says that it is empty is a
+// valuation of zero. On the closing date, or on the date of the last price if
+// that is later, because the latest price is the one that counts.
+async function valueAtNothing({ asset, priceDate }, date) {
+  const day = priceDate && priceDate > date ? priceDate : date;
+  await saveValuation(asset.id, day, 0, 'manual');
+}
+
+// Undoes the zero that closing left behind, or an account reopened by mistake
+// would stay at nothing until somebody typed its value again.
+async function reopenAsset(asset) {
+  const last = (await getLive('valuations'))
+    .filter((v) => v.asset_id === asset.id)
+    .reduce((a, v) => (!a || v.date > a.date ? v : a), null);
+  if (!isTracked(asset) && last && last.unit_price_micro_cents === 0) {
+    await putLocal('valuations', {
+      ...last, deleted: 1, updated_at: nowIso(), device_id: await deviceId(),
+    });
+  }
+  await saveAsset({ ...asset, closed: 0 });
+}
+
 async function openOperationSheet(existing, options, redraw) {
   const content = el('div');
   const sheet = openSheet(
@@ -539,7 +609,6 @@ async function openOperationSheet(existing, options, redraw) {
   const form = await buildInvestmentForm(existing, () => {
     sheet.close();
     toast(t('investments.operationSaved'));
-    redraw();
   }, options);
   content.append(form);
   if (existing) content.append(buildDeleteOperation(existing, sheet, redraw));
@@ -572,10 +641,9 @@ function buildDeleteOperation(op, sheet, redraw) {
     requestSync();
   };
 
-  del.addEventListener('click', async () => {
+  guardedSave(del, async () => {
     await setDeleted(1);
     sheet.close();
-    redraw();
     toast(t(op.linked_transaction_id
       ? 'investments.operationAndMovementDeleted'
       : 'investments.operationDeleted'), 'ok', {
@@ -671,7 +739,7 @@ function buildTrendTable(series, seriesList) {
       + `<td class="num">${formatMoney(bucket.valueCents)}</td>`
       + `<td class="num">${formatMoney(bucket.netContributedCents)}</td>`
       + `<td class="num">${escapeHtml(
-        signed(bucket.valueCents - bucket.netContributedCents))}</td>`;
+        signed(bucket.totalReturnCents))}</td>`;
     tbody.append(tr);
   }
   table.append(tbody);
@@ -704,43 +772,87 @@ function buildFetchPrices(quotable, redraw) {
   const button = el('button', 'btn btn-ghost', t('investments.fetchPrices'));
   button.type = 'button';
   guardedSave(button, async () => {
-    let prices;
+    let quotes;
     try {
-      prices = await fetchQuotes(quotable.map((p) => p.asset.symbol.trim()));
+      quotes = await fetchQuotes(quotable.map((p) => p.asset.symbol.trim()));
     } catch (error) {
       toast(t(error.kind === DISABLED
         ? 'investments.fetchPrices.disabled'
         : 'investments.fetchPrices.unreachable'), 'err');
       return;
     }
-    const today = todayIso();
-    let written = 0;
-    for (const position of quotable) {
-      const micro = prices[position.asset.symbol.trim()];
-      if (micro == null) continue;
-      // Same deterministic id a hand-typed price gets, so fetching today after
-      // typing today replaces that price instead of adding a second one.
-      const id = valuationId(position.asset.id, today);
-      const found = await getById('valuations', id);
-      await putLocal('valuations', {
-        id,
-        created_at: found ? found.created_at : nowIso(),
-        updated_at: nowIso(),
-        deleted: 0,
-        asset_id: position.asset.id,
-        date: today,
-        unit_price_micro_cents: micro,
-        source: 'quotes',
-        device_id: await deviceId(),
-      });
-      written += 1;
-    }
-    requestSync();
-    const missed = quotable.length - written;
-    toast(missed
-      ? t('investments.fetchPrices.partial', { count: written, missed })
-      : t('investments.fetchPrices.done', { count: written }));
-    redraw();
+    openFetchedPrices(quotable, quotes, redraw);
   });
   return button;
+}
+
+/**
+ * What the provider answered, before any of it is written down.
+ *
+ * A price is only a number until somebody knows its currency. A share listed in
+ * New York is quoted in dollars, and saved as it comes it would be read as so
+ * many euro. So a price in another currency is shown and cannot be saved, and
+ * one whose currency nobody stated has to be ticked by hand.
+ */
+function openFetchedPrices(quotable, quotes, redraw) {
+  const content = el('div');
+  const chosen = new Map();   // asset id -> price
+  const save = el('button', 'btn btn-primary btn-block');
+  save.type = 'button';
+  const updateSave = () => {
+    save.disabled = chosen.size === 0;
+    save.textContent = t('investments.fetchPrices.save', { count: chosen.size });
+  };
+
+  for (const { asset } of quotable) {
+    const symbol = asset.symbol.trim();
+    const quote = quotes[symbol];
+    const foreign = !!quote?.currency && quote.currency !== getCurrency();
+    const usable = !!quote && !foreign;
+
+    const row = el('label', 'check-row');
+    const box = el('input');
+    box.type = 'checkbox';
+    box.disabled = !usable;
+    box.checked = usable && !!quote.currency;
+    const choose = () => {
+      if (box.checked) chosen.set(asset.id, quote.microCents);
+      else chosen.delete(asset.id);
+      updateSave();
+    };
+    box.addEventListener('change', choose);
+    if (box.checked) choose();
+
+    const text = el('div', 'row-main');
+    text.append(el('div', 'row-title', asset.name));
+    const say = (key, params) => text.append(
+      el('div', 'row-sub row-sub-full', t(`investments.fetchPrices.${key}`, params)));
+    if (!quote) say('none', { symbol });
+    else {
+      // Without a currency it is a bare number: writing the budget's symbol next
+      // to it would be saying the very thing nobody knows.
+      const price = quote.currency
+        ? formatUnitPrice(quote.microCents, quote.currency)
+        : formatUnitPriceInput(quote.microCents);
+      if (foreign) say('foreign', { price, currency: getCurrency() });
+      else if (!quote.currency) say('noCurrency', { price });
+      else say('found', { price, symbol });
+    }
+    row.append(box, text);
+    content.append(row);
+  }
+  updateSave();
+  save.style.marginTop = '14px';
+  content.append(save);
+
+  const sheet = openSheet(t('investments.fetchPrices.title'), content,
+    { onClose: redraw });
+  guardedSave(save, async () => {
+    const count = chosen.size;
+    for (const [assetId, microCents] of chosen) {
+      await saveValuation(assetId, todayIso(), microCents, 'quotes');
+    }
+    toast(t('investments.fetchPrices.done', { count }));
+    sheet.close();
+  });
 }

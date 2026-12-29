@@ -117,14 +117,16 @@ export function unitPriceMicroCents(netCents, quantityMicro) {
 const quantityFmt = new Intl.NumberFormat(getLocale(), {
   maximumFractionDigits: QUANTITY_DECIMALS,
 });
-const unitPriceFmt = new Intl.NumberFormat(getLocale(), {
+const unitPriceFmtIn = (currency) => new Intl.NumberFormat(getLocale(), {
   style: 'currency',
-  currency: getCurrency(),
+  currency,
   // More than the two decimals money gets elsewhere: a unit price of 0.0034 is
   // a real price, and rounding it to 0.00 on screen makes the app look broken.
+  // As many as a price can hold, or 0.00000285 would still read as 0.000003.
   minimumFractionDigits: 2,
-  maximumFractionDigits: 6,
+  maximumFractionDigits: PRICE_DECIMALS,
 });
+const unitPriceFmt = unitPriceFmtIn(getCurrency());
 
 // Display only, so dividing into a double is fine here — nothing reads these
 // back. The editable spellings below are the ones that have to be exact.
@@ -132,8 +134,11 @@ export function formatQuantity(micro) {
   return quantityFmt.format(Math.trunc(micro || 0) / 1e6);
 }
 
-export function formatUnitPrice(microCents) {
-  return unitPriceFmt.format(Math.trunc(microCents || 0) / 1e8);
+// `currency` is for a price that is not in the budget's own: one a provider has
+// just quoted, shown in the currency it was quoted in.
+export function formatUnitPrice(microCents, currency = null) {
+  const fmt = currency ? unitPriceFmtIn(currency) : unitPriceFmt;
+  return fmt.format(Math.trunc(microCents || 0) / 1e8);
 }
 
 // Scaled integer -> the string an input should be prefilled with, spelled the

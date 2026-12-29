@@ -8,20 +8,20 @@
 // would also close a cycle, since add.js has to reach the operation form.
 
 import {
-  getLive, putLocal, deviceId, rowMeta, getMeta, setMeta,
+  getLive, getById, putLocal, deviceId, rowMeta, getMeta, setMeta,
 } from '../db.js';
 import { requestSync } from '../sync.js';
 import { getTaxonomy, getCategoryMeta } from '../taxonomy.js';
 // The list of classes is domain data, not interface: it lives beside the
 // arithmetic that groups by it, and the palette order depends on it.
-import { ASSET_CLASSES } from '../portfolio.js';
+import { ASSET_CLASSES, findOversell } from '../portfolio.js';
 import {
   el, field, segmented, chipSelect, amountField, dateField, openSheet,
   validate, guardedSave,
 } from '../components.js';
 import {
   parseQuantity, parseUnitPrice, formatQuantityInput, formatUnitPriceInput,
-  formatUnitPrice, unitPriceMicroCents,
+  formatUnitPrice, formatQuantity, unitPriceMicroCents,
 } from '../units.js';
 import { formatAmountInput } from '../formula.js';
 import {
@@ -62,6 +62,11 @@ export async function liveAssets() {
  *
  * existing — the operation being edited, or null for a new one.
  * options.assetId — preselects an asset (the Investments screen knows which).
+ * options.closing — the form as the last step of closing that asset: a sale of
+ *   `quantityMicro` for `amountCents`, both prefilled, the asset and the kind
+ *   no longer a choice, and nothing at all a valid amount to have received.
+ *
+ * onSaved(message, { date }) — message is null when the caller has its own.
  */
 export async function buildInvestmentForm(existing, onSaved, options = {}) {
   const [assets, users, taxonomy, catMeta] = await Promise.all([
@@ -88,8 +93,9 @@ export async function buildInvestmentForm(existing, onSaved, options = {}) {
 
   const state = {
     assetId: existing?.asset_id || options.assetId || choosable[0].id,
-    kind: existing?.kind || 'buy',
+    kind: existing?.kind || (options.closing ? 'sell' : 'buy'),
   };
+  const { closing } = options;
   const assetById = new Map(assets.map((a) => [a.id, a]));
   const tracked = () => isTracked(assetById.get(state.assetId));
 
@@ -126,15 +132,19 @@ export async function buildInvestmentForm(existing, onSaved, options = {}) {
   quantity.type = 'text';
   quantity.inputMode = 'decimal';
   quantity.placeholder = t('invTx.quantityPlaceholder');
-  quantity.value = existing?.quantity_micro
-    ? formatQuantityInput(existing.quantity_micro) : '';
+  const startQuantity = closing?.quantityMicro || existing?.quantity_micro;
+  quantity.value = startQuantity ? formatQuantityInput(startQuantity) : '';
   const fQuantity = field(t('invTx.quantity'), quantity,
     t('invTx.quantityHint'));
 
+  const startAmount = closing ? closing.amountCents : existing?.amount_cents;
   const amount = amountField(
-    existing ? formatAmountInput(existing.amount_cents) : '',
+    startAmount == null ? '' : formatAmountInput(startAmount),
   );
-  const fAmount = field(t('invTx.amount'), amount, t('invTx.amountHint'));
+  const fAmount = closing
+    ? field(t('investments.closing.amount'), amount,
+      t('investments.closing.amountHint'))
+    : field(t('invTx.amount'), amount, t('invTx.amountHint'));
 
   const fees = amountField(
     existing?.fees_cents ? formatAmountInput(existing.fees_cents) : '',
@@ -178,10 +188,12 @@ export async function buildInvestmentForm(existing, onSaved, options = {}) {
   const cash = await buildCashLink(existing, users, taxonomy, catMeta);
 
   const save = el('button', 'btn btn-primary btn-block',
-    existing ? t('common.save') : t('common.add'));
+    closing ? t('investments.closeAsset')
+      : existing ? t('common.save') : t('common.add'));
   save.type = 'button';
 
-  card.append(fAsset, fKind, fDate, fQuantity, fAmount, preview, fFees, fNotes,
+  if (!closing) card.append(fAsset, fKind);
+  card.append(fDate, fQuantity, fAmount, preview, fFees, fNotes,
     cash.node, save);
   drawKinds();
   syncVisibility();
@@ -192,7 +204,8 @@ export async function buildInvestmentForm(existing, onSaved, options = {}) {
     const qty = parseQuantity(quantity.value);
     const ok = validate([
       [fDate, !!date.input.value, t('invTx.error.date')],
-      [fAmount, cents !== null && cents > 0, t('invTx.error.amount')],
+      [fAmount, cents !== null && (cents > 0 || (closing && cents === 0)),
+        t('invTx.error.amount')],
       [fQuantity, !needsQuantity || (qty !== null && qty > 0),
         t('invTx.error.quantity')],
       [fFees, !kindMovesUnits(state.kind) || fees.getCents() !== null
@@ -202,16 +215,7 @@ export async function buildInvestmentForm(existing, onSaved, options = {}) {
     if (!ok) return;
 
     const asset = assetById.get(state.assetId);
-    // Written first: the operation stores its id, and a movement whose
-    // operation failed to save is easier to notice than the other way round.
-    const linkedId = await cash.write({
-      date: date.input.value,
-      kind: state.kind,
-      amountCents: cents,
-      assetName: asset ? asset.name : '',
-    });
-
-    await putLocal('investment_transactions', {
+    const operation = {
       ...rowMeta(existing),
       asset_id: state.assetId,
       date: date.input.value,
@@ -220,14 +224,62 @@ export async function buildInvestmentForm(existing, onSaved, options = {}) {
       amount_cents: cents,
       fees_cents: kindMovesUnits(state.kind) ? (fees.getCents() || 0) : 0,
       notes: notes.value.trim(),
-      linked_transaction_id: linkedId,
+      linked_transaction_id: null,
       device_id: await deviceId(),
-    });
-    requestSync();
-    onSaved(existing ? t('investments.operationSaved') : undefined);
+    };
+
+    const oversell = await oversellCausedBy(operation, existing, assetById);
+    if (oversell) {
+      validate([[needsQuantity ? fQuantity : fKind, false, t(
+        oversell.op === operation
+          ? 'invTx.error.oversell' : 'invTx.error.oversellLater', {
+          held: formatQuantity(oversell.heldMicro),
+          date: formatDate(oversell.op.date),
+        },
+      )]]);
+      return;
+    }
+
+    // An account closed with nothing in it to take out: closing it is all there
+    // is to record. Units, instead, always need the sale that removes them.
+    if (cents > 0 || needsQuantity) {
+      // Written first: the operation stores its id, and a movement whose
+      // operation failed to save is easier to notice than the other way round.
+      operation.linked_transaction_id = cents > 0 ? await cash.write({
+        date: date.input.value,
+        kind: state.kind,
+        amountCents: cents,
+        assetName: asset ? asset.name : '',
+      }) : null;
+      await putLocal('investment_transactions', operation);
+      requestSync();
+    }
+    await onSaved(existing ? t('investments.operationSaved') : null,
+      { date: date.input.value });
   });
 
   return card;
+}
+
+// The sale that would no longer be covered if `operation` were saved, or null.
+//
+// Changing an operation can break a different one: a purchase made smaller, or
+// moved to another asset, leaves a later sale without its units. So both the
+// asset it goes to and the one it came from are looked at. Records that were
+// already oversold before are not held against an unrelated edit.
+async function oversellCausedBy(operation, existing, assetById) {
+  const others = (await getLive('investment_transactions'))
+    .filter((op) => op.id !== operation.id);
+  for (const assetId of new Set([operation.asset_id, existing?.asset_id])) {
+    if (!isTracked(assetById.get(assetId))) continue;
+    const kept = others.filter((op) => op.asset_id === assetId);
+    const before = findOversell(existing?.asset_id === assetId
+      ? [...kept, existing] : kept);
+    const after = findOversell(operation.asset_id === assetId
+      ? [...kept, operation] : kept);
+    if (after && (!before || after.op === operation)) return after;
+  }
+  return null;
 }
 
 // --- the optional cash movement -------------------------------------------
@@ -509,8 +561,28 @@ export async function openAssetSheet(asset, onSaved) {
 // One price per asset per day, and the id says so: `<asset_id>:<date>`. Two
 // devices recording the same day offline converge under last-write-wins rather
 // than colliding, which is why there is no conflict banner here.
-export function valuationId(assetId, date) {
+function valuationId(assetId, date) {
   return `${assetId}:${date}`;
+}
+
+// Not rowMeta: it mints a uuid for a row that does not exist yet, and the id of
+// a price is the asset and the day, always. So a second price for a day replaces
+// the first, however either of them got there.
+export async function saveValuation(assetId, date, microCents, source) {
+  const id = valuationId(assetId, date);
+  const found = await getById('valuations', id);
+  await putLocal('valuations', {
+    id,
+    created_at: found ? found.created_at : nowIso(),
+    updated_at: nowIso(),
+    deleted: 0,
+    asset_id: assetId,
+    date,
+    unit_price_micro_cents: microCents,
+    source,
+    device_id: await deviceId(),
+  });
+  requestSync();
 }
 
 export async function openValuationSheet(asset, onSaved) {
@@ -554,22 +626,7 @@ export async function openValuationSheet(asset, onSaved) {
       [fPrice, micro !== null, t('valuation.error.price')],
     ]);
     if (!ok) return;
-    // Not rowMeta: it mints a uuid for a row that does not exist yet, and the
-    // id of a price is the asset and the day, always.
-    const id = valuationId(asset.id, date.input.value);
-    const found = existingRows.find((v) => v.id === id);
-    await putLocal('valuations', {
-      id,
-      created_at: found ? found.created_at : nowIso(),
-      updated_at: nowIso(),
-      deleted: 0,
-      asset_id: asset.id,
-      date: date.input.value,
-      unit_price_micro_cents: micro,
-      source: 'manual',
-      device_id: await deviceId(),
-    });
-    requestSync();
+    await saveValuation(asset.id, date.input.value, micro, 'manual');
     toast(t('valuation.saved'));
     sheet.close();
     onSaved();

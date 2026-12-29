@@ -124,7 +124,9 @@ export function segmented(options, value, onChange, className = '') {
 // --- Chip select (single or multi) ------------------------------------------
 
 export function chipSelect({ options, multi = false, value, onChange }) {
-  const selected = new Set(multi ? value : value ? [value] : []);
+  // Null is "nothing chosen". An empty string is a choice like any other: the
+  // owner of an asset is '' when it belongs to the household.
+  const selected = new Set(multi ? value : value != null ? [value] : []);
   const wrap = el('div', 'chips');
   const sync = () => {
     wrap.querySelectorAll('.chip').forEach((c) => {

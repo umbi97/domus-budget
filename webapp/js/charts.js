@@ -95,13 +95,51 @@ function hoverable(node, htmlFn) {
 
 // --- scales ---------------------------------------------------------------------
 
-function niceMax(value) {
-  if (value <= 0) return 1;
-  const exp = 10 ** Math.floor(Math.log10(value));
-  for (const m of [1, 2, 2.5, 5, 10]) {
-    if (value <= m * exp) return m * exp;
+/**
+ * The lines of a value axis: round numbers, zero always among them, reaching
+ * past the highest value and — when something is negative — past the lowest.
+ *
+ * At most five steps. A month spent beyond its income is the one a household
+ * needs to see, so the space under zero is made whenever there is something to
+ * put in it, and only then.
+ */
+export function axisTicks(values) {
+  const max = Math.max(0, ...values);
+  const min = Math.min(0, ...values);
+  if (max === min) return [0, 1];   // nothing but zeros: any scale will do
+  const power = 10 ** Math.floor(Math.log10((max - min) / 5));
+  for (const m of [1, 2, 2.5, 5, 10, 20]) {
+    const step = m * power;
+    const above = Math.ceil(max / step);
+    const below = Math.ceil(-min / step);
+    if (above + below <= 5) {
+      return Array.from({ length: above + below + 1 },
+        (_, i) => (i - below) * step);
+    }
   }
-  return 10 * exp;
+  return [min, 0, max];   // not reached: 20 steps always cover five
+}
+
+// Draws the grid with its labels, and returns the scale it was drawn to.
+function valueAxis(svg, values, { W, m, plotH }, P, fmt) {
+  const ticks = axisTicks(values);
+  const low = ticks[0];
+  const high = ticks[ticks.length - 1];
+  const y = (v) => m.top + ((high - v) / (high - low)) * plotH;
+  for (const value of ticks) {
+    const gy = y(value);
+    svg.append(svgEl('line', {
+      x1: m.left, x2: W - m.right, y1: gy, y2: gy,
+      stroke: value === 0 ? P.axis : P.grid, 'stroke-width': 1,
+    }));
+    const label = svgEl('text', {
+      x: m.left - 8, y: gy + 4, 'text-anchor': 'end',
+      'font-size': 11, fill: P.muted,
+    });
+    label.textContent = fmt.axis(value);
+    svg.append(label);
+  }
+  return y;
 }
 
 // --- paired bars + net line (Riepilogo saldo) -------------------------------------
@@ -115,27 +153,10 @@ export function pairedBars(buckets, fmt) {
   const plotW = W - m.left - m.right;
   const plotH = H - m.top - m.bottom;
 
-  const maxVal = niceMax(Math.max(
-    1, ...buckets.map((b) => Math.max(b.income, b.expense, Math.abs(b.saldo))),
-  ));
-  const y = (v) => m.top + plotH - (v / maxVal) * plotH;
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart-svg' });
-
-  // hairline grid + ticks
-  for (let i = 0; i <= 4; i += 1) {
-    const value = (maxVal / 4) * i;
-    const gy = y(value);
-    svg.append(svgEl('line', {
-      x1: m.left, x2: W - m.right, y1: gy, y2: gy,
-      stroke: i === 0 ? P.axis : P.grid, 'stroke-width': 1,
-    }));
-    const label = svgEl('text', {
-      x: m.left - 8, y: gy + 4, 'text-anchor': 'end',
-      'font-size': 11, fill: P.muted,
-    });
-    label.textContent = fmt.axis(value);
-    svg.append(label);
-  }
+  const y = valueAxis(svg,
+    buckets.flatMap((b) => [b.income, b.expense, b.saldo]),
+    { W, m, plotH }, P, fmt);
 
   const band = plotW / buckets.length;
   const barW = Math.min(24, Math.max(6, band * 0.28));
@@ -148,14 +169,16 @@ export function pairedBars(buckets, fmt) {
       ['expense', b.expense, P.expense, cx + gap / 2],
     ];
     for (const [kind, value, color, bx] of pairs) {
-      const top = y(value);
-      const height = Math.max(0, y(0) - top);
+      const end = y(value);
+      const height = Math.abs(y(0) - end);
       if (height > 0) {
-        // rounded data-end, square baseline
-        const r = Math.min(4, height);
+        // rounded data-end, square baseline. An amount can be negative (a
+        // refund entered as a negative expense), and then the bar hangs down.
+        const r = Math.min(4, height) * (value < 0 ? -1 : 1);
+        const rx = Math.abs(r);
         const path = svgEl('path', {
-          d: `M ${bx} ${y(0)} V ${top + r} Q ${bx} ${top} ${bx + r} ${top}` +
-             ` H ${bx + barW - r} Q ${bx + barW} ${top} ${bx + barW} ${top + r}` +
+          d: `M ${bx} ${y(0)} V ${end + r} Q ${bx} ${end} ${bx + rx} ${end}` +
+             ` H ${bx + barW - rx} Q ${bx + barW} ${end} ${bx + barW} ${end + r}` +
              ` V ${y(0)} Z`,
           fill: color,
           opacity: b.incomplete ? 0.55 : 1,
@@ -174,12 +197,10 @@ export function pairedBars(buckets, fmt) {
     svg.append(xLabel);
   });
 
-  // saldo line (clamped at 0 axis for negatives is wrong — plot |saldo| sign via y over 0 baseline)
-  // saldo can be negative: extend scale? Keep honest: plot saldo only when >= 0 axis fits,
-  // otherwise plot at baseline with the tooltip carrying the negative value.
+  // The balance, below zero in a month that spent more than came in.
   const points = buckets.map((b, i) => ({
     x: m.left + (plotW / buckets.length) * (i + 0.5),
-    y: y(Math.max(0, b.saldo)),
+    y: y(b.saldo),
     b,
   }));
   for (let i = 1; i < points.length; i += 1) {
@@ -281,30 +302,13 @@ export function multiLine(labels, seriesList, fmt) {
   const m = { top: 14, right: 14, bottom: 26, left: 52 };
   const plotW = W - m.left - m.right;
   const plotH = H - m.top - m.bottom;
-  const maxVal = niceMax(Math.max(
-    1, ...seriesList.flatMap((s) => s.values),
-  ));
-  const y = (v) => m.top + plotH - (v / maxVal) * plotH;
   const x = (i) => labels.length === 1
     ? m.left + plotW / 2
     : m.left + (plotW / (labels.length - 1)) * i;
 
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart-svg' });
-
-  for (let i = 0; i <= 4; i += 1) {
-    const value = (maxVal / 4) * i;
-    const gy = y(value);
-    svg.append(svgEl('line', {
-      x1: m.left, x2: W - m.right, y1: gy, y2: gy,
-      stroke: i === 0 ? P.axis : P.grid, 'stroke-width': 1,
-    }));
-    const tickLabel = svgEl('text', {
-      x: m.left - 8, y: gy + 4, 'text-anchor': 'end',
-      'font-size': 11, fill: P.muted,
-    });
-    tickLabel.textContent = fmt.axis(value);
-    svg.append(tickLabel);
-  }
+  const y = valueAxis(svg, seriesList.flatMap((s) => s.values),
+    { W, m, plotH }, P, fmt);
 
   // x labels (skip some when crowded)
   const step = Math.ceil(labels.length / 8);
