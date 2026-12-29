@@ -1,7 +1,7 @@
 // Add: income/expense, invoice, contract.
 // Form builders are exported so the Movements view reuses them for editing.
 
-import { getLive, putLocal, deviceId, canEdit } from '../db.js';
+import { getLive, putLocal, deviceId, canEdit, rowMeta } from '../db.js';
 import { requestSync } from '../sync.js';
 import {
   getTaxonomy, getCategoryMeta, choicesIncluding,
@@ -9,7 +9,7 @@ import {
 import { materializeDue } from '../recurring.js';
 import {
   el, field, segmented, chipSelect, autocomplete, amountField, dateField,
-  guardedSave,
+  validate, guardedSave,
 } from '../components.js';
 import {
   transactionSubjects, descriptionsForSubject, invoiceSubjectsForUser,
@@ -17,7 +17,9 @@ import {
   nextInvoiceNumber, lastCategoryForPair,
 } from '../data.js';
 import { buildRenewalBanner } from './recurrences.js';
+import { buildInvestmentForm } from './investment-form.js';
 import { uuid, nowIso, todayIso, splitEqually, toast } from '../util.js';
+import { draw } from '../draw.js';
 import { formatAmountInput } from '../formula.js';
 import { t } from '../i18n.js';
 
@@ -27,6 +29,7 @@ const TYPE_OPTIONS = [
   { value: 'movimento', label: t('recordType.transaction') },
   { value: 'fattura', label: t('recordType.invoice') },
   { value: 'contratto', label: t('recordType.contract') },
+  { value: 'investimento', label: t('recordType.investment') },
 ];
 
 export async function renderAdd(container) {
@@ -47,23 +50,20 @@ export async function renderAdd(container) {
   // Recurrences about to stop: this is the screen the family opens every day,
   // so it is where the notice has the best chance of being seen in time.
   const noticeHost = el('div');
-  const drawNotice = async () => {
-    noticeHost.innerHTML = '';
-    const banner = await buildRenewalBanner(() => drawNotice());
-    if (banner) noticeHost.append(banner);
-  };
+  const drawNotice = () => draw(noticeHost, async (host, redrawNotice) => {
+    const banner = await buildRenewalBanner(redrawNotice);
+    if (banner) host.append(banner);
+  });
   container.append(noticeHost);
   await drawNotice();
 
   const formHost = el('div');
-  const drawForm = async () => {
-    formHost.innerHTML = '';
-    const form = await buildRecordForm(activeType, null, (message) => {
+  const drawForm = () => draw(formHost, async (host, fresh) => {
+    host.append(await buildRecordForm(activeType, null, (message) => {
       toast(message || t('add.saved'));
-      drawForm(); // fresh form for the next entry
-    });
-    formHost.append(form);
-  };
+      fresh();   // for the next entry
+    }));
+  });
 
   container.append(
     segmented(TYPE_OPTIONS, activeType, (value) => {
@@ -91,36 +91,21 @@ function buildReadOnlyCard() {
 export async function buildRecordForm(type, existing, onSaved) {
   if (type === 'movimento') return buildMovimentoForm(existing, onSaved);
   if (type === 'fattura') return buildFatturaForm(existing, onSaved);
+  // Lives in its own module, which the Investments screen also opens; see the
+  // note at the top of views/investment-form.js.
+  if (type === 'investimento') return buildInvestmentForm(existing, onSaved);
   return buildContrattoForm(existing, onSaved);
 }
 
-function metaFor(existing) {
-  return {
-    id: existing ? existing.id : uuid(),
-    created_at: existing ? existing.created_at : nowIso(),
-    updated_at: nowIso(),
-    deleted: 0,
-  };
-}
+// metaFor moved to db.js as rowMeta when the investment form needed the same
+// envelope; it was never specific to these three record types.
 
 function userOptions(users) {
   return users.map((u) => ({ value: u.id, label: u.name }));
 }
 
-// Runs the checks, marks failing fields inline, announces via toast (alert
-// live region) and moves focus to the first invalid control.
-// checks: [ [field, ok, message], ... ] — field may be null (not rendered yet).
-function validate(checks) {
-  for (const [f] of checks) f?.clearError();
-  const failed = checks.filter(([f, ok]) => f && !ok);
-  for (const [f, , message] of failed) f.setError(message);
-  if (!failed.length) return true;
-  toast(failed.length === 1
-    ? failed[0][2]
-    : `Controlla i ${failed.length} campi evidenziati`, 'err');
-  failed[0][0].focusControl();
-  return false;
-}
+// validate() and guardedSave() moved to components.js when the investment form
+// needed them too; neither was ever specific to these three record types.
 
 // "Ripeti" control, offered on new records only: cadence + optional end date.
 // Editing an existing record (including a generated occurrence) never shows it.
@@ -369,7 +354,7 @@ async function buildMovimentoForm(existing, onSaved) {
     }
 
     await putLocal('transactions', {
-      ...metaFor(existing),
+      ...rowMeta(existing),
       date: date.input.value,
       amount_cents: cents,
       direction: state.direction,
@@ -552,7 +537,7 @@ async function buildFatturaForm(existing, onSaved) {
     }
 
     await putLocal('invoices', {
-      ...metaFor(existing),
+      ...rowMeta(existing),
       user_id: state.userId,
       year: Number(issueDate.input.value.slice(0, 4)),
       number,
@@ -653,7 +638,7 @@ async function buildContrattoForm(existing, onSaved) {
     }
 
     await putLocal('contracts', {
-      ...metaFor(existing),
+      ...rowMeta(existing),
       user_id: state.userId,
       payment_date: paymentDate.input.value,
       amount_cents: cents,

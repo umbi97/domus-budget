@@ -6,8 +6,10 @@
 import {
   listBudgets, activeBudget, setActiveBudget, removeBudget, pendingCountFor,
 } from '../db.js';
-import { el, field, openSheet } from '../components.js';
-import { pairBudget, attachCode, PairError } from '../pairing.js';
+import { el, field, openSheet, guardedSave } from '../components.js';
+import {
+  pairBudget, requestPairing, opensAnother, attachPaired, addPaired, PairError,
+} from '../pairing.js';
 import { toast } from '../util.js';
 import { t } from '../i18n.js';
 
@@ -104,9 +106,15 @@ export async function openAttachCodeSheet(budget = null) {
     : t('budgets.noCodeIntro');
   const form = buildPairForm({
     address: new URL(target.base_url).host,
-    submit: (base, code, name) => attachCode(target, base, code, name),
+    submit: async (base, code, name) => {
+      const paired = await requestPairing(base, code, name);
+      if (!opensAnother(target, paired)) return attachPaired(target, paired);
+      dialog.close();
+      openAnotherBudgetSheet(target, paired);
+      return null;
+    },
     submitLabel: t('budgets.connect'),
-    onDone: () => location.reload(),
+    onDone: (budget) => { if (budget) location.reload(); },
   });
   content.append(intro, form);
   const dialog = openSheet(t('budgets.enterCodeTitle'), content);
@@ -183,6 +191,29 @@ export async function openBudgetSwitcher() {
   content.append(note, addBtn);
   const dialog = openSheet(t('budgets.switcherTitle'), content);
   return dialog;
+}
+
+// The code is for another budget than the one on this device. Usually it is just
+// that: somebody was given access to a second one. But it is also what the
+// household gets when the server's disk is gone and a new budget was made, and
+// then this device holds the only copy of everything.
+function openAnotherBudgetSheet(target, paired) {
+  const content = el('div');
+  const names = { other: paired.name, name: target.name };
+  const choice = (label, className, hint, act) => {
+    const button = el('button', `btn ${className} btn-block`, label);
+    button.type = 'button';
+    guardedSave(button, act);
+    content.append(button, el('p', 'muted small', hint));
+  };
+  content.append(el('p', '', t('budgets.another.body', names)));
+  choice(t('budgets.another.add'), 'btn-primary',
+    t('budgets.another.addHint', names),
+    async () => setActiveBudget((await addPaired(paired)).key));
+  choice(t('budgets.another.fill'), 'btn-secondary',
+    t('budgets.another.fillHint', names),
+    async () => { await attachPaired(target, paired); location.reload(); });
+  openSheet(t('budgets.another.title'), content);
 }
 
 function confirmRemove(budget, onDone) {

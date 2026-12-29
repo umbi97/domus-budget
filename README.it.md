@@ -64,10 +64,16 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
 - **Non solo entrate e uscite.** Gestisce anche fatture — numerazione
   progressiva per persona e anno, stato di pagamento — e contratti: utile a chi
   ha compensi occasionali o partita IVA.
+- **Quello che la famiglia possiede, non solo quello che spende.** Fondi, ETF,
+  azioni, un conto deposito, un immobile: quantità, quanto sono costati, quanto
+  valgono oggi, plus e minus realizzate e non, e come è composto il tutto per
+  tipo. Comprare un fondo non è trattato come una spesa — il denaro si è
+  spostato da un posto dove lo tieni a un altro — così non falsa mai le cifre
+  delle uscite, e un movimento viene registrato accanto solo se lo chiedi.
 - **Niente da compilare, niente lock-in.** L'interfaccia è JavaScript puro:
   nessuna libreria, nessun passaggio di compilazione, nessun aggiornamento di
   pacchetti a cui stare dietro. Il server è Python con FastAPI e SQLite: due
-  dipendenze in tutto. Il backup è copiare una cartella, l'esportazione in JSON
+  dipendenze in tutto. Il backup è un comando e un file, l'esportazione in JSON
   è a un clic e il database si apre con qualsiasi strumento SQLite.
 
 ## In confronto a un'app di budget in cloud
@@ -94,6 +100,13 @@ Meglio saperlo prima di scaricarlo:
 - **Nessun collegamento automatico a banche o carte**: i movimenti si
   inseriscono a mano. È anche il motivo per cui non c'è nulla da autorizzare a
   nessun servizio esterno.
+- **Anche i prezzi degli investimenti si inseriscono a mano**, per default. C'è
+  un'unica eccezione che puoi attivare: `python manage.py quotes --enable`
+  permette al *tuo* server di cercare i prezzi degli asset a cui hai dato un
+  ticker. Il telefono continua a parlare solo con il tuo server; il fornitore di
+  quotazioni impara l'indirizzo di quel server e i simboli richiesti, e niente
+  su quantità o importi. È disattivato finché qualcuno non lo attiva, e tutto
+  funziona anche senza.
 - **La sola lettura impedisce le modifiche, non nasconde i dati.** Un
   dispositivo collegato tiene una copia completa del bilancio: revocargli il
   codice gli toglie l'accesso da quel momento in poi, ma non cancella nulla a
@@ -153,7 +166,8 @@ Poi:
   nuovi partono dalla lingua scelta al momento della creazione.
 
 ```
-server/    FastAPI + SQLite (main.py, db.py, sync.py, registry.py, manage.py)
+server/    FastAPI + SQLite (main.py, db.py, sync.py, registry.py, backup.py,
+           quotes.py, manage.py)
 webapp/    PWA statica (HTML/CSS/JS vanilla, nessuna dipendenza esterna)
 tools/     controlli di coerenza, si lanciano con node
 data/      registry.db + budgets/<id>.db (creati da manage.py)
@@ -163,12 +177,24 @@ Dentro `webapp/js/`: `i18n.js` e `i18n/` (traduzioni e locale), `db.js`
 (replica IndexedDB, partizionata per bilancio), `sync.js`, `pairing.js`
 (collegamento a un bilancio), `recurring.js` (occorrenze e scadenze delle
 ricorrenze), `renewals.js` (quali ricorrenze chiedono una decisione),
-`data.js` (suggerimenti e ricerche sulla replica), `components.js` (widget
-condivisi) e una vista per schermata in `views/`.
+`data.js` (suggerimenti e ricerche sulla replica), `units.js` (quantità e prezzi
+unitari come interi), `portfolio.js` (a quanto ammontano i record degli
+investimenti), `buckets.js` (la griglia mese/quadrimestre/anno condivisa dai due
+grafici), `components.js` (widget condivisi) e una vista per schermata in
+`views/`.
 
-L'amministrazione — creare bilanci, generare e revocare codici — si fa solo
-dalla macchina che ospita il server, con `python server/manage.py`. L'app non ha
-nessuna superficie privilegiata.
+L'aritmetica del denaro facile da sbagliare e difficile da accorgersene —
+`formula.js`, `units.js`, `portfolio.js` — sta in moduli senza DOM dentro, così
+si può testare. `tests/js/` fa esattamente questo.
+
+L'amministrazione — creare bilanci, generare e revocare codici, fare i backup,
+attivare la ricerca delle quotazioni — si fa solo dalla macchina che ospita il server, con
+`python server/manage.py`. L'app non ha nessuna superficie privilegiata.
+
+Aggiornare da una versione precedente non richiede nulla: un file di bilancio viene
+aggiornato alla prima sincronizzazione. `python server/manage.py upgrade` fa la
+stessa cosa sotto i tuoi occhi, se preferisci vederlo accadere. Che cosa porta ogni
+versione è scritto nel [changelog](CHANGELOG.md), in inglese.
 
 ## Contribuire
 

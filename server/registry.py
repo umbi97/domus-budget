@@ -69,6 +69,16 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_budget ON sessions(budget_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_code ON sessions(code_id);
+
+-- Settings of the server itself, not of any budget: whether price quotes are
+-- fetched, and from where. It is configuration, not household data, so this
+-- file is still the one budget data never flows into. It lives here rather than
+-- in an environment variable so that `manage.py quotes` can report the state,
+-- and BUDGET_DATA_DIR stays the only variable the project reads.
+CREATE TABLE IF NOT EXISTS server_settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 
@@ -165,6 +175,52 @@ def get_budget(budget_id: str):
                             (budget_id,)).fetchone()
     finally:
         conn.close()
+
+
+def adopt_budget(backup: Path | None, source_id: str, budget_id: str) -> None:
+    """Take on a budget that this registry does not have, out of a backup's.
+
+    Its codes and devices come along as they were on the day, so the household
+    goes on without entering a code again. The server's own settings come only
+    where there are none: on a new machine, that is all of them. Without a
+    registry in the backup, the budget gets an entry and needs new codes.
+    """
+    if backup is None:
+        create_budget(budget_id, budget_id)
+        return
+    old = sqlite3.connect(backup)
+    old.row_factory = sqlite3.Row
+    conn = connect()
+    try:
+        budget = old.execute("SELECT * FROM budgets WHERE id = ?",
+                             (source_id,)).fetchone()
+        if budget is None:
+            conn.close()
+            create_budget(budget_id, budget_id)
+            return
+        _insert(conn, "budgets", {**budget, "id": budget_id})
+        for code in old.execute("SELECT * FROM access_codes"
+                                " WHERE budget_id = ?", (source_id,)):
+            row = {**code, "budget_id": budget_id}
+            old_id = row.pop("id")   # taken here already, perhaps
+            new_id = _insert(conn, "access_codes", row)
+            for session in old.execute("SELECT * FROM sessions"
+                                       " WHERE code_id = ?", (old_id,)):
+                _insert(conn, "sessions", {**session, "budget_id": budget_id,
+                                           "code_id": new_id})
+        for setting in old.execute("SELECT * FROM server_settings"):
+            conn.execute("INSERT OR IGNORE INTO server_settings (key, value)"
+                         " VALUES (?, ?)", (setting["key"], setting["value"]))
+        conn.commit()
+    finally:
+        old.close()
+        conn.close()
+
+
+def _insert(conn: sqlite3.Connection, table: str, row: dict) -> int:
+    marks = ", ".join("?" for _ in row)
+    return conn.execute(f"INSERT INTO {table} ({', '.join(row)})"
+                        f" VALUES ({marks})", tuple(row.values())).lastrowid
 
 
 def rename_budget(budget_id: str, name: str) -> None:
@@ -347,5 +403,32 @@ def revoke_session(token_hash_prefix: str) -> int:
         )
         conn.commit()
         return cur.rowcount
+    finally:
+        conn.close()
+
+
+# --- server settings ----------------------------------------------------
+# Not household data: whether this server fetches price quotes, and from where.
+
+def get_setting(key: str, fallback=None):
+    conn = connect()
+    try:
+        row = conn.execute(
+            "SELECT value FROM server_settings WHERE key = ?", (key,)
+        ).fetchone()
+        return row["value"] if row else fallback
+    finally:
+        conn.close()
+
+
+def set_setting(key: str, value: str) -> None:
+    conn = connect()
+    try:
+        conn.execute(
+            "INSERT INTO server_settings (key, value) VALUES (?, ?)"
+            " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, str(value)),
+        )
+        conn.commit()
     finally:
         conn.close()

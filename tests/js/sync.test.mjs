@@ -251,6 +251,203 @@ test('discarding leaves an entry nobody refused alone', async () => {
   assert.equal(await amount(phone, 't1'), 1000);
 });
 
+// --- a server put back from a backup --------------------------------------
+
+// Two devices in step, a backup, something more happens, and the backup is put
+// back. `then` is what happened in between.
+async function restoredHousehold(then) {
+  setClock('2026-12-01T10:00:00Z');
+  const server = newServer();
+  const one = await newDevice(server, 'one');
+  const two = await newDevice(server, 'two');
+  await save(one, 'old', 1000);
+  await save(one, 'other', 5000);
+  await one.sync.syncNow();
+  await two.sync.syncNow();
+  const copy = server.backup();
+  setClock('2026-12-02T10:00:00Z');
+  await then({ server, one, two });
+  server.restore(copy);
+  setClock('2026-12-03T10:00:00Z');
+  return { server, one, two };
+}
+
+test('entries made after the backup go back to the server', async () => {
+  const { server, one, two } = await restoredHousehold(async ({ one }) => {
+    await save(one, 'new', 2000);
+    await one.sync.syncNow();
+  });
+  assert.equal(server.row('transactions', 'new'), undefined);
+  await two.sync.syncNow();
+  await one.sync.syncNow();
+  assert.equal(server.row('transactions', 'new').amount_cents, 2000);
+  await two.sync.syncNow();
+  assert.equal(await amount(two, 'new'), 2000);
+  for (const device of [one, two]) {
+    const { state, pending } = await device.state();
+    assert.deepEqual([state, pending], ['synced', 0]);
+  }
+});
+
+test('corrections and deletions made after the backup still stand', async () => {
+  const { server, one, two } = await restoredHousehold(async ({ one }) => {
+    await save(one, 'old', 1500);
+    await save(one, 'other', 5000, { deleted: 1 });
+    await one.sync.syncNow();
+  });
+  // The other device never saw them: it must not be the one that decides.
+  await two.sync.syncNow();
+  await one.sync.syncNow();
+  await two.sync.syncNow();
+  assert.equal(await amount(two, 'old'), 1500);
+  assert.equal(server.row('transactions', 'other').deleted, 1);
+  assert.equal((await two.db.getById('transactions', 'other')).deleted, 1);
+});
+
+test('only what the server is missing is sent back', async () => {
+  const { server, one } = await restoredHousehold(async ({ one }) => {
+    await save(one, 'new', 2000);
+    await one.sync.syncNow();
+  });
+  server.requests.length = 0;
+  await one.sync.syncNow();
+  assert.deepEqual(server.requests.map((r) => r.changes.map((c) => c.row.id)),
+    [[], ['new']]);
+  await one.sync.syncNow();
+  assert.equal(server.requests.at(-1).last_seq, 3);
+  assert.equal(server.requests.at(-1).changes.length, 0);
+});
+
+test('an edit waiting since before the restoration is sent once', async () => {
+  const { server, one, two } = await restoredHousehold(async ({ server, one }) => {
+    server.online = false;
+    await save(one, 'old', 1700);
+    await one.sync.syncNow();
+    server.online = true;
+  });
+  await one.sync.syncNow();
+  await two.sync.syncNow();
+  assert.equal(await amount(two, 'old'), 1700);
+  assert.equal((await one.state()).pending, 0);
+});
+
+test('closing the app halfway through loses nothing', async () => {
+  const { server, one } = await restoredHousehold(async ({ one }) => {
+    await save(one, 'new', 2000);
+    await one.sync.syncNow();
+  });
+  // Something else arrived from another device before this one came back.
+  server.store('transactions', expense('elsewhere', 700));
+  const { changes } = structuredClone(await (await fetch(`${server.url}/api/sync`, {
+    body: JSON.stringify({ last_seq: 0, generation: '', changes: [] }),
+  })).json());
+  await one.db.meetGeneration('g1+', changes);   // and here it is closed
+  await one.reopen();
+  await one.sync.syncNow();
+  assert.equal(await amount(one, 'elsewhere'), 700);
+  assert.equal(server.row('transactions', 'new').amount_cents, 2000);
+});
+
+test('a refused entry goes on waiting for its answer', async () => {
+  const { server, one } = await restoredHousehold(async ({ server, one }) => {
+    server.refuse = (row) => (row.id === 'bad' ? 'invalid amount' : null);
+    await save(one, 'bad', 1);
+    await one.sync.syncNow();
+  });
+  server.requests.length = 0;
+  await one.sync.syncNow();
+  assert.equal(server.requests.flatMap((r) => r.changes).length, 0);
+  assert.equal((await one.state()).refused, 1);
+});
+
+test('a read-only device takes the restored version and queues nothing', async () => {
+  setClock('2026-12-01T10:00:00Z');
+  const server = newServer();
+  const viewer = await newDevice(server, 'viewer', { role: 'viewer' });
+  server.store('transactions', expense('old', 1000));
+  await viewer.sync.syncNow();
+  const copy = server.backup();
+  server.store('transactions', expense('new', 2000));
+  await viewer.sync.syncNow();
+  server.restore(copy);
+  server.refuse = () => 'read_only';
+  await viewer.sync.syncNow();
+  assert.equal((await viewer.db.pendingChanges()).length, 0);
+  assert.equal(await amount(viewer, 'new'), 2000);
+
+  // Given an editor's code, it can bring back what the others no longer have.
+  server.refuse = () => null;
+  await viewer.db.updateBudget(viewer.budget.key, { role: 'editor' });
+  await viewer.sync.syncNow();
+  assert.equal(server.row('transactions', 'new').amount_cents, 2000);
+});
+
+test('a phone re-attached to an empty budget fills it', async () => {
+  // The server is gone and nobody had a backup: this device is the backup.
+  setClock('2026-12-01T10:00:00Z');
+  const lost = newServer();
+  const phone = await newDevice(lost, 'phone');
+  await save(phone, 't1', 1000);
+  await phone.sync.syncNow();
+  const server = newServer('another');
+  await phone.db.updateBudget(phone.budget.key, { base_url: server.url });
+  await phone.sync.syncNow();
+  assert.equal(server.row('transactions', 't1').amount_cents, 1000);
+});
+
+test('the first sync after the update sends nothing it does not have to', async () => {
+  setClock('2026-12-01T10:00:00Z');
+  const server = newServer();
+  const phone = await newDevice(server, 'phone');
+  server.speaksOfGenerations = false;   // as both were, before
+  await save(phone, 't1', 1000);
+  await phone.sync.syncNow();
+  assert.equal(await phone.db.getMeta('last_seq'), 1);
+  server.speaksOfGenerations = true;
+  server.requests.length = 0;
+  await phone.sync.syncNow();
+  assert.deepEqual(server.requests.map((r) => r.changes.length), [0]);
+  assert.equal(await phone.db.getMeta('last_seq'), 1);
+});
+
+// --- a server newer than the app ------------------------------------------
+
+const goal = (id) => ({
+  id, name: 'Holiday', updated_at: '2026-12-01T10:00:00.000Z', deleted: 0,
+});
+
+test('a kind of row this app does not know keeps nothing else out', async () => {
+  setClock('2026-12-01T10:00:00Z');
+  const server = newServer();
+  const phone = await newDevice(server, 'phone');
+  server.store('goals', goal('g1'));
+  server.store('transactions', expense('t1', 1000));
+  await phone.sync.syncNow();
+  assert.equal((await phone.state()).state, 'synced');
+  assert.equal(await amount(phone, 't1'), 1000);
+  await phone.sync.syncNow();
+  assert.equal(server.requests.at(-1).last_seq, 2);
+});
+
+test('once the app has a place for them, they are asked for again', async () => {
+  setClock('2026-12-01T10:00:00Z');
+  const server = newServer();
+  const phone = await newDevice(server, 'phone');
+  await phone.sync.syncNow();
+  const asset = { ...goal('a1'), asset_class: 'etf' };
+  // As an app without the investments leaves things: the row went by.
+  server.store('assets', asset);
+  await phone.sync.syncNow();
+  await phone.state();   // the page has finished with its database
+  phone.profile.goBackTo(1, {
+    without: ['assets', 'investment_transactions', 'valuations'],
+  });
+  await phone.reopen();
+  assert.equal(await phone.db.getById('assets', 'a1'), undefined);
+  await phone.sync.syncNow();
+  assert.equal((await phone.db.getById('assets', 'a1')).name, 'Holiday');
+});
+
 // --- what already worked, and has to go on working ------------------------
 
 test('an entry travels from one device to another', async () => {

@@ -21,7 +21,7 @@ import { recurrenceTitle, openRecurrenceSheet } from './recurrences.js';
 export function refusalText(reason) {
   if (reason === 'invoice_number_conflict') return t('movements.conflictBanner');
   if (reason === 'unknown table') return t('refused.reason.oldServer');
-  if (/amount|share/.test(reason)) {
+  if (/amount|share|price|fees|quantity/.test(reason)) {
     return t('refused.reason.amount');
   }
   if (/date/.test(reason)) return t('refused.reason.date');
@@ -35,12 +35,13 @@ const FORM_FOR = {
   transactions: 'movimento',
   invoices: 'fattura',
   contracts: 'contratto',
+  investment_transactions: 'investimento',
 };
 
 const joined = (...parts) => parts.filter(Boolean).join(' · ');
 
 // One line saying which entry this is.
-function describe(table, row, userName) {
+function describe(table, row, { userName, assetName }) {
   switch (table) {
     case 'transactions':
       return joined(row.subject || row.subcategory, formatMoney(row.amount_cents),
@@ -52,17 +53,28 @@ function describe(table, row, userName) {
     case 'contracts':
       return joined(row.contractor || t('recordType.contract'),
         formatMoney(row.amount_cents), formatDate(row.payment_date));
+    case 'investment_transactions':
+      return joined(assetName.get(row.asset_id) || t('recordType.investment'),
+        formatMoney(row.amount_cents), formatDate(row.date));
+    case 'valuations':
+      return joined(t('valuation.title',
+        { name: assetName.get(row.asset_id) || '?' }), formatDate(row.date));
     case 'recurrences':
       return joined(t('recurrence.sheetTitle'), recurrenceTitle(row, userName));
-    default: // users, categories
+    default: // users, categories, assets
       return row.name;
   }
 }
 
 // onChanged runs after every entry settled, for the screen underneath.
 export async function openRefusedSheet(onChanged) {
-  const [users, editable] = await Promise.all([getLive('users'), canEdit()]);
-  const userName = new Map(users.map((u) => [u.id, u.name]));
+  const [users, assets, editable] = await Promise.all([
+    getLive('users'), getLive('assets'), canEdit(),
+  ]);
+  const names = {
+    userName: new Map(users.map((u) => [u.id, u.name])),
+    assetName: new Map(assets.map((a) => [a.id, a.name])),
+  };
   const content = el('div');
   const sheet = openSheet(t('refused.title'), content);
 
@@ -86,7 +98,7 @@ export async function openRefusedSheet(onChanged) {
   const buildEntry = ({ table, row }) => {
     const card = el('div', 'row-card row-static');
     const main = el('div', 'row-main');
-    const title = describe(table, row, userName);
+    const title = describe(table, row, names);
     main.append(
       el('div', 'refused-title', row.deleted
         ? t('refused.deletionOf', { name: title }) : title),
@@ -116,7 +128,7 @@ export async function openRefusedSheet(onChanged) {
 
   const correct = async (table, row) => {
     if (table === 'recurrences') {
-      openRecurrenceSheet(row, userName, settled);
+      openRecurrenceSheet(row, names.userName, settled);
       return;
     }
     const host = el('div');

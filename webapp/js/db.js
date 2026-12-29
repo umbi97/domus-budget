@@ -14,14 +14,19 @@ import { uuid, nowIso } from './util.js';
 import { APP_ID } from './config.js';
 import { t } from './i18n.js';
 
-// `categories` precedes `transactions` so a category created offline is
-// pushed before the movements that reference it in the same sync batch.
+// The order is the push order. `categories` precedes `transactions` so a
+// category created offline is pushed before the movements that reference it in
+// the same sync batch, and `assets` precedes the operations and prices that
+// point at it for the same reason.
 export const TABLES = [
-  'users', 'categories', 'transactions', 'invoices', 'contracts', 'recurrences',
+  'users', 'categories', 'assets', 'transactions', 'invoices', 'contracts',
+  'investment_transactions', 'valuations', 'recurrences',
 ];
 
 const DB_NAME = APP_ID;
-const DB_VERSION = 1;
+// v2 added the three investment stores. Purely additive, so upgrade() needs no
+// branch: see the note above it.
+const DB_VERSION = 2;
 const BUDGET_INDEX = 'budget_id';
 
 let dbPromise = null;
@@ -37,9 +42,17 @@ function requestToPromise(request) {
 // Everything here runs on plain IndexedDB requests: awaiting anything else
 // inside a versionchange transaction would let it commit underneath us.
 //
-// One version, so far. When a second one is needed, branch on `oldVersion`
-// and leave the v0 path — a fresh install — creating everything outright.
+// No branch on `oldVersion`, and none needed while every version only adds:
+// this creates the stores and indexes that are missing and leaves the rest
+// alone, so a fresh install and a v1 device both come out at v2. A version
+// that has to *change* an existing store is the one that will need the branch.
+//
+// A database that gains a store may already have been offered rows for it, by a
+// server ahead of this app, and let them go by (see syncOnce). Forgetting which
+// file each budget was last in step with makes the next sync a complete one,
+// and that brings them.
 function upgrade(db, tx, oldVersion) {
+  if (oldVersion) forgetGenerations(tx.objectStore('meta'));
   for (const table of TABLES) {
     const s = db.objectStoreNames.contains(table)
       ? tx.objectStore(table)   // existing store: createObjectStore would throw
@@ -54,6 +67,17 @@ function upgrade(db, tx, oldVersion) {
   if (!db.objectStoreNames.contains('budgets')) {
     db.createObjectStore('budgets', { keyPath: 'key' });
   }
+}
+
+const GENERATION = 'generation';
+
+function forgetGenerations(meta) {
+  const keys = meta.getAllKeys();
+  keys.onsuccess = () => {
+    for (const key of keys.result) {
+      if (key.startsWith('b:') && key.endsWith(`:${GENERATION}`)) meta.delete(key);
+    }
+  };
 }
 
 function openDb() {
@@ -188,6 +212,19 @@ export async function removeBudget(key) {
 }
 
 // --- rows ---------------------------------------------------------------
+
+// The envelope every synced row carries, for a new record or an edit of one.
+// An edit keeps the id and the creation time and moves only updated_at, which
+// is the field last-write-wins compares — so saving an edit and saving a new
+// record are the same upsert, and there is no separate update path anywhere.
+export function rowMeta(existing) {
+  return {
+    id: existing ? existing.id : uuid(),
+    created_at: existing ? existing.created_at : nowIso(),
+    updated_at: nowIso(),
+    deleted: 0,
+  };
+}
 
 export async function getAll(table) {
   const { key } = await context();
@@ -330,6 +367,54 @@ export async function discardConflict(table, id) {
   await requestToPromise(
     tx.objectStore('meta').put({ key: `b:${key}:last_seq`, value: 0 }),
   );
+}
+
+// Which file on the server this replica was last in step with, or '' when that
+// is not known: never told, or told as a read-only device that has become an
+// editor since, and may hold entries it was not allowed to send.
+export async function knownGeneration() {
+  const { budget } = await context();
+  const known = await getMeta(GENERATION);
+  return known && known.role === budget.role ? known.id : '';
+}
+
+// The file on the server is not the one this replica was in step with: it was
+// put back from a backup, or it is a new one. `changes` is all of it.
+//
+// What this device has that is missing there, or newer than there, is marked to
+// be sent, or it would stay on this device only, looking synced. Everything is
+// kept with its own time, so whichever version of an entry is the latest wins
+// on the server too, deletions included. A refused entry goes on waiting for its
+// answer.
+//
+// The cursor goes back to the start in the same step: if the app is closed
+// before the reply is stored, the next sync asks for everything again.
+// Returns how many entries there are to send.
+export async function meetGeneration(id, changes) {
+  const { db, key, budget } = await context();
+  const there = new Map(changes.map(
+    ({ table, row }) => [`${table}/${row.id}`, row]));
+
+  const tx = db.transaction([...TABLES, 'meta'], 'readwrite');
+  let toSend = 0;
+  if (budget.role === 'editor') {
+    for (const table of TABLES) {
+      const s = tx.objectStore(table);
+      const rows = await requestToPromise(
+        s.index(BUDGET_INDEX).getAll(IDBKeyRange.only(key)));
+      for (const row of rows) {
+        if (row._pending || row._conflict) continue;
+        const stored = there.get(`${table}/${row.id}`);
+        if (stored && row.updated_at <= stored.updated_at) continue;
+        toSend += 1;
+        s.put({ ...row, _pending: 1 });
+      }
+    }
+  }
+  const meta = tx.objectStore('meta');
+  meta.put({ key: `b:${key}:${GENERATION}`, value: { id, role: budget.role } });
+  await requestToPromise(meta.put({ key: `b:${key}:last_seq`, value: 0 }));
+  return toSend;
 }
 
 // Moves the sync cursor, unless it moved since the sync began: a discard puts

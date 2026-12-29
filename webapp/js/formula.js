@@ -30,8 +30,12 @@ function isNumeric(ch) {
  * The old code applied neither and read "1,234.56" as 123456 — a
  * hundredfold error, accepted without a word. Anything genuinely malformed
  * must stay malformed here so Number() rejects it and the field says so.
+ *
+ * Exported for js/units.js, which reads quantities and unit prices out of the
+ * same kind of field: the two rules have to agree everywhere someone types a
+ * number, and there is only one place to keep them right.
  */
-function normalizeNumber(raw) {
+export function normalizeNumber(raw) {
   const lastDot = raw.lastIndexOf('.');
   const lastComma = raw.lastIndexOf(',');
 

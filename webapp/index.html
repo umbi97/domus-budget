@@ -55,6 +55,18 @@
               data-i18n="role.viewer">Read-only</span>
       </h1>
       <button id="sync-pill" class="sync-pill sync-off" type="button">…</button>
+      <!-- Settings is configuration, not a fifth destination: it lives here on
+           mobile and at the foot of the sidebar on desktop, where app.js
+           reparents it alongside the title and the pill. One element either
+           way, so nothing has to know which layout is on screen.
+
+           The label stays in the DOM and is only hidden visually in the header:
+           it is the button's accessible name, and an aria-label would need a
+           translation mechanism that applyStaticText does not have. -->
+      <a id="settings-link" class="nav-item settings-link" data-route="settings"
+         href="#/settings">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span class="nav-label" data-i18n="nav.settings">Settings</span>
+      </a>
     </header>
 
     <main id="view" class="view"></main>
@@ -69,8 +81,8 @@
       <a class="nav-item" data-route="stats" href="#/stats">
         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></span><span class="nav-label" data-i18n="nav.stats">Statistics</span>
       </a>
-      <a class="nav-item" data-route="settings" href="#/settings">
-        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span><span class="nav-label" data-i18n="nav.settings">Settings</span>
+      <a class="nav-item" data-route="investments" href="#/investments">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 7-7"/><path d="M17 8h4v4"/></svg></span><span class="nav-label" data-i18n="nav.investments">Investments</span>
       </a>
     </nav>
   </div>

@@ -63,19 +63,29 @@ function detectLang() {
 const stored = readPref(LANG_KEY);
 const lang = CATALOGUES[stored] ? stored : detectLang();
 
-// Pick the *regional* locale from the browser when it agrees with the chosen
-// language, so an en-GB reader gets 31/12/2026 rather than 12/31/2026. When
-// it does not agree — Italian browser, app set to English — fall back to a
-// representative region rather than inventing one.
-function resolveLocale(code) {
-  const wanted = navigator.languages || [navigator.language || ''];
-  const match = wanted.find(
-    (tag) => String(tag).toLowerCase().split('-')[0] === code,
-  );
-  return match || (code === 'it' ? 'it-IT' : 'en-US');
+// The region the app's language is written the way of, out of the languages the
+// browser asks for, in its order.
+//
+// What rides on it is the order of day and month. The date fields are drawn by
+// the browser in its own first language, whatever the app is set to, and the
+// app has to agree with them: an Italian browser with the app in English writes
+// 01/11/2026 in a field, and 11/01/2026 beside it is another day. Such a browser
+// does list English too, further down and often as plain "en", which means the
+// American order. So a language that is not the first one only counts when it
+// names a region, and the American one only when the browser is American.
+export function regionalLocale(code, wanted) {
+  const tags = wanted.filter(Boolean).map(String);
+  const first = tags[0] || 'en-US';
+  const speaks = (tag) => tag.toLowerCase().split('-')[0] === code;
+  const american = (tag) => /-us$/i.test(tag);
+  if (speaks(first)) return first;
+  if (code === 'en' && american(first)) return 'en-US';
+  return tags.find((tag) => speaks(tag) && tag.includes('-') && !american(tag))
+    || { en: 'en-GB', it: 'it-IT' }[code];
 }
 
-const locale = resolveLocale(lang);
+const locale = regionalLocale(lang,
+  navigator.languages || [navigator.language]);
 const currency = readPref(CURRENCY_KEY) || 'EUR';
 const catalogue = CATALOGUES[lang];
 const plurals = new Intl.PluralRules(locale);

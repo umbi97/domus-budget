@@ -14,7 +14,7 @@ import { uuid, nowIso, todayIso, formatMoney, formatDate, toast } from '../util.
 import {
   t, LANGUAGES, CURRENCIES, getLanguage, getCurrency, setLanguage, setCurrency,
 } from '../i18n.js';
-import { REPO_URL, SUPPORT_URL } from '../config.js';
+import { APP_VERSION, REPO_URL, SUPPORT_URL } from '../config.js';
 import { getCategoryRows } from '../taxonomy.js';
 import { nextOccurrence } from '../recurring.js';
 import {
@@ -22,10 +22,9 @@ import {
   isExpiring,
 } from './recurrences.js';
 
-export async function renderSettings(container) {
+export async function renderSettings(container, rerender) {
   const users = await getLive('users');
   const editable = await canEdit();
-  const rerender = () => renderSettings(clear(container));
 
   container.append(await buildBudgetCard(editable));
 
@@ -57,7 +56,9 @@ export async function renderSettings(container) {
   for (const user of users) {
     const row = el('div', 'member-row');
     const input = el('input', 'input');
-    input.value = user.name;
+    // The default as well as the value: that is how a redraw tells a name being
+    // corrected from one nobody has touched (watchTyping in js/draw.js).
+    input.defaultValue = user.name;
     input.setAttribute('aria-label',
       t('settings.members.nameAria', { name: user.name }));
     const save = el('button', 'btn btn-secondary', t('common.rename'));
@@ -70,6 +71,7 @@ export async function renderSettings(container) {
       await putLocal('users', { ...user, name, updated_at: nowIso() });
       requestSync();
       toast(t('settings.members.renamed'));
+      rerender();
     });
     row.append(input, save);
     usersCard.append(row);
@@ -309,6 +311,7 @@ function buildAboutCard() {
     Object.assign(el('p', 'muted small'), {
       textContent: t('settings.about.body'),
     }),
+    el('p', 'muted small', t('settings.about.version', { version: APP_VERSION })),
     externalLink(REPO_URL, t('settings.about.repo')),
   );
 
@@ -718,9 +721,4 @@ async function buildRecurrencesCard(rerender, users, editable) {
     card.append(line);
   }
   return card;
-}
-
-function clear(container) {
-  container.innerHTML = '';
-  return container;
 }

@@ -17,8 +17,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import quotes
 import registry
-from db import budget_db_path, get_connection
+from db import (NewerDatabase, budget_db_path, get_connection,
+                upgrade_schema)
 from sync import handle_sync
 
 WEBAPP_DIR = Path(__file__).resolve().parent.parent / "webapp"
@@ -106,6 +108,9 @@ _last_touch: dict = {}
 class SyncRequest(BaseModel):
     device_id: str
     last_seq: int = Field(ge=0)
+    # Which copy of the data last_seq is about; empty from a device that has
+    # never been told, absent from an app too old to know. See db.generation.
+    generation: str | None = Field(default=None, max_length=64)
     changes: list = Field(default_factory=list)
 
 
@@ -203,10 +208,40 @@ def sync(request: SyncRequest, authorization: str = Header(None)) -> dict:
 
     conn = get_connection(budget_db_path(session["budget_id"]))
     try:
+        # Before any work: a budget file written by an older version lacks
+        # whatever was added since, and the first SELECT that needs it would
+        # fail the whole sync.
+        upgrade_schema(conn)
         return handle_sync(conn, request.last_seq, request.changes,
-                           session["role"])
+                           session["role"], request.generation)
+    except NewerDatabase as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     finally:
         conn.close()
+
+
+@app.get("/api/quotes")
+def get_quotes(symbols: str = "", currency: str = "EUR",
+               authorization: str = Header(None)) -> dict:
+    """Prices for the given symbols, when this server has been told to fetch.
+
+    Off unless an administrator enabled it (python manage.py quotes --enable),
+    and the provider is a server setting: the caller sends symbols and the
+    currency its budget is kept in, and nothing else, so no request can aim this
+    at an address of its choosing.
+
+    Reading is allowed for a read-only device too — it is a lookup, not a write,
+    and writing the resulting price is refused by /api/sync as usual.
+    """
+    _session_or_401(authorization)
+    try:
+        return quotes.lookup(symbols, currency)
+    except quotes.QuotesDisabled:
+        # 501: the server understood and has no such capability turned on. Not
+        # 404, which the app would read as "wrong address".
+        raise HTTPException(status_code=501, detail="quotes not enabled")
+    except quotes.QuotesUnavailable:
+        raise HTTPException(status_code=502, detail="provider unreachable")
 
 
 # Mounted last so /api/* wins; html=True serves index.html at /

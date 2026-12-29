@@ -31,6 +31,32 @@ def transaction(**over):
     return row
 
 
+def asset(**over):
+    row = {"id": "a1", "updated_at": "2026-01-01T00:00:00Z", "deleted": 0,
+           "name": "World ETF", "symbol": "VWCE", "asset_class": "etf",
+           "account": "Broker", "user_id": "", "quantity_tracked": 1,
+           "icon": "📈", "sort_order": 0, "notes": "", "closed": 0}
+    row.update(over)
+    return row
+
+
+def operation(**over):
+    row = {"id": "i1", "updated_at": "2026-01-01T00:00:00Z", "deleted": 0,
+           "asset_id": "a1", "date": "2026-01-01", "kind": "buy",
+           "quantity_micro": 2500000, "amount_cents": 25000,
+           "fees_cents": 100, "notes": "", "linked_transaction_id": None}
+    row.update(over)
+    return row
+
+
+def valuation(**over):
+    row = {"id": "a1:2026-01-31", "updated_at": "2026-01-31T00:00:00Z",
+           "deleted": 0, "asset_id": "a1", "date": "2026-01-31",
+           "unit_price_micro_cents": 10250000000, "source": "manual"}
+    row.update(over)
+    return row
+
+
 # --- the rows a real device sends ---------------------------------------
 
 def test_a_normal_category_is_accepted():
@@ -128,6 +154,123 @@ def test_an_amount_that_is_not_an_integer_is_rejected():
 def test_a_transaction_needs_a_direction_the_app_knows():
     with pytest.raises(ValidationError):
         validate_row("transactions", transaction(direction="sideways"))
+
+
+# --- investments --------------------------------------------------------
+
+def test_the_three_investment_rows_are_accepted():
+    validate_row("assets", asset())
+    validate_row("investment_transactions", operation())
+    validate_row("valuations", valuation())
+
+
+def test_an_investment_tombstone_needs_only_identity_and_a_timestamp():
+    for table in ("assets", "investment_transactions", "valuations"):
+        validate_row(table, {"id": "x", "deleted": 1,
+                             "updated_at": "2026-01-01T00:00:00Z"})
+
+
+def test_an_asset_without_an_amount_is_still_valid():
+    # validate_row falls through to an amount_cents check for anything it has
+    # not returned from. `assets` and `valuations` have no such column, so a
+    # branch that forgot to return would reject every row they ever send.
+    validate_row("assets", asset())
+    validate_row("valuations", valuation())
+    assert "amount_cents" not in sync.TABLE_FIELDS["assets"]
+    assert "amount_cents" not in sync.TABLE_FIELDS["valuations"]
+
+
+@pytest.mark.parametrize("bad", ["shares", "ETF", "", None, 3])
+def test_an_asset_class_the_app_does_not_know_is_rejected(bad):
+    with pytest.raises(ValidationError):
+        validate_row("assets", asset(asset_class=bad))
+
+
+def test_a_single_unit_asset_is_valid():
+    validate_row("assets", asset(asset_class="cash", quantity_tracked=0,
+                                 symbol=""))
+
+
+@pytest.mark.parametrize("field", ["quantity_tracked", "closed"])
+def test_an_asset_flag_must_be_zero_or_one(field):
+    for bad in [2, "1", None, True]:
+        # True == 1 in Python, so it passes the membership test on purpose:
+        # sqlite3 binds it as 1 and the column is an INTEGER either way.
+        if bad is True:
+            continue
+        with pytest.raises(ValidationError):
+            validate_row("assets", asset(**{field: bad}))
+
+
+@pytest.mark.parametrize("field", ["symbol", "account", "user_id", "icon",
+                                   "notes"])
+def test_a_missing_text_column_is_rejected_rather_than_bound_as_null(field):
+    # These columns are TEXT NOT NULL DEFAULT '', and _upsert names every
+    # column: an omitted field arrives as NULL, and NULL into NOT NULL raises
+    # IntegrityError inside the batch loop, discarding every other change.
+    row = asset()
+    del row[field]
+    with pytest.raises(ValidationError):
+        validate_row("assets", row)
+
+
+@pytest.mark.parametrize("bad", ["split", "purchase", "", None])
+def test_an_operation_kind_the_app_does_not_know_is_rejected(bad):
+    with pytest.raises(ValidationError):
+        validate_row("investment_transactions", operation(kind=bad))
+
+
+def test_an_operation_carries_its_direction_in_its_kind_not_a_sign():
+    # A negative amount would subtract from a total meant to be a sum of
+    # magnitudes, and nothing downstream would notice.
+    with pytest.raises(ValidationError):
+        validate_row("investment_transactions", operation(amount_cents=-25000))
+    with pytest.raises(ValidationError):
+        validate_row("investment_transactions", operation(fees_cents=-100))
+    with pytest.raises(ValidationError):
+        validate_row("investment_transactions", operation(quantity_micro=-1))
+    validate_row("investment_transactions", operation(kind="sell"))
+
+
+@pytest.mark.parametrize("field", ["quantity_micro", "amount_cents",
+                                   "fees_cents"])
+def test_investment_figures_must_be_integers(field):
+    for bad in ["1000", 10.5, None]:
+        with pytest.raises(ValidationError):
+            validate_row("investment_transactions", operation(**{field: bad}))
+
+
+def test_a_cash_only_operation_needs_no_quantity():
+    validate_row("investment_transactions",
+                 operation(kind="dividend", quantity_micro=0))
+    validate_row("investment_transactions",
+                 operation(kind="fee", quantity_micro=0, amount_cents=500))
+
+
+def test_a_link_to_a_cash_movement_is_optional():
+    validate_row("investment_transactions",
+                 operation(linked_transaction_id="t1"))
+    validate_row("investment_transactions",
+                 operation(linked_transaction_id=None))
+    with pytest.raises(ValidationError):
+        validate_row("investment_transactions",
+                     operation(linked_transaction_id={"id": "t1"}))
+
+
+def test_a_price_must_be_a_non_negative_integer():
+    for bad in ["102.5", 102.5, None, -1]:
+        with pytest.raises(ValidationError):
+            validate_row("valuations",
+                         valuation(unit_price_micro_cents=bad))
+    validate_row("valuations", valuation(unit_price_micro_cents=0))
+
+
+@pytest.mark.parametrize("bad", ["yahoo", "", None])
+def test_a_price_declares_where_it_came_from(bad):
+    # The column is NOT NULL: an omitted source would be bound as NULL.
+    with pytest.raises(ValidationError):
+        validate_row("valuations", valuation(source=bad))
+    validate_row("valuations", valuation(source="quotes"))
 
 
 # --- the table allow-list ------------------------------------------------

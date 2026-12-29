@@ -12,6 +12,7 @@ export default {
   'nav.add': 'Add',
   'nav.movements': 'Movements',
   'nav.stats': 'Statistics',
+  'nav.investments': 'Investments',
   'nav.settings': 'Settings',
 
   'role.editor': 'Editor',
@@ -34,6 +35,7 @@ export default {
   'recordType.transaction': 'Income/Expense',
   'recordType.invoice': 'Invoice',
   'recordType.contract': 'Contract',
+  'recordType.investment': 'Investment',
 
   'frequency.weekly': 'Every week',
   'frequency.monthly': 'Every month',
@@ -71,6 +73,11 @@ export default {
   'common.amountPlaceholder': '0{sep}00  (formulas too: 12{sep}5+3)',
   'common.invalidFormula': 'Invalid formula',
   'common.amountTooLarge': 'Amount too large',
+  // Only ever shown for two or more: a single failure announces its own reason.
+  'form.checkFields': {
+    one: 'Check the highlighted field',
+    other: 'Check the {count} highlighted fields',
+  },
 
   // --- settings: language and currency ---------------------------------
   'settings.appearance.title': 'Language & currency',
@@ -110,6 +117,7 @@ export default {
   'stats.vsPreviousNone': 'vs previous period: —',
   'stats.vsPrevious': '{arrow} {percent} vs previous period',
   'stats.showTable': 'Show table',
+  'stats.wholePeriods': 'From {from} to {to}: whole periods, so that they can be compared.',
   'stats.noData': 'No data in the selected period.',
   'stats.pickSeries': 'Select at least one series and a period spanning more than one interval.',
 
@@ -130,6 +138,7 @@ export default {
   'stats.totalExpenses': 'Total expenses',
   'stats.addSeries': '+ Add series',
   'stats.seriesSheet': 'Chart series',
+  'stats.seriesHint': 'Choose up to {max} series (categories or subcategories).',
   'stats.apply': 'Apply',
   'stats.removeSeries': 'Remove series: {name}',
 
@@ -273,7 +282,7 @@ export default {
   'refused.discard': 'Discard',
   'refused.discardTitle': 'Discard this entry?',
   'refused.discardConfirm': '“{name}” will be removed from this device. If the server holds an earlier version, that one comes back.',
-  'refused.reason.amount': 'The amount is not valid.',
+  'refused.reason.amount': 'The amount or quantity is not valid.',
   'refused.reason.date': 'A date is missing or not valid.',
   'refused.reason.tooLong': 'One of the texts is too long.',
   'refused.reason.oldServer': 'The server is older than this app and does not know this kind of entry. Update the server, then send it again.',
@@ -297,6 +306,13 @@ export default {
   'budgets.enterCodeTitle': 'Enter the code',
   'budgets.revokedIntro': 'This device’s access has been revoked. Enter a valid code to resume syncing: the data already here stays where it is.',
   'budgets.noCodeIntro': 'This budget is already on this device but has no access code yet. Enter one to start syncing: the data already here stays where it is.',
+
+  'budgets.another.title': 'This is a different budget',
+  'budgets.another.body': 'The code opens “{other}”. What this device holds is “{name}”, which is not the same budget, even if the names match.',
+  'budgets.another.add': 'Add it as a separate budget',
+  'budgets.another.addHint': '“{name}” stays on this device as it is, and you can switch between the two.',
+  'budgets.another.fill': 'Copy this device’s entries into it',
+  'budgets.another.fillHint': 'Only if the server lost “{name}” and this new budget was made to take its place. Everything on this device goes into it, for everybody who uses it.',
 
   'budgets.switcherTitle': 'Budgets',
   'budgets.codeRequired': 'code required',
@@ -429,16 +445,195 @@ export default {
   'settings.sync.info': 'Device: {device} · Last sequence received: {seq}. Data syncs automatically whenever the budget’s server is reachable.',
   'settings.sync.now': 'Sync now',
   'settings.backup.title': 'Backup',
-  'settings.backup.body': 'Download a copy of the active budget as JSON. The real database is the SQLite file on the machine hosting the budget: copy that somewhere safe from time to time.',
+  'settings.backup.body': 'Download the active budget as a JSON file, to use the numbers elsewhere. DOMUS cannot read it back: the backup that can be restored is made on the machine hosting the budget, with python manage.py backup.',
   'settings.backup.export': 'Export data (JSON)',
   'settings.backup.filename': 'budget-backup',
 
   // --- settings: about ---------------------------------------------------
   'settings.about.title': 'About DOMUS',
   'settings.about.body': 'Free and open-source software under the MIT licence. There is no account and no company behind it, and nothing about how you use it leaves your devices.',
+  'settings.about.version': 'Version {version}',
   'settings.about.repo': 'View the source on GitHub',
   'settings.about.supportHint': 'DOMUS is free and stays that way: nothing is locked behind this, and the app will never ask again.',
   'settings.about.support': 'Buy me a coffee',
+
+  // --- investments: asset classes ----------------------------------------
+  // The stored values are identifiers and stay English everywhere, like
+  // `direction` and `invoice_type`. These are only their labels.
+  'assetClass.etf': 'ETF',
+  'assetClass.fund': 'Fund',
+  'assetClass.equity': 'Shares',
+  'assetClass.bond': 'Bonds',
+  'assetClass.crypto': 'Crypto',
+  'assetClass.cash': 'Savings account',
+  'assetClass.property': 'Property',
+  'assetClass.other': 'Other',
+
+  // --- investments: operation kinds --------------------------------------
+  // A holding is bought and sold; an account is paid into and taken out of.
+  // Same four kinds, two vocabularies — the `.single` ones are for assets held
+  // as one indivisible thing rather than a number of units.
+  'invKind.buy': 'Buy',
+  'invKind.sell': 'Sell',
+  'invKind.dividend': 'Dividend',
+  'invKind.fee': 'Fee',
+  'invKind.buy.single': 'Pay in',
+  'invKind.sell.single': 'Withdraw',
+  'invKind.dividend.single': 'Interest',
+  'invKind.fee.single': 'Fee',
+
+  // --- investments: the screen -------------------------------------------
+  'investments.value': 'Value now',
+  'investments.invested': 'Invested',
+  'investments.gain': 'Gain/loss',
+  // The amount is the most that was ever paid in at one time.
+  'investments.gainRatio': '{percent} of {amount} paid in',
+  'investments.unrealized': 'Unrealised',
+  'investments.realized': 'Realised',
+  'investments.income': 'Dividends & interest',
+  'investments.fees': 'Fees paid',
+  'investments.allocation': 'Allocation',
+  'investments.positions': 'Positions',
+  'investments.operations': 'Operations',
+  'investments.overTime': 'Over time',
+  'investments.owner.label': 'Whose',
+  'investments.units': '{quantity} units',
+  'investments.linked': 'movement',
+  'investments.col.class': 'Type',
+  'investments.col.share': 'Share',
+  'investments.series.value': 'Value',
+  'investments.series.contributed': 'Paid in',
+  'investments.noPositions': 'Nothing held for this person.',
+  'investments.noOperations': 'No operations recorded yet.',
+
+  'investments.empty.title': 'Investments',
+  'investments.empty.body': 'What the household holds besides what is in the current account: funds, shares, a savings account, a property. Record an asset, then the operations on it, and update its price now and then to see what it is worth.',
+  'investments.empty.readOnly': 'No assets have been recorded in this budget.',
+  'investments.noAssets.title': 'No assets yet',
+  'investments.noAssets.body': 'An operation belongs to something. Create the asset first — the fund, the account, the property — and then record what was done with it.',
+
+  'investments.newAsset': 'New asset',
+  'investments.editAsset': 'Edit asset',
+  'investments.newOperation': 'New operation',
+  'investments.editOperation': 'Edit operation',
+  'investments.updatePrice': 'Update price',
+  'investments.assetSaved': 'Asset saved',
+  'investments.assetDeleted': 'Asset deleted',
+  'investments.operationSaved': 'Operation saved',
+  'investments.operationDeleted': 'Operation deleted',
+  'investments.operationAndMovementDeleted': 'Operation and its movement deleted',
+
+  // Prices are typed in by hand, so how old one is has to be visible: a figure
+  // nobody has refreshed must not present itself as today's.
+  'investments.priceAsOf': 'Price of {date}',
+  'investments.priceStale': 'Price of {date} — out of date',
+  'investments.unpriced': 'Never valued',
+  'investments.note.unpriced': {
+    one: '1 position has never been valued and is shown at what it cost.',
+    other: '{count} positions have never been valued and are shown at what they cost.',
+  },
+  'investments.note.stale': {
+    one: '1 price is more than a week old.',
+    other: '{count} prices are more than a week old.',
+  },
+  'investments.note.oversold': {
+    one: '1 asset has more sold than was ever bought: its figures leave the excess out.',
+    other: '{count} assets have more sold than was ever bought: their figures leave the excess out.',
+  },
+  'investments.oversoldBadge': 'check the sales',
+  'investments.oversold': '{quantity} units were sold that were never bought. They are left out of every figure until the operations are corrected.',
+
+  // Fetching prices is off unless the household's own server was told to do it,
+  // and it is that server which asks the provider — the phone never does.
+  'investments.fetchPrices': 'Fetch prices',
+  'investments.fetchPrices.done': {
+    one: '1 price updated',
+    other: '{count} prices updated',
+  },
+  'investments.fetchPrices.title': 'Prices found',
+  'investments.fetchPrices.found': '{price} · {symbol}',
+  'investments.fetchPrices.foreign': '{price} — not in {currency}, so it cannot be saved. Use the ticker of an exchange that quotes in {currency}, or enter the price by hand.',
+  'investments.fetchPrices.noCurrency': '{price} — the server did not say in which currency. Tick it only if it is yours.',
+  'investments.fetchPrices.none': 'No price for {symbol}',
+  'investments.fetchPrices.save': {
+    one: 'Save 1 price',
+    other: 'Save {count} prices',
+  },
+  'investments.fetchPrices.disabled': 'This budget\'s server does not fetch prices. Whoever runs it can turn it on with: python manage.py quotes --enable',
+  'investments.fetchPrices.unreachable': 'Could not reach the server. Prices can always be entered by hand.',
+
+  'investments.closeAsset': 'Close this asset',
+  'investments.closeAsset.hint': 'Keeps the history and takes it out of the active portfolio. If there is still something in it, you will be asked what you received for it. You can reopen it at any time.',
+  'investments.closing.title': 'Close {name}',
+  'investments.closing.body': 'Closing means there is nothing left in it. Say what came out at the end: the sale, or the last withdrawal.',
+  'investments.closing.amount': 'Amount received',
+  'investments.closing.amountHint': 'Filled in with the latest value. Correct it to what you really received, or enter 0 if you have already recorded it.',
+  'investments.reopenAsset': 'Reopen this asset',
+  'investments.closed': 'Asset closed',
+  'investments.reopened': 'Asset reopened',
+  'investments.closedBadge': 'closed',
+  'investments.showClosed': {
+    one: 'Show 1 closed asset',
+    other: 'Show {count} closed assets',
+  },
+  'investments.deleteAsset': 'Delete asset',
+  'investments.deleteAsset.blocked': {
+    one: 'It has 1 operation. Close it instead: deleting would lose that history.',
+    other: 'It has {count} operations. Close it instead: deleting would lose that history.',
+  },
+
+  // --- investments: the asset form ---------------------------------------
+  'asset.symbol': 'Ticker or ISIN',
+  'asset.symbolPlaceholder': 'VWCE.DE',
+  'asset.symbolHint': 'Optional, and only a note to yourself unless prices are fetched for this budget.',
+  'asset.class': 'Type',
+  'asset.tracked': 'How it is held',
+  'asset.tracked.units': 'A number of units',
+  'asset.tracked.single': 'One single amount',
+  'asset.tracked.hint': 'Units for a fund or a share, where a quantity is bought at a price. One amount for a savings account or a property, where what you own is the thing itself and its price is its whole value.',
+  'asset.account': 'Where it is held',
+  'asset.accountPlaceholder': 'Broker, bank…',
+  'asset.owner': 'Whose it is',
+  'asset.owner.household': 'The household',
+  'asset.owner.hint': 'Only for the per-person view. It changes no figure in the totals.',
+  'asset.icon': 'Icon',
+  'asset.error.name': 'Give the asset a name',
+
+  // --- investments: the operation form -----------------------------------
+  'invTx.asset': 'Asset',
+  'invTx.kind': 'Operation',
+  'invTx.date': 'Date',
+  'invTx.quantity': 'Quantity',
+  'invTx.quantityPlaceholder': '0',
+  'invTx.quantityHint': 'Up to six decimals, for a fraction of a unit.',
+  'invTx.amount': 'Amount moved',
+  'invTx.amountHint': 'What actually left or entered the account, commission included — the figure on the statement.',
+  'invTx.fees': 'Of which commission',
+  'invTx.feesHint': 'Optional. Part of the amount above, not on top of it.',
+  'invTx.unitPricePreview': 'Price per unit: {price}',
+  // Investments and cash are two separate ledgers: buying a fund is not an
+  // expense, it is money moving from one place it is held to another. This is
+  // how the cash side gets recorded when the household wants it recorded.
+  'invTx.alsoMovement': 'Record this as a movement too',
+  'invTx.alsoMovement.hint': 'Off by default: an investment operation does not touch the income and expense figures on its own. Tick it and an ordinary movement is written alongside, for the money that really left or entered the account.',
+  'invTx.alreadyLinked': 'Already recorded as a movement. Editing this operation leaves that movement as it is; deleting the operation deletes it too.',
+  'invTx.movementDescription': 'Investment · {kind}',
+  'invTx.error.date': 'Choose a date',
+  'invTx.error.amount': 'Enter the amount moved',
+  'invTx.error.quantity': 'Enter the quantity',
+  'invTx.error.oversell': 'Only {held} units were held on {date}',
+  'invTx.error.oversellLater': 'This would leave the sale of {date} with only {held} units to sell',
+  'invTx.error.fees': 'Invalid commission',
+
+  // --- investments: the price sheet --------------------------------------
+  'valuation.title': 'Price of {name}',
+  'valuation.date': 'On date',
+  'valuation.unitPrice': 'Price per unit',
+  'valuation.unitPrice.hint': 'What one unit was worth on that date. The value of the position is worked out from the quantity held.',
+  'valuation.totalValue': 'Value on that date',
+  'valuation.totalValue.hint': 'What the whole thing was worth at the end of that day. Money paid in or taken out later is added to it until you enter a new value.',
+  'valuation.saved': 'Price saved',
+  'valuation.error.price': 'Enter a valid price',
 
   // --- help ------------------------------------------------------------
   'settings.help.title': 'Guide',

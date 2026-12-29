@@ -1,11 +1,16 @@
 """Last-write-wins merge logic for /api/sync.
 
 Protocol:
-  request  {device_id, last_seq, changes: [{table, row}]}
-  response {new_seq, results: [{table, id, status, reason?}],
+  request  {device_id, last_seq, generation?, changes: [{table, row}]}
+  response {new_seq, generation, results: [{table, id, status, reason?}],
             changes: [{table, row}]}   # every row with server_seq > last_seq,
                                        # and the stored version of every row
                                        # answered with 'stale'
+
+When the generation of the file is not the one in the request, the file is not
+the one the device knew, and its last_seq counts for nothing here. `changes` is
+then the whole budget, and the device sends back what it has that is missing or
+newer. An app from before version 1.0 sends no generation and gets neither.
 
 Merge rule: a change is applied when the row does not exist yet or when its
 (updated_at, device_id) tuple is strictly greater than the stored one —
@@ -21,10 +26,24 @@ import re
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 
-from db import next_seq, current_seq
+from db import current_seq, generation, new_generation, next_seq
 
 SYNCED_TABLES = ("users", "categories", "transactions", "invoices",
-                 "contracts", "recurrences")
+                 "contracts", "assets", "investment_transactions",
+                 "valuations", "recurrences")
+
+# What an app from before version 1.0 may not know. One of these rows would stop
+# everything after it from arriving, so such an app is not sent any. It gets
+# them all once it is updated: its first exchange is then a complete one.
+NEW_IN_1_0 = ("assets", "investment_transactions", "valuations")
+
+# Investment records: the values the app knows. Kept here rather than as CHECK
+# constraints in the schema, because a CHECK cannot be altered in SQLite
+# without rebuilding the table — see the note above `assets` in db.py.
+ASSET_CLASSES = ("equity", "bond", "etf", "fund", "crypto", "cash",
+                 "property", "other")
+INVESTMENT_KINDS = ("buy", "sell", "dividend", "fee")
+VALUATION_SOURCES = ("manual", "quotes")
 
 TABLE_FIELDS = {
     "users": ("name",),
@@ -39,6 +58,17 @@ TABLE_FIELDS = {
     ),
     "contracts": (
         "user_id", "payment_date", "amount_cents", "contractor", "notes",
+    ),
+    "assets": (
+        "name", "symbol", "asset_class", "account", "user_id",
+        "quantity_tracked", "icon", "sort_order", "notes", "closed",
+    ),
+    "investment_transactions": (
+        "asset_id", "date", "kind", "quantity_micro", "amount_cents",
+        "fees_cents", "notes", "linked_transaction_id",
+    ),
+    "valuations": (
+        "asset_id", "date", "unit_price_micro_cents", "source",
     ),
     "recurrences": (
         "record_type", "frequency", "start_date", "end_date", "resume_date",
@@ -69,6 +99,11 @@ TEXT_FIELDS = {
     "invoices": ("user_id", "invoice_type", "issue_date", "subject",
                  "payment_date", "notes"),
     "contracts": ("user_id", "payment_date", "contractor", "notes"),
+    "assets": ("name", "symbol", "asset_class", "account", "user_id", "icon",
+               "notes"),
+    "investment_transactions": ("asset_id", "date", "kind", "notes",
+                                "linked_transaction_id"),
+    "valuations": ("asset_id", "date", "source"),
     "recurrences": ("record_type", "frequency", "start_date", "end_date",
                     "resume_date"),
 }
@@ -78,6 +113,8 @@ DATE_FIELDS = {
     "transactions": ("date",),
     "invoices": ("issue_date", "payment_date"),
     "contracts": ("payment_date",),
+    "investment_transactions": ("date",),
+    "valuations": ("date",),
     "recurrences": ("start_date", "end_date", "resume_date"),
 }
 
@@ -175,7 +212,8 @@ def _require_present_text(table: str, row: dict, fields: tuple) -> None:
     _upsert names every column explicitly and binds row.get(field), so a field
     the client left out arrives as NULL rather than as "absent" — and the column
     default only applies to an INSERT that omits the column, which this one
-    never does.
+    never does. NULL into NOT NULL raises IntegrityError inside the batch loop:
+    the same 500-that-discards-the-batch _validate_text_fields exists to stop.
     """
     for field in fields:
         _require(isinstance(row.get(field), str), f"missing {field}")
@@ -220,6 +258,25 @@ def validate_row(table: str, row: dict) -> None:
         _require(isinstance(row.get("template"), dict), "invalid template")
         return
 
+    if table == "assets":
+        _require(bool(str(row.get("name", "")).strip()), "missing name")
+        _require(row.get("asset_class") in ASSET_CLASSES, "invalid asset_class")
+        _require(row.get("quantity_tracked") in (0, 1),
+                 "invalid quantity_tracked")
+        _require(row.get("closed") in (0, 1), "invalid closed flag")
+        _require(_is_int(row.get("sort_order")), "invalid sort_order")
+        _require_present_text(table, row,
+                              ("symbol", "account", "user_id", "icon", "notes"))
+        return
+
+    if table == "valuations":
+        _require(bool(row.get("asset_id")), "missing asset_id")
+        _require(bool(row.get("date")), "missing date")
+        _require(_is_int(row.get("unit_price_micro_cents"), 0),
+                 "invalid unit_price_micro_cents")
+        _require(row.get("source") in VALUATION_SOURCES, "invalid source")
+        return
+
     _require(_is_int(row.get("amount_cents")), "invalid amount_cents")
 
     if table == "transactions":
@@ -258,6 +315,20 @@ def validate_row(table: str, row: dict) -> None:
         _require(bool(row.get("user_id")), "missing user_id")
         _require(bool(row.get("payment_date")), "missing payment_date")
         _require_present_text(table, row, ("contractor", "notes"))
+    elif table == "investment_transactions":
+        _require(bool(row.get("asset_id")), "missing asset_id")
+        _require(bool(row.get("date")), "missing date")
+        _require(row.get("kind") in INVESTMENT_KINDS, "invalid kind")
+        # The direction of an operation is its `kind`, never the sign of its
+        # money: a negative amount here would quietly subtract from a total
+        # that is meant to be a sum of magnitudes.
+        _require(row["amount_cents"] >= 0, "negative amount_cents")
+        for field in ("quantity_micro", "fees_cents"):
+            _require(_is_int(row.get(field), 0), f"invalid {field}")
+        # Whether a quantity is *required* depends on the asset being tracked
+        # or single-unit, which this row does not carry and this function does
+        # not get a connection to look up. That rule lives in the client.
+        _require_present_text(table, row, ("notes",))
 
 
 def _existing_version(conn: sqlite3.Connection, table: str, row_id: str):
@@ -274,7 +345,7 @@ def _is_newer(incoming: dict, existing: sqlite3.Row) -> bool:
 
 
 def _generated_again(table: str, incoming: dict, existing: sqlite3.Row) -> bool:
-    """An occurrence worked out late by an app from before domus-v3.1.
+    """An occurrence worked out late by an app from before domus-v5.
 
     Those stamped a generated occurrence with the moment they generated it, so
     a phone opened after weeks sent copies newer than every correction and
@@ -414,29 +485,46 @@ def _identity(table, row) -> dict:
     return {"table": table, "id": row_id if _is_text(row_id) else None}
 
 
+NUMBER_TAKEN = "invoice_number_conflict"
+
+
 def apply_changes(conn: sqlite3.Connection, changes: list) -> list:
     # Takes the write lock before reading anything. Otherwise two devices
     # syncing at the same instant could both look, both find their version to
     # be the newer one, and leave whichever wrote last.
     if changes and not conn.in_transaction:
         conn.execute("BEGIN IMMEDIATE")
-    results = []
-    for change in changes:
-        table, row = _split(change)
-        result = _identity(table, row)
-        results.append(result)
-        conn.execute("SAVEPOINT change")
-        try:
-            result["status"] = _apply(conn, table, row)
-        except ValidationError as exc:
-            result.update(status="rejected", reason=str(exc))
-        except UNSTORABLE as exc:
-            result.update(status="rejected",
-                          reason=f"cannot be stored: {type(exc).__name__}")
-        if result["status"] == "rejected":
-            conn.execute("ROLLBACK TO change")
-        conn.execute("RELEASE change")
+    results = [_attempt(conn, change) for change in changes]
+    # An invoice number may be freed by a change further on: the invoice that
+    # had it was deleted or renumbered, and changes come in no useful order.
+    waiting = [i for i, r in enumerate(results)
+               if r.get("reason") == NUMBER_TAKEN]
+    while waiting:
+        for i in waiting:
+            results[i] = _attempt(conn, changes[i])
+        still = [i for i in waiting if results[i].get("reason") == NUMBER_TAKEN]
+        if len(still) == len(waiting):
+            break
+        waiting = still
     return results
+
+
+def _attempt(conn: sqlite3.Connection, change) -> dict:
+    """Store one change, or say why not and leave no trace of it."""
+    table, row = _split(change)
+    result = _identity(table, row)
+    conn.execute("SAVEPOINT change")
+    try:
+        result["status"] = _apply(conn, table, row)
+    except ValidationError as exc:
+        result.update(status="rejected", reason=str(exc))
+    except UNSTORABLE as exc:
+        result.update(status="rejected",
+                      reason=f"cannot be stored: {type(exc).__name__}")
+    if result["status"] == "rejected":
+        conn.execute("ROLLBACK TO change")
+    conn.execute("RELEASE change")
+    return result
 
 
 def _apply(conn: sqlite3.Connection, table, row) -> str:
@@ -449,8 +537,7 @@ def _apply(conn: sqlite3.Connection, table, row) -> str:
                                  or _generated_again(table, row, existing)):
         return "stale"
     if table == "invoices":
-        _require(not _invoice_number_conflict(conn, row),
-                 "invoice_number_conflict")
+        _require(not _invoice_number_conflict(conn, row), NUMBER_TAKEN)
 
     row = {**row, "updated_at": _no_later_than_now(row["updated_at"])}
     if row["deleted"] == 1:
@@ -481,9 +568,10 @@ def _load(conn: sqlite3.Connection, table: str, where: str, value) -> list:
     return changes
 
 
-def collect_changes(conn: sqlite3.Connection, since_seq: int) -> list:
+def collect_changes(conn: sqlite3.Connection, since_seq: int,
+                    tables: tuple = SYNCED_TABLES) -> list:
     changes = []
-    for table in SYNCED_TABLES:
+    for table in tables:
         changes += _load(conn, table, "server_seq > ?", since_seq)
     changes.sort(key=lambda c: c["row"]["server_seq"])
     return changes
@@ -502,8 +590,34 @@ def _winners(conn: sqlite3.Connection, results: list, changes: list) -> list:
             for change in _load(conn, table, "id = ?", row_id)]
 
 
+def _notice_replacement(conn: sqlite3.Connection, last_seq: int,
+                        known_generation: str) -> None:
+    """Start a new generation if this file is older than a device remembers.
+
+    `manage.py restore` starts one itself. This is for a file somebody copied
+    back by hand, which still carries the generation it had: a device that has
+    seen number 110 is proof that a file at number 100 went back in time.
+    """
+    if last_seq <= current_seq(conn):
+        return
+    conn.execute("BEGIN IMMEDIATE")
+    if generation(conn) == known_generation:  # nobody else was first
+        new_generation(conn)
+    conn.commit()
+
+
 def handle_sync(conn: sqlite3.Connection, last_seq: int, changes: list,
-                role: str = "editor") -> dict:
+                role: str = "editor", known_generation: str = None) -> dict:
+    if role == "editor" and known_generation == generation(conn):
+        _notice_replacement(conn, last_seq, known_generation)
+    current = generation(conn)
+    if known_generation is None:
+        tables = tuple(t for t in SYNCED_TABLES if t not in NEW_IN_1_0)
+    else:
+        tables = SYNCED_TABLES
+        if known_generation != current:
+            last_seq = 0
+
     if role == "editor":
         results = apply_changes(conn, changes)
         conn.commit()
@@ -517,9 +631,10 @@ def handle_sync(conn: sqlite3.Connection, last_seq: int, changes: list,
     # Read before the changes: a row stored in between is then sent again next
     # time, where the other order would skip it.
     new_seq = current_seq(conn)
-    fresh = collect_changes(conn, last_seq)
+    fresh = collect_changes(conn, last_seq, tables)
     return {
         "new_seq": new_seq,
+        "generation": current,
         "results": results,
         "changes": _winners(conn, results, fresh) + fresh,
     }

@@ -63,11 +63,17 @@ Available in English and Italian, switchable in Settings.
 - **Not only income and expenses.** It also handles invoices — sequential
   numbering per person and year, payment status — and contracts, which is
   useful to anyone with occasional freelance income.
+- **What the household owns, not only what it spends.** Funds, ETFs, shares, a
+  savings account, a property: quantities, what they cost, what they are worth
+  now, gains realised and not, and how it is all split by type. Buying a fund
+  is not treated as an expense — the money moved from one place you keep it to
+  another — so it never distorts the spending figures, and a movement is
+  recorded alongside only if you ask for one.
 - **Nothing to build, nothing to lock you in.** The interface is plain
   JavaScript: no libraries, no build step, no package updates to keep up with.
   The server is Python with FastAPI and SQLite: two dependencies in total.
-  Backup is copying a folder, JSON export is one click, and the database opens
-  in any SQLite tool.
+  A backup is one command and one file, JSON export is one click, and the
+  database opens in any SQLite tool.
 
 ## Compared with a cloud budgeting app
 
@@ -92,6 +98,12 @@ Worth knowing before you download it:
   it is off you keep working offline and everything lines up when it returns.
 - **No automatic connection to banks or cards**: entries are typed in by hand.
   That is also why there is nothing to authorise with any outside service.
+- **Investment prices are typed in too**, by default. There is one exception you
+  can switch on: `python manage.py quotes --enable` lets *your own server* look
+  up prices for assets you have given a ticker to. Your phone still talks only
+  to your server; the price provider learns that server's address and the
+  symbols asked about, and nothing about quantities or amounts. It is off until
+  somebody turns it on, and everything works without it.
 - **Read-only prevents changes, it does not hide data.** A connected device
   holds a complete copy of the budget: revoking its code stops its access from
   that moment on, but erases nothing remotely. Give one only to someone who may
@@ -149,7 +161,8 @@ Then:
   never translated. New budgets are seeded from the language chosen at creation.
 
 ```
-server/    FastAPI + SQLite (main.py, db.py, sync.py, registry.py, manage.py)
+server/    FastAPI + SQLite (main.py, db.py, sync.py, registry.py, backup.py,
+           quotes.py, manage.py)
 webapp/    static PWA (vanilla HTML/CSS/JS, no external dependencies)
 tools/     consistency checks, run with node
 data/      registry.db + budgets/<id>.db (created by manage.py)
@@ -159,12 +172,23 @@ Inside `webapp/js/`: `i18n.js` and `i18n/` (translation and locale),
 `db.js` (the IndexedDB replica, partitioned per budget), `sync.js`,
 `pairing.js` (connecting to a budget), `recurring.js` (occurrences and
 expiries), `renewals.js` (which repetitions need a decision), `data.js`
-(suggestions and lookups over the replica), `components.js` (shared widgets),
-and one view per screen in `views/`.
+(suggestions and lookups over the replica), `units.js` (quantities and unit
+prices as integers), `portfolio.js` (what the investment records add up to),
+`buckets.js` (the month/quarter/year grid both charts share),
+`components.js` (shared widgets), and one view per screen in `views/`.
 
-Administration — creating budgets, issuing and revoking codes — happens only on
-the machine hosting the server, with `python server/manage.py`. The app has no
-privileged surface at all.
+The money arithmetic that is easy to get wrong and hard to notice —
+`formula.js`, `units.js`, `portfolio.js` — is kept in modules with no DOM in
+them, so it can be tested. `tests/js/` does exactly that.
+
+Administration — creating budgets, issuing and revoking codes, backups, turning
+price lookups on — happens only on the machine hosting the server, with
+`python server/manage.py`. The app has no privileged surface at all.
+
+Upgrading from an older version needs nothing: a budget file is brought up to date
+on its first sync. `python server/manage.py upgrade` does the same thing in front
+of you, if you would rather watch it happen. What each version brings is in the
+[changelog](CHANGELOG.md).
 
 ## Contributing
 

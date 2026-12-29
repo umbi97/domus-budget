@@ -17,7 +17,7 @@ concept against a demo budget (`python server/seed_demo.py`) is ideal.
 
 Expect an acknowledgement within a week. This is a spare-time project run by
 one person: there is no bounty, and no guaranteed fix window. Fixes land in
-`main` and are described in the release notes.
+`main` and are described in the [changelog](CHANGELOG.md).
 
 ## What is in scope
 
@@ -28,6 +28,11 @@ one person: there is no bounty, and no guaranteed fix window. Fixes land in
 - Code execution in the web app from data that syncs between devices —
   category names, subcategories, subjects, notes and the like.
 - Anything that lets an unauthenticated caller on the LAN read budget data.
+- Making the server issue a request to an address of the caller's choosing
+  through `/api/quotes`. The caller sends symbols and a currency code and nothing
+  else; the provider is a server setting, both are matched against a strict
+  pattern and there is no request field naming a host, a path or a URL. Anything
+  that gets around that is a real finding.
 
 ## What is out of scope
 
@@ -45,14 +50,21 @@ These are known and documented properties of the design, not bugs:
 - **A read-only device still holds all the data.** `viewer` prevents changes;
   it does not hide anything. Revoking the code stops future access but erases
   nothing already on that phone.
-- **Anyone with shell access to the server has the data.** The SQLite files are
-  not encrypted at rest. Access codes and tokens are hashed; budget rows are
-  not.
+- **Anyone with shell access to the server, or with a backup of it, has the
+  data.** Neither the SQLite files nor the file `manage.py backup` writes are
+  encrypted. Access codes and tokens are hashed; budget rows are not.
 - **Rate limiting is per client address and in-process.** Behind a reverse
   proxy that presents every request as `127.0.0.1` — including
   `tailscale serve` — the whole household shares one bucket, so five wrong
   codes lock everyone out of *pairing* for fifteen minutes. Existing paired
   devices are unaffected. This fails closed, which is the intended direction.
+- **Price quotes tell a third party which symbols you asked about.** Off by
+  default; turned on with `manage.py quotes --enable`. When on, this server —
+  not your phone — asks the provider, so the provider learns the server's public
+  address and the list of symbols (CoinGecko also the currency), over HTTPS. It
+  never learns quantities, amounts, who owns what or anything else in the budget,
+  and no budget data is sent in the request. It is a deliberate trade you opt
+  into, and everything works with it off: prices can always be typed in.
 - Anything requiring physical access to an unlocked, already-paired phone.
 
 ## How access works

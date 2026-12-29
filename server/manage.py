@@ -6,18 +6,28 @@ issuing or revoking access codes happens only here, never from the app.
     python manage.py budgets
     python manage.py create "Home"
     python manage.py create "Casa" --seed-lang it
+    python manage.py backup
+    python manage.py backup E:\\domus --keep 12
+    python manage.py restore E:\\domus\\domus-backup-2026-12-29-193000.zip
     python manage.py codes home
     python manage.py add-code home --label "Alex" --role editor
     python manage.py revoke-code 3
     python manage.py devices
     python manage.py revoke-device a1b2c3d4
     python manage.py rename home "New home"
+    python manage.py upgrade
+    python manage.py quotes
+    python manage.py quotes --enable --provider yahoo
 """
 
 import argparse
+import sqlite3
 import sys
+from pathlib import Path
 
+import backup
 import db
+import quotes
 import registry
 
 ROLE_LABELS = {"editor": "editor", "viewer": "read-only"}
@@ -73,11 +83,126 @@ def cmd_create(args) -> int:
     if path.exists():
         sys.exit(f"The file {path} already exists. Pick another id with --id.")
     registry.create_budget(budget_id, args.name)
-    db.init_budget_db(path, args.seed_lang)
+    db.init_budget_db(path, None if args.empty else args.seed_lang)
     print(f"Budget '{budget_id}' created: {path}")
     print("Now issue an access code:")
     print(f"  python manage.py add-code {budget_id} "
           f"--label \"Name\" --role editor")
+    return 0
+
+
+def cmd_upgrade(args) -> int:
+    """Apply the current schema to budget files created by an older version.
+
+    The server does this by itself on the first sync of each budget, so this is
+    for the administrator who would rather see it happen than trust it did.
+    """
+    rows = ([budget_or_exit(args.budget)] if args.budget
+            else registry.list_budgets())
+    if not rows:
+        print("No budgets yet.")
+        return 0
+    for row in rows:
+        path = db.budget_db_path(row["id"])
+        if not path.exists():
+            print(f"{row['id']:<20} file missing: {path}")
+            continue
+        conn = db.get_connection(path)
+        try:
+            before = db.upgrade_schema(conn)
+        finally:
+            conn.close()
+        note = ("already up to date" if before == db.SCHEMA_VERSION
+                else f"upgraded from version {before} to {db.SCHEMA_VERSION}")
+        print(f"{row['id']:<20} {note}")
+    return 0
+
+
+def cmd_backup(args) -> int:
+    if args.keep is not None and args.keep < 1:
+        sys.exit("--keep needs a number from 1 up.")
+    folder = Path(args.folder) if args.folder else backup.default_folder()
+    path = backup.create(folder)
+    print(f"Backup written: {path}")
+    missing = backup.missing()
+    if missing:
+        # Nothing is deleted either: an older backup may be the last one that
+        # has them.
+        sys.exit(f"NOT in it, because the file is not there: "
+                 f"{', '.join(missing)}. Look in {db.BUDGETS_DIR}")
+    if args.keep:
+        gone = backup.prune(folder, args.keep)
+        if gone:
+            print(f"Older backups deleted: {len(gone)}")
+    print("It holds the whole budget, readable by anyone who has the file.")
+    if not args.folder:
+        print("It is on the same disk as the budget: copy it to another one,")
+        print("or say where to write it:  python manage.py backup E:\\domus")
+    return 0
+
+
+def cmd_restore(args) -> int:
+    with backup.opened(Path(args.backup)) as copy:
+        steps = backup.plan(copy, args.budget, args.new_id)
+        for step in steps:
+            print(f"{step.target_id}  \"{step.name}\"")
+            print("  the entries here are replaced by the ones in the backup"
+                  if step.replaces else "  added to this server")
+            print("  access codes and devices stay as they are here"
+                  if step.registered else
+                  "  access codes and devices as they were on the day of the "
+                  "backup")
+        if not args.yes and not _confirmed():
+            print("Nothing was changed.")
+            return 1
+        saved = backup.save_current()
+        if saved:
+            print(f"What was here is saved in: {saved}")
+        backup.restore(copy, steps)
+    print()
+    print("Done. The server can keep running.")
+    print("Entries made after the backup are not lost if a phone or computer has")
+    print("them: each one sends back what is missing the next time it syncs. So")
+    print("open the app once on every device.")
+    if any(not step.registered for step in steps):
+        print()
+        print("A code revoked after the backup works again. Check them with:")
+        print("  python manage.py codes")
+    return 0
+
+
+def _confirmed() -> bool:
+    try:
+        return input("Go ahead? Type yes: ").strip().lower() == "yes"
+    except EOFError:
+        sys.exit("Nobody to ask. Add --yes to go ahead without asking.")
+
+
+def cmd_quotes(args) -> int:
+    """Turn the optional price lookup on or off, or report where it stands."""
+    if args.provider or args.enable or args.disable:
+        try:
+            quotes.configure(
+                enabled=True if args.enable else False if args.disable else None,
+                provider=args.provider,
+            )
+        except ValueError as exc:
+            sys.exit(str(exc))
+    print(f"Price quotes: {'on' if quotes.is_enabled() else 'off'}")
+    print(f"Provider:     {quotes.provider_name()}"
+          f"   (available: {', '.join(sorted(quotes.PROVIDERS))})")
+    if quotes.is_enabled() and quotes.provider_name() not in quotes.PROVIDERS:
+        print()
+        print("  This provider is no longer available, so no prices are fetched.")
+        print("  Choose another: python manage.py quotes --provider "
+              f"{quotes.DEFAULT_PROVIDER}")
+    elif quotes.is_enabled():
+        print()
+        print("  This machine asks the provider, so phones still talk only to")
+        print("  this server. The provider sees this server's address and the")
+        print("  symbols asked about — not quantities, and not what they are")
+        print("  worth. Prices are only ever a suggestion: what gets recorded")
+        print("  is an ordinary valuation you can edit or delete.")
     return 0
 
 
@@ -166,7 +291,39 @@ def build_parser() -> argparse.ArgumentParser:
     # starting set is written, and only ever at creation time.
     p.add_argument("--seed-lang", default="en", choices=sorted(db.SEED_LANGS),
                    help="language of the starting categories (default: en)")
+    p.add_argument("--empty", action="store_true",
+                   help="no starting categories: for a budget about to be "
+                   "filled from a phone that has all of its entries")
     p.set_defaults(func=cmd_create)
+
+    p = sub.add_parser("backup", help="copy every budget into one file")
+    p.add_argument("folder", nargs="?",
+                   help="where to write it (default: data/backups)")
+    p.add_argument("--keep", type=int, metavar="N",
+                   help="then delete all but the newest N backups there")
+    p.set_defaults(func=cmd_backup)
+
+    p = sub.add_parser("restore", help="put a backup back")
+    p.add_argument("backup", help="the zip, or a copy of the data folder")
+    p.add_argument("budget", nargs="?",
+                   help="one budget (default: all in the backup)")
+    p.add_argument("--as", dest="new_id", metavar="ID",
+                   help="put it back under another id")
+    p.add_argument("--yes", action="store_true", help="do not ask first")
+    p.set_defaults(func=cmd_restore)
+
+    p = sub.add_parser("quotes",
+                       help="optional price lookup: state, on, off")
+    p.add_argument("--enable", action="store_true")
+    p.add_argument("--disable", action="store_true")
+    p.add_argument("--provider", help=f"one of "
+                   f"{', '.join(sorted(quotes.PROVIDERS))}")
+    p.set_defaults(func=cmd_quotes)
+
+    p = sub.add_parser("upgrade",
+                       help="apply the current schema to existing budgets")
+    p.add_argument("budget", nargs="?", help="one budget, or all of them")
+    p.set_defaults(func=cmd_upgrade)
 
     p = sub.add_parser("rename", help="change a budget's name")
     p.add_argument("budget")
@@ -203,12 +360,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    registry.init_registry()
     args = build_parser().parse_args()
     try:
+        registry.init_registry()
         return args.func(args)
-    except ValueError as exc:
+    except (ValueError, backup.BackupError, db.NewerDatabase) as exc:
         sys.exit(str(exc))
+    except sqlite3.DatabaseError as exc:
+        sys.exit(f"A file in {db.DATA_DIR} cannot be read ({exc}).\n"
+                 f"If it is damaged, put a backup back:  "
+                 f"python manage.py restore FILE\n"
+                 f"If you see this again when you do, the damaged one is "
+                 f"registry.db: stop the server, rename that file, and repeat.")
 
 
 if __name__ == "__main__":

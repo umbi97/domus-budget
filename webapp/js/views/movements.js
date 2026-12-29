@@ -65,9 +65,7 @@ const DATE_KEY = {
   contratto: (r) => r.payment_date,
 };
 
-export async function renderMovements(container) {
-  container.innerHTML = '';
-  listObserver?.disconnect();
+export async function renderMovements(container, redraw) {
   const [rows, users, taxonomy, meta, mayEdit] = await Promise.all([
     getLive(TABLE_FOR[state.list]),
     getLive('users'),
@@ -78,8 +76,6 @@ export async function renderMovements(container) {
   catMeta = meta;
   editable = mayEdit;
   const userName = new Map(users.map((u) => [u.id, u.name]));
-
-  const redraw = () => renderMovements(container);
 
   // --- toolbar
   const toolbar = el('div', 'toolbar');
@@ -170,6 +166,7 @@ export async function renderMovements(container) {
   container.append(strip);
 
   // --- list
+  listObserver?.disconnect();
   if (!filtered.length) {
     const empty = el('div', 'empty-state');
     empty.innerHTML = '<div class="empty-icon" aria-hidden="true">🗂️</div>';
@@ -520,7 +517,7 @@ function openFilterSheet(users, taxonomy, redraw) {
     addInput('text', t('movements.filter.inDescription'));
     addAmountRange();
   } else if (state.list === 'fattura') {
-    addSelect('userId', 'Utente', userOptions);
+    addSelect('userId', t('movements.filter.person'), userOptions);
     const yearWrap = el('div', 'inline-fields');
     const year = el('input', 'input');
     year.type = 'number';
@@ -549,10 +546,10 @@ function openFilterSheet(users, taxonomy, redraw) {
     addInput('text', t('movements.filter.inNotes'));
     addAmountRange();
   } else {
-    addSelect('userId', 'Utente', userOptions);
+    addSelect('userId', t('movements.filter.person'), userOptions);
     addDateRange();
     addInput('contractor', t('movements.filter.contractor'));
-    addInput('text', 'Testo nelle note');
+    addInput('text', t('movements.filter.inNotes'));
     addAmountRange();
   }
 

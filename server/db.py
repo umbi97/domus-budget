@@ -39,7 +39,10 @@ BUDGET_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 
 SYNC_COLUMNS = ("device_id", "created_at", "updated_at", "deleted")
 
-SCHEMA = """
+# The tables as version 1 of the schema has them. Frozen: files written with it
+# are out there, so changing a line here changes new budgets only. What comes
+# next is a step of its own at the end of MIGRATIONS, further down.
+SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS users (
     id          TEXT PRIMARY KEY,
     name        TEXT NOT NULL,
@@ -112,6 +115,77 @@ CREATE TABLE IF NOT EXISTS contracts (
 );
 CREATE INDEX IF NOT EXISTS idx_contracts_seq ON contracts(server_seq);
 
+-- Investments. Three tables: what is held, what was done, what it is worth.
+--
+-- Deliberately without CHECK constraints on `asset_class` and `kind`, unlike
+-- transactions.direction. SQLite cannot alter a CHECK without rebuilding the
+-- table, which is what a fourth record_type in `recurrences` would take. The
+-- values are validated in sync.validate_row, which is the only door data comes
+-- through anyway.
+CREATE TABLE IF NOT EXISTS assets (
+    id               TEXT PRIMARY KEY,
+    name             TEXT NOT NULL,
+    symbol           TEXT NOT NULL DEFAULT '',   -- ticker or ISIN; the quotes key
+    asset_class      TEXT NOT NULL,              -- equity, etf, crypto, cash, ...
+    account          TEXT NOT NULL DEFAULT '',   -- broker or bank, free text
+    user_id          TEXT NOT NULL DEFAULT '',   -- '' = the household
+    -- 0 for a deposit account, a passbook, a property: the position is always
+    -- exactly one unit, so its unit price *is* its whole value and the cost is
+    -- the sum of what was paid in. No special case in the arithmetic.
+    quantity_tracked INTEGER NOT NULL DEFAULT 1,
+    icon             TEXT NOT NULL DEFAULT '',
+    sort_order       INTEGER NOT NULL DEFAULT 0, -- also the palette slot
+    notes            TEXT NOT NULL DEFAULT '',
+    closed           INTEGER NOT NULL DEFAULT 0, -- history kept, out of the total
+    device_id        TEXT,
+    created_at       TEXT,
+    updated_at       TEXT NOT NULL,
+    deleted          INTEGER NOT NULL DEFAULT 0,
+    server_seq       INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_assets_seq ON assets(server_seq);
+
+CREATE TABLE IF NOT EXISTS investment_transactions (
+    id             TEXT PRIMARY KEY,
+    asset_id       TEXT NOT NULL,
+    date           TEXT NOT NULL,               -- ISO yyyy-mm-dd
+    kind           TEXT NOT NULL,               -- buy | sell | dividend | fee
+    quantity_micro INTEGER NOT NULL DEFAULT 0,  -- units x 1e6; 0 when cash-only
+    amount_cents   INTEGER NOT NULL,            -- cash moved, gross, never < 0
+    fees_cents     INTEGER NOT NULL DEFAULT 0,
+    notes          TEXT NOT NULL DEFAULT '',
+    -- The cash movement this operation was also recorded as, when the family
+    -- asked for one. A pointer, not a cascade: see views/investment-form.js.
+    linked_transaction_id TEXT,
+    device_id      TEXT,
+    created_at     TEXT,
+    updated_at     TEXT NOT NULL,
+    deleted        INTEGER NOT NULL DEFAULT 0,
+    server_seq     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_inv_tx_seq   ON investment_transactions(server_seq);
+CREATE INDEX IF NOT EXISTS idx_inv_tx_asset ON investment_transactions(asset_id);
+CREATE INDEX IF NOT EXISTS idx_inv_tx_date  ON investment_transactions(date);
+
+-- Price snapshots. The id is deterministic — "<asset_id>:<date>", the same
+-- trick recurrence occurrences use — so two devices that record the price of
+-- the same asset on the same day offline converge under last-write-wins
+-- instead of colliding. No unique index, and no conflict path to build.
+CREATE TABLE IF NOT EXISTS valuations (
+    id                     TEXT PRIMARY KEY,
+    asset_id               TEXT NOT NULL,
+    date                   TEXT NOT NULL,
+    unit_price_micro_cents INTEGER NOT NULL,   -- per unit, cents x 1e6
+    source                 TEXT NOT NULL DEFAULT 'manual',  -- manual | quotes
+    device_id              TEXT,
+    created_at             TEXT,
+    updated_at             TEXT NOT NULL,
+    deleted                INTEGER NOT NULL DEFAULT 0,
+    server_seq             INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_valuations_seq   ON valuations(server_seq);
+CREATE INDEX IF NOT EXISTS idx_valuations_asset ON valuations(asset_id, date);
+
 CREATE TABLE IF NOT EXISTS categories (
     id            TEXT PRIMARY KEY,
     name          TEXT NOT NULL,
@@ -171,17 +245,115 @@ def get_connection(db_path: Path) -> sqlite3.Connection:
 
 
 def init_budget_db(db_path: Path, seed_lang: str = "en") -> None:
-    """Create the schema and seed the categories. Idempotent."""
+    """Create the tables and seed the categories. Idempotent.
+
+    `seed_lang` None leaves the categories out: a budget about to be filled
+    from a phone gets the ones the household already has.
+    """
     conn = get_connection(db_path)
     try:
-        conn.executescript(SCHEMA)
-        conn.execute(
-            "INSERT OR IGNORE INTO sync_state (key, value) VALUES ('last_seq', 0)"
-        )
-        _seed_categories(conn, seed_lang)
+        upgrade_schema(conn)
+        if seed_lang is not None:
+            _seed_categories(conn, seed_lang)
         conn.commit()
     finally:
         conn.close()
+
+
+# --- schema versions ----------------------------------------------------
+# Each file says which version it is at (PRAGMA user_version), and gets the
+# steps it is missing the first time it is opened. To change the schema, add a
+# step at the end. Never edit one that has been released: files that already
+# took it will not take it again.
+
+class NewerDatabase(Exception):
+    """The file was written by a later version of DOMUS than this one."""
+
+    def __init__(self, version: int):
+        super().__init__(
+            f"this budget was written by a newer version of DOMUS (database "
+            f"version {version}, this one knows {SCHEMA_VERSION}): update "
+            f"DOMUS on this machine")
+
+
+def _run_script(conn: sqlite3.Connection, script: str) -> None:
+    """A script inside the caller's transaction: executescript commits it."""
+    statement = ""
+    for line in script.splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            conn.execute(statement)
+            statement = ""
+
+
+def _first_tables(conn: sqlite3.Connection) -> None:
+    # Files from before versions were numbered are all at 0, and hold either
+    # everything below or everything but the investments. Hence IF NOT EXISTS,
+    # which the steps after this one have no need of.
+    _run_script(conn, SCHEMA_V1)
+    conn.execute(
+        "INSERT OR IGNORE INTO sync_state (key, value) VALUES ('last_seq', 0)")
+
+
+def _add_generation(conn: sqlite3.Connection) -> None:
+    conn.execute("CREATE TABLE budget_info"
+                 " (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    new_generation(conn)
+
+
+MIGRATIONS = (_first_tables, _add_generation)
+SCHEMA_VERSION = len(MIGRATIONS)
+
+
+def schema_version(conn: sqlite3.Connection) -> int:
+    return conn.execute("PRAGMA user_version").fetchone()[0]
+
+
+def upgrade_schema(conn: sqlite3.Connection) -> int:
+    """Bring a budget file to the current schema. Returns where it was before.
+
+    All the missing steps or none: they share one transaction, so a file is
+    never left halfway. On a file that is up to date this only reads a number,
+    which is why every sync can afford to ask — and has to, because the file
+    under a running server may just have been replaced with an older one.
+    """
+    version = schema_version(conn)
+    if version == SCHEMA_VERSION:
+        return version
+    if version > SCHEMA_VERSION:
+        raise NewerDatabase(version)
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        # Asked again under the lock: another request may have been first.
+        version = schema_version(conn)
+        for step in MIGRATIONS[version:]:
+            step(conn)
+        if version < SCHEMA_VERSION:
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    return version
+
+
+# --- generation ---------------------------------------------------------
+
+def generation(conn: sqlite3.Connection) -> str:
+    """Names this copy of the data, from its creation or its last restoration.
+
+    A device asks for "everything after number 110", which means nothing to a
+    file put back from a backup made at number 100. The generation is how the
+    device learns that the file is not the one it knew: see handle_sync.
+    """
+    return conn.execute(
+        "SELECT value FROM budget_info WHERE key = 'generation'"
+    ).fetchone()["value"]
+
+
+def new_generation(conn: sqlite3.Connection) -> None:
+    conn.execute("INSERT OR REPLACE INTO budget_info (key, value)"
+                 " VALUES ('generation', ?)", (uuid.uuid4().hex,))
 
 
 def _seed_categories(conn: sqlite3.Connection, seed_lang: str) -> None:
