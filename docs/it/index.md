@@ -52,7 +52,7 @@ rincorrono.
 ## Dove stanno davvero i miei dati?
 
 In un file SQLite per bilancio, su una macchina tua. Quel file è la copia
-autorevole. Il backup è copiare una cartella, l'esportazione in JSON è a un
+autorevole. Il backup è un comando e un file, l'esportazione in JSON è a un
 clic e il database si apre con qualsiasi strumento SQLite: andarsene è sempre
 possibile.
 

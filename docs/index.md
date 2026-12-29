@@ -50,8 +50,8 @@ no streaks, no notifications chasing you.
 ## Where does my data actually live?
 
 In one SQLite file per budget, on a machine you own. That file is the
-authoritative copy. Backup is copying a folder, JSON export is one click, and
-the database opens in any SQLite tool — so leaving is always possible.
+authoritative copy. A backup is one command and one file, JSON export is one
+click, and the database opens in any SQLite tool — so leaving is always possible.
 
 A separate registry holds budget names, hashed access codes and connected
 devices. Financial data never passes through it.

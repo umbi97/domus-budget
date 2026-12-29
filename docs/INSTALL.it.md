@@ -360,47 +360,184 @@ alimentato.
 
 ## Backup
 
-Tutto sta in **una sola cartella**: `data/`. Copiala periodicamente su un disco
-esterno o in un'altra cartella — va bene anche mentre il server è acceso, non
-serve chiudere nulla. Dentro ci sono:
+Tutto sta in **una sola cartella**, `data/`:
 
 - `budgets/casa.db`, `budgets/genitori.db`, … — un file per bilancio, i dati;
 - `registry.db` — nomi dei bilanci, codici di accesso e dispositivi collegati.
-  Senza questo file i dati ci sono ancora, ma i codici vanno rigenerati.
 
-È l'unica copia dei vostri dati: i telefoni ne hanno una replica, ma è quella
-macchina la copia autorevole. Una copia al mese su un disco esterno è un buon
-compromesso.
+**Non fare il backup copiando la cartella mentre il server è acceso.** I movimenti
+più recenti stanno in un secondo file accanto a ogni bilancio, e una copia che
+prende l'uno senza l'altro può esserne priva o non aprirsi affatto. Usa invece il
+comando qui sotto: la copia è completa qualunque cosa stia succedendo, e il server
+può restare acceso.
 
-In *Impostazioni → Backup* ogni dispositivo può inoltre esportare i dati del
-bilancio attivo in un file JSON, utile per consultarli altrove. Quel file è
-tutto il bilancio in chiaro: trattalo come la cartella `data/`, e non lasciarne
-copie dentro la cartella del progetto.
+### Farne uno
+
+Dalla cartella `server`, con un altro disco collegato:
+
+```
+python manage.py backup E:\domus                 # Windows
+python3 manage.py backup /media/usb/domus        # Linux, macOS
+```
+
+Scrive un solo file, per esempio `domus-backup-2026-12-29-193000.zip`, con tutti i
+bilanci, i codici e i dispositivi collegati, e controlla che si possa rileggere
+prima di dargli quel nome. Se non indichi una cartella scrive in `data/backups`:
+meglio di niente, ma è sullo stesso disco dei dati.
+
+Quel file è tutto il bilancio, leggibile da chiunque lo abbia. Trattalo come la
+cartella `data/`.
+
+### Farne uno ogni settimana
+
+`--keep 12` cancella tutti i backup in quella cartella tranne i dodici più recenti,
+e non tocca nient'altro. Così lo stesso comando può andare avanti da solo per anni.
+
+**Windows** — apri **Utilità di pianificazione** → *Crea attività di base*:
+
+- **Nome**: `DOMUS backup`.
+- **Attivazione**: *Ogni settimana*, in un giorno e a un'ora in cui il computer di
+  solito è acceso.
+- **Azione**: *Avvia programma*, con
+  - *Programma o script*: `python`
+  - *Aggiungi argomenti*: `manage.py backup E:\domus --keep 12`
+  - *Inizio*: la cartella `server` del progetto, per esempio
+    `C:\Users\Alex\Documents\domus\server`
+
+Poi apri le proprietà dell'attività e, nella scheda *Impostazioni*, spunta la voce
+che la esegue appena possibile se un avvio pianificato è stato perso.
+
+**Linux, macOS** — `crontab -e`, e una riga (la domenica alle otto di sera):
+
+```
+0 20 * * 0  cd $HOME/domus/server && python3 manage.py backup /media/usb/domus --keep 12
+```
+
+**Provalo una volta:** clic destro sull'attività e *Esegui*, oppure lancia la riga a
+mano. Nella cartella deve comparire un file nuovo. Se Windows non trova `python`,
+metti il percorso completo, che è quello stampato da `where python`. Ogni tanto
+ricontrolla la cartella: un disco che non è più collegato ferma i backup, e
+nell'app niente può avvisarti.
+
+### Ripristinarne uno
+
+```
+python manage.py restore E:\domus\domus-backup-2026-12-29-193000.zip
+```
+
+Dice che cosa sta per fare e aspetta uno `yes`. Quello che c'era viene prima salvato
+in `data/backups`, e il server può restare acceso.
+
+**Poi apri l'app una volta su ogni dispositivo.** Ognuno confronta quello che ha con
+quello che è tornato e invia ciò che manca. Un movimento registrato dopo il backup si
+perde solo se nessun dispositivo lo ha.
+
+Vuol dire anche che **ripristinare non è annullare**: una correzione o una
+cancellazione fatta dopo il backup sta anche sui dispositivi, e torna con il resto.
+Per vedere com'erano le cose un certo giorno, leggi
+[più sotto](#guardare-un-vecchio-backup).
+
+- **Un solo bilancio**: aggiungi il suo id, `restore FILE casa`. Gli altri restano
+  come sono.
+- **Codici e dispositivi** restano quelli di adesso, quindi un codice revocato dopo
+  il backup resta revocato. Vengono presi dal backup solo per un bilancio che questo
+  server non ha.
+- **Una copia della cartella `data`**, o di un singolo file di bilancio, fatta prima
+  che questo comando esistesse si può indicare al posto dello zip. Un file di
+  bilancio da solo non contiene codici: creane di nuovi con `add-code`.
+
+### Passare a un'altra macchina
+
+È anche quello che si fa quando la vecchia si rompe.
+
+1. [Installa il server](#1-installare-il-server) sulla macchina nuova, saltando il
+   passo che crea il bilancio.
+2. `python manage.py restore FILE`, con il backup più recente.
+3. Avvia il server e apri l'app una volta su ogni dispositivo.
+
+Nessuno deve reinserire un codice, purché la macchina nuova abbia **lo stesso
+indirizzo** della vecchia: lo stesso IP fisso sul router, o lo stesso nome in
+Tailscale. Se l'indirizzo deve cambiare, installa l'app da quello nuovo e collegala
+con un codice nuovo. Prima di cancellare la vecchia app da un dispositivo, controlla
+che non ci sia niente *in attesa*.
+
+### Se non c'è nessun backup
+
+Ogni telefono collegato ha ancora una copia completa del bilancio, e uno di loro può
+riempirne uno nuovo.
+
+1. **Non rimuovere il bilancio né l'app da nessun telefono.**
+2. Installa di nuovo il server allo stesso indirizzo, poi crea un bilancio vuoto e un
+   codice:
+
+   ```
+   python manage.py create "Casa" --empty
+   python manage.py add-code casa --label "Alex" --role editor
+   ```
+
+3. Su ogni telefono, in *Impostazioni → Bilancio* c'è scritto che l'accesso è stato
+   revocato. Premi *Inserisci codice*, scrivi quello nuovo e scegli **Copiaci dentro
+   i dati di questo dispositivo**.
+
+Comincia dal telefono più usato. Gli altri aggiungono solo quello che manca.
+
+### Guardare un vecchio backup
+
+Ripristinalo in una cartella a parte e avvia un secondo server su quella. Quello vero
+non viene toccato:
+
+```
+# Windows
+set BUDGET_DATA_DIR=C:\domus-vecchio
+# Linux, macOS
+export BUDGET_DATA_DIR="$HOME/domus-vecchio"
+
+python manage.py restore FILE
+python manage.py add-code casa --label "Vecchio" --role viewer
+python -m uvicorn main:app --port 8322
+```
+
+Poi apri `http://localhost:8322` su quella macchina e inserisci il codice. Quando hai
+finito chiudi il terminale: l'impostazione sparisce con lui.
+
+### Il file JSON non è un backup
+
+Da *Impostazioni → Backup* ogni dispositivo può esportare il bilancio attivo in un
+file JSON. Serve a leggere i numeri altrove: DOMUS non può ricaricarlo. Anche quel
+file è tutto il bilancio in chiaro, quindi non lasciarne copie dentro la cartella del
+progetto.
 
 ### Tenere i dati da un'altra parte
 
 Di default `data/` sta dentro la cartella del progetto, così un `git pull`
-durante un [aggiornamento](#aggiornare-lapp) le convive accanto e reinstallare
-l'app non la tocca. Se preferisci tenerla su un altro disco o su un NAS,
-imposta **`BUDGET_DATA_DIR`** su quel percorso prima di avviare il server:
-bilanci e registro vengono creati e letti lì.
+durante un [aggiornamento](#aggiornare-lapp) le convive accanto. Se preferisci
+tenerla su un altro disco, imposta **`BUDGET_DATA_DIR`** su quel percorso: bilanci e
+registro vengono creati e letti lì.
 
 ```
-# Windows (in run_server.bat, prima della riga di uvicorn)
-set BUDGET_DATA_DIR=D:\domus-data
+# Windows: una volta sola. Vale per tutte le finestre aperte da lì in poi.
+setx BUDGET_DATA_DIR D:\domus-data
 
-# Linux / macOS (in run_server.sh, o nell'Environment= dell'unità systemd)
+# Linux, macOS: in ~/.profile, e in Environment= se usi l'unità systemd
 export BUDGET_DATA_DIR="$HOME/domus-data"
 ```
 
-Impostala *prima del primo avvio*, oppure sposta a mano la cartella `data/`
-esistente nella nuova posizione: non migra nulla da solo. È l'unica variabile
+**Serve a `manage.py` quanto al server**, altrimenti guarda nella cartella
+predefinita e non ci trova nessun bilancio. In una riga di `crontab` scrivila prima
+del comando: `BUDGET_DATA_DIR=$HOME/domus-data python3 manage.py …`.
+
+Impostala *prima del primo avvio*, oppure ferma il server e sposta a mano la cartella
+`data/` esistente nella nuova posizione: non migra nulla da solo. È l'unica variabile
 d'ambiente che il progetto legge.
+
+**Non una cartella di rete.** I database devono stare su un disco della macchina su
+cui gira il server: su una condivisione di rete, come un NAS, SQLite può
+danneggiarli. Un NAS va benissimo per i backup.
 
 ## Aggiornare l'app
 
 1. Sulla macchina server, dalla cartella del progetto: `git pull` (oppure
-   scarica di nuovo i file).
+   scarica di nuovo i file), poi fai un [backup](#backup).
 2. Ferma il server e riavvialo.
 3. Sui telefoni e sui computer dove l'app è installata, **ricarica due volte**:
    alla prima apertura il dispositivo scarica la versione nuova, alla seconda la
@@ -415,9 +552,9 @@ in attesa di sincronizzazione.
 
 ### Quando un aggiornamento aggiunge qualcosa al database
 
-Niente da fare. Un file di bilancio creato da una versione precedente riceve
-quello che una versione nuova ha aggiunto alla prima sincronizzazione di un
-dispositivo, e i movimenti già registrati non vengono toccati.
+Niente da fare. Un file di bilancio creato da una versione precedente viene
+aggiornato alla prima sincronizzazione di un dispositivo, e i movimenti già
+registrati non vengono toccati.
 
 Se preferisci vederlo accadere invece di fidarti:
 
@@ -425,8 +562,18 @@ Se preferisci vederlo accadere invece di fidarti:
 python server/manage.py upgrade
 ```
 
-Stampa una riga per bilancio — cosa ha aggiunto, o che non c'era niente da
-aggiungere. Si può lanciare in qualsiasi momento, quante volte si vuole.
+Stampa una riga per bilancio: la versione che aveva e quella che ha adesso, o che
+non c'era niente da fare. Si può lanciare in qualsiasi momento, quante volte si
+vuole.
+
+Si va solo avanti. Dalla versione 1.0.0 in poi, DOMUS rifiuta un bilancio già aperto
+da una versione più nuova, invece di rischiare di danneggiarlo. Se i dispositivi
+smettono di sincronizzarsi dopo che sei tornato a file più vecchi, aggiorna di nuovo.
+
+Che cosa porta ogni versione è scritto nel
+[changelog](https://github.com/umbi97/domus-budget/blob/main/CHANGELOG.md) (in
+inglese), e la versione in uso su un dispositivo si legge nell'app, in *Impostazioni
+→ Informazioni su DOMUS*.
 
 ## Quotazioni per gli investimenti (facoltativo, disattivato)
 
@@ -484,6 +631,8 @@ Da sapere prima di attivarlo:
 | Dopo un aggiornamento si vedono solo intestazione e barra, il contenuto è vuoto | Un aggiornamento interrotto ha lasciato una versione incoerente sul dispositivo | Aspetta una decina di secondi: l'app si ripara e si ricarica da sola, senza perdere dati. Se insiste, su un computer: F12 → *Application* → *Service Workers* → *Unregister* → ricarica con Ctrl+Shift+R |
 | L'intestazione mostra **1 voce rifiutata** | Il server non ha accettato una voce, che quindi esiste solo su questo dispositivo | Tocca l'indicatore: mostra quale voce e perché, e permette di correggerla, inviarla di nuovo o scartarla |
 | Una fattura ha l'etichetta **⚠ Numero già usato** | Due dispositivi offline hanno usato lo stesso numero | Aprila dalla lista *Movimenti* e cambia il numero |
+| `manage.py` dice che non ci sono bilanci, ma l'app funziona | I dati sono in una cartella che `manage.py` non conosce | Vedi [Tenere i dati da un'altra parte](#tenere-i-dati-da-unaltra-parte) |
+| `manage.py` dice che un file non si legge, o l'app non si sincronizza più dopo che è mancata la corrente | Un database è danneggiato | [Ripristina l'ultimo backup](#ripristinarne-uno): il file danneggiato viene conservato in `data/backups` |
 | `pip non è riconosciuto` | Python installato senza «Add Python to PATH» | Reinstalla Python spuntando quell'opzione |
 | L'antivirus mette in quarantena `run_server.bat` (Avast e AVG lo chiamano **IDP.generic**) | Un falso positivo di un'euristica di comportamento: il file avvia Python in ascolto sulla rete, ed è proprio lo schema che l'antivirus tiene d'occhio | Prima leggi il file: sono undici righe, tutte in chiaro. Poi ripristinalo dalla quarantena e aggiungi la cartella del progetto fra le eccezioni dell'antivirus |
 | Gli importi risultano sbagliati di cento volte | La lingua dell'app non corrisponde a come scrivi i numeri | *Impostazioni → Lingua e valuta*. Il campo importo legge sia `1.234,56` sia `1,234.56` in entrambe le lingue, ma un separatore da solo segue la lingua che hai scelto |

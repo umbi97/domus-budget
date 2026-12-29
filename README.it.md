@@ -73,7 +73,7 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
 - **Niente da compilare, niente lock-in.** L'interfaccia è JavaScript puro:
   nessuna libreria, nessun passaggio di compilazione, nessun aggiornamento di
   pacchetti a cui stare dietro. Il server è Python con FastAPI e SQLite: due
-  dipendenze in tutto. Il backup è copiare una cartella, l'esportazione in JSON
+  dipendenze in tutto. Il backup è un comando e un file, l'esportazione in JSON
   è a un clic e il database si apre con qualsiasi strumento SQLite.
 
 ## In confronto a un'app di budget in cloud
@@ -166,8 +166,8 @@ Poi:
   nuovi partono dalla lingua scelta al momento della creazione.
 
 ```
-server/    FastAPI + SQLite (main.py, db.py, sync.py, registry.py, quotes.py,
-           manage.py)
+server/    FastAPI + SQLite (main.py, db.py, sync.py, registry.py, backup.py,
+           quotes.py, manage.py)
 webapp/    PWA statica (HTML/CSS/JS vanilla, nessuna dipendenza esterna)
 tools/     controlli di coerenza, si lanciano con node
 data/      registry.db + budgets/<id>.db (creati da manage.py)
@@ -187,14 +187,14 @@ L'aritmetica del denaro facile da sbagliare e difficile da accorgersene —
 `formula.js`, `units.js`, `portfolio.js` — sta in moduli senza DOM dentro, così
 si può testare. `tests/js/` fa esattamente questo.
 
-L'amministrazione — creare bilanci, generare e revocare codici, attivare la
-ricerca delle quotazioni — si fa solo dalla macchina che ospita il server, con
+L'amministrazione — creare bilanci, generare e revocare codici, fare i backup,
+attivare la ricerca delle quotazioni — si fa solo dalla macchina che ospita il server, con
 `python server/manage.py`. L'app non ha nessuna superficie privilegiata.
 
-Aggiornare da una versione precedente non richiede nulla: un file di bilancio
-creato prima che una tabella esistesse la riceve alla prima sincronizzazione.
-`python server/manage.py upgrade` fa la stessa cosa sotto i tuoi occhi, se
-preferisci vederlo accadere.
+Aggiornare da una versione precedente non richiede nulla: un file di bilancio viene
+aggiornato alla prima sincronizzazione. `python server/manage.py upgrade` fa la
+stessa cosa sotto i tuoi occhi, se preferisci vederlo accadere. Che cosa porta ogni
+versione è scritto nel [changelog](CHANGELOG.md), in inglese.
 
 ## Contribuire
 

@@ -72,8 +72,8 @@ Available in English and Italian, switchable in Settings.
 - **Nothing to build, nothing to lock you in.** The interface is plain
   JavaScript: no libraries, no build step, no package updates to keep up with.
   The server is Python with FastAPI and SQLite: two dependencies in total.
-  Backup is copying a folder, JSON export is one click, and the database opens
-  in any SQLite tool.
+  A backup is one command and one file, JSON export is one click, and the
+  database opens in any SQLite tool.
 
 ## Compared with a cloud budgeting app
 
@@ -161,8 +161,8 @@ Then:
   never translated. New budgets are seeded from the language chosen at creation.
 
 ```
-server/    FastAPI + SQLite (main.py, db.py, sync.py, registry.py, quotes.py,
-           manage.py)
+server/    FastAPI + SQLite (main.py, db.py, sync.py, registry.py, backup.py,
+           quotes.py, manage.py)
 webapp/    static PWA (vanilla HTML/CSS/JS, no external dependencies)
 tools/     consistency checks, run with node
 data/      registry.db + budgets/<id>.db (created by manage.py)
@@ -181,13 +181,14 @@ The money arithmetic that is easy to get wrong and hard to notice —
 `formula.js`, `units.js`, `portfolio.js` — is kept in modules with no DOM in
 them, so it can be tested. `tests/js/` does exactly that.
 
-Administration — creating budgets, issuing and revoking codes, turning price
-lookups on — happens only on the machine hosting the server, with
+Administration — creating budgets, issuing and revoking codes, backups, turning
+price lookups on — happens only on the machine hosting the server, with
 `python server/manage.py`. The app has no privileged surface at all.
 
-Upgrading from an older version needs nothing: a budget file created before a
-table existed gets it on its first sync. `python server/manage.py upgrade`
-does the same thing in front of you, if you would rather watch it happen.
+Upgrading from an older version needs nothing: a budget file is brought up to date
+on its first sync. `python server/manage.py upgrade` does the same thing in front
+of you, if you would rather watch it happen. What each version brings is in the
+[changelog](CHANGELOG.md).
 
 ## Contributing
 

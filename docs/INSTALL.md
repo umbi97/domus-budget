@@ -350,47 +350,182 @@ and, if you can, stop a laptop suspending while it is plugged in.
 
 ## Backup
 
-Everything is in **one folder**: `data/`. Copy it periodically to an external
-disk or another folder — it is fine to do so while the server is running,
-nothing needs stopping. Inside:
+Everything is in **one folder**, `data/`:
 
 - `budgets/home.db`, `budgets/parents.db`, … — one file per budget, the data;
-- `registry.db` — budget names, access codes and connected devices. Without
-  this file the data is still there, but the codes must be reissued.
+- `registry.db` — budget names, access codes and connected devices.
 
-This is the only copy of your data: the phones hold replicas, but that machine
-is the authoritative one. A monthly copy to an external disk is a reasonable
-compromise.
+**Do not back it up by copying the folder while the server is running.** The
+latest entries are kept in a second file beside each budget, and a copy that
+catches one without the other can be missing them or not open at all. Use the
+command below instead. It gives a complete copy whatever else is going on, and
+the server can stay on.
 
-From *Settings → Backup* each device can also export the active budget to a
-JSON file, useful for reading the numbers elsewhere. That file is your whole
-budget in the clear — treat it like the `data/` folder, and do not leave a copy
-inside the project folder.
+### Making one
+
+From the `server` folder, with another disk plugged in:
+
+```
+python manage.py backup E:\domus                 # Windows
+python3 manage.py backup /media/usb/domus        # Linux, macOS
+```
+
+It writes one file, such as `domus-backup-2026-12-29-193000.zip`, with every
+budget, code and connected device, and checks that it can be read before giving
+it that name. Without a folder it writes into `data/backups`, which is better
+than nothing but is on the same disk as the data.
+
+That file is your whole budget, readable by anyone who has it. Treat it like the
+`data/` folder.
+
+### Making one every week
+
+`--keep 12` deletes all but the newest twelve backups in that folder, and touches
+nothing else there. So the same command can run by itself for years.
+
+**Windows** — open *Task Scheduler* → *Create Basic Task*:
+
+- **Name**: `DOMUS backup`.
+- **Trigger**: *Weekly*, on a day and at a time when the computer is usually on.
+- **Action**: *Start a program*, with
+  - *Program/script*: `python`
+  - *Add arguments*: `manage.py backup E:\domus --keep 12`
+  - *Start in*: the project's `server` folder, for example
+    `C:\Users\Alex\Documents\domus\server`
+
+Then open the task's properties, and under *Settings* tick *Run task as soon as
+possible after a scheduled start is missed*.
+
+**Linux, macOS** — `crontab -e`, and one line (Sundays at eight in the evening):
+
+```
+0 20 * * 0  cd $HOME/domus/server && python3 manage.py backup /media/usb/domus --keep 12
+```
+
+**Try it once:** right-click the task and choose *Run*, or run the line by hand.
+A new file has to appear in the folder. If Windows cannot find `python`, put the
+full path there, which `where python` prints. Look at the folder again from time
+to time: a disk that is no longer plugged in stops the backups, and nothing in
+the app can tell you.
+
+### Putting one back
+
+```
+python manage.py restore E:\domus\domus-backup-2026-12-29-193000.zip
+```
+
+It says what it is about to do and waits for a `yes`. What was there is saved in
+`data/backups` first, and the server can stay on.
+
+**Then open the app once on every device.** Each one compares what it has with
+what came back and sends whatever is missing. An entry made after the backup is
+lost only if no device has it.
+
+It also means that **restoring does not undo**: a correction or a deletion made
+since the backup is on the devices too, and comes back with the rest. To see how
+things were on a given day, see [below](#looking-at-an-old-backup).
+
+- **Only one budget**: add its id, `restore FILE home`. The others stay as they
+  are.
+- **Codes and devices** stay as they are now, so a code revoked since the backup
+  stays revoked. They come from the backup only for a budget this server does not
+  have.
+- **A copy of the `data` folder**, or of a single budget file, made before this
+  command existed can be given in place of the zip. A budget file alone carries
+  no codes: issue new ones with `add-code`.
+
+### Moving to a new machine
+
+This is also what to do when the old one breaks.
+
+1. [Install the server](#1-install-the-server) on the new machine, but skip the
+   step that creates a budget.
+2. `python manage.py restore FILE`, with the newest backup.
+3. Start the server and open the app once on every device.
+
+Nobody has to enter a code again, as long as the new machine has **the same
+address** as the old one: the same fixed IP on the router, or the same name in
+Tailscale. If the address has to change, install the app from the new one and
+connect with a new code. Before you delete the old app from a device, check that
+it shows nothing *pending*.
+
+### If there is no backup
+
+Every phone that was connected still holds a complete copy of the budget, and one
+of them can fill a new one.
+
+1. **Do not remove the budget or the app from any phone.**
+2. Install the server again at the same address, then create an empty budget and
+   a code:
+
+   ```
+   python manage.py create "Home" --empty
+   python manage.py add-code home --label "Alex" --role editor
+   ```
+
+3. On each phone, *Settings → Budget* now says that access has been revoked. Press
+   *Enter code*, type the new one, and choose **Copy this device's entries into
+   it**.
+
+Start with the phone that was used the most. The others add only what is missing.
+
+### Looking at an old backup
+
+Restore it into a folder of its own and start a second server on it. Nothing
+reaches the real one:
+
+```
+# Windows
+set BUDGET_DATA_DIR=C:\domus-old
+# Linux, macOS
+export BUDGET_DATA_DIR="$HOME/domus-old"
+
+python manage.py restore FILE
+python manage.py add-code home --label "Old" --role viewer
+python -m uvicorn main:app --port 8322
+```
+
+Then open `http://localhost:8322` on that machine and enter the code. Close the
+terminal when you are done: the setting goes away with it.
+
+### The JSON file is not a backup
+
+From *Settings → Backup* each device can export the active budget to a JSON file.
+It is for reading the numbers elsewhere: DOMUS cannot read it back in. That file
+too is your whole budget in the clear, so do not leave a copy inside the project
+folder.
 
 ### Keeping the data somewhere else
 
 By default `data/` sits inside the project folder, which means `git pull`
-during an [update](#updating) works alongside it and a reinstall of the app
-leaves it untouched. If you would rather keep it on another drive or a NAS
-share, set **`BUDGET_DATA_DIR`** to that path before starting the server, and
-everything — budgets and registry alike — is created and read there instead.
+during an [update](#updating) works alongside it. If you would rather keep it on
+another drive, set **`BUDGET_DATA_DIR`** to that path, and everything — budgets
+and registry alike — is created and read there instead.
 
 ```
-# Windows (in run_server.bat, before the uvicorn line)
-set BUDGET_DATA_DIR=D:\domus-data
+# Windows: once. It applies to every window opened from then on.
+setx BUDGET_DATA_DIR D:\domus-data
 
-# Linux / macOS (in run_server.sh, or the systemd unit's Environment=)
+# Linux, macOS: in ~/.profile, and in Environment= if you use the systemd unit
 export BUDGET_DATA_DIR="$HOME/domus-data"
 ```
 
-Set it *before the first run*, or move the existing `data/` folder to the new
-location yourself — nothing migrates on its own. It is the only environment
-variable the project reads.
+**`manage.py` needs it as much as the server does**, or it looks into the default
+folder and finds no budgets there. In a `crontab` line, write it before the
+command: `BUDGET_DATA_DIR=$HOME/domus-data python3 manage.py …`.
+
+Set it *before the first run*, or stop the server and move the existing `data/`
+folder to the new location yourself — nothing migrates on its own. It is the only
+environment variable the project reads.
+
+**Not a network folder.** The databases have to be on a disk of the machine the
+server runs on: over a network share, such as a NAS, SQLite can damage them. A NAS
+is a good place for the backups.
 
 ## Updating
 
 1. On the server machine, in the project folder: `git pull` (or download the
-   files again).
+   files again), then make a [backup](#backup).
 2. Stop the server and start it again.
 3. On phones and computers where the app is installed, **reload twice**: the
    first open downloads the new version, the second shows it. That is how
@@ -404,9 +539,8 @@ the device is never touched**, not even entries still waiting to sync.
 
 ### When an update adds something to the database
 
-Nothing to do. A budget file created by an older version gets whatever a new
-version added to it the first time a device syncs with it, and existing entries
-are not touched.
+Nothing to do. A budget file created by an older version is brought up to date the
+first time a device syncs with it, and existing entries are not touched.
 
 If you would rather see it happen than trust that it did:
 
@@ -414,8 +548,18 @@ If you would rather see it happen than trust that it did:
 python server/manage.py upgrade
 ```
 
-It prints one line per budget — what it added, or that there was nothing to add.
-It is safe to run at any time, as many times as you like.
+It prints one line per budget: the version it was at and the one it is at now, or
+that there was nothing to do. It is safe to run at any time, as many times as you
+like.
+
+It only goes forward. From version 1.0.0 on, DOMUS refuses a budget that a newer
+version has already opened, rather than risk damaging it. If devices stop syncing
+after you went back to older files, update again.
+
+What each version brings is in the
+[changelog](https://github.com/umbi97/domus-budget/blob/main/CHANGELOG.md), and
+the version a device is running is in the app under *Settings →
+About DOMUS*.
 
 ## Price quotes for investments (optional, off)
 
@@ -470,6 +614,8 @@ Worth knowing before you enable it:
 | After an update only the header and bar show, the content is empty | An interrupted update left an inconsistent version on the device | Wait ten seconds or so: the app repairs itself and reloads, without losing data. If it persists, on a computer: F12 → *Application* → *Service Workers* → *Unregister* → reload with Ctrl+Shift+R |
 | The header says **1 entry refused** | The server did not accept an entry, so it is on this device only | Tap the badge: it shows which entry and why, and lets you correct it, send it again or discard it |
 | An invoice is labelled **⚠ Number already used** | Two offline devices used the same number | Open it from the *Movements* list and change the number |
+| `manage.py` says there are no budgets, but the app works | The data is in a folder that `manage.py` was not told about | See [Keeping the data somewhere else](#keeping-the-data-somewhere-else) |
+| `manage.py` says a file cannot be read, or the app stops syncing after the computer lost power | A database is damaged | [Put the last backup back](#putting-one-back): the damaged file is kept in `data/backups` |
 | `pip is not recognized` | Python installed without "Add Python to PATH" | Reinstall Python with that option ticked |
 | The antivirus quarantines `run_server.bat` (Avast and AVG call it **IDP.generic**) | A false positive from a behavioural heuristic: the file starts Python listening on the network, and that is the shape of thing it watches for | Read the file first — it is eleven lines, all of them in plain sight. Then restore it from the antivirus quarantine and add the project folder as an exception |
 | Amounts look wrong by a factor of 100 | The app's language does not match how you type numbers | *Settings → Language & currency*. The amount field reads `1,234.56` and `1.234,56` in either language, but a lone separator follows the language you have chosen |
