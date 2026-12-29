@@ -47,7 +47,7 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BRAND = os.path.join(ROOT, 'docs', 'brand')
-ICONS = os.path.join(ROOT, 'webapp', 'icons')
+ICONS = os.path.join(ROOT, 'app', 'public', 'icons')
 
 # The two ends of the plate gradient, measured from the source's edge midpoints.
 DARK = (0x11, 0x24, 0x4a)   # bottom-left
@@ -168,7 +168,7 @@ def main():
     print('logo:')
     logo_for_dark(logo, os.path.join(BRAND, 'domus-logo-dark.png'))
 
-    print('\nNew files under webapp/ must also be added to SHELL in webapp/sw.js.')
+    print('\nNow build the app: cd app && npm run build')
 
 
 if __name__ == '__main__':

@@ -18,8 +18,8 @@ in famiglia, con quote per persona. Disponibile in italiano e in inglese.
 
 <p align="center">
   <img src="{{ '/screenshots/add.png' | relative_url }}" alt="Registrare una spesa di casa offline in DOMUS" width="230">
-  <img src="{{ '/screenshots/movements.png' | relative_url }}" alt="L'elenco dei movimenti — entrate e uscite per mese" width="230">
-  <img src="{{ '/screenshots/stats.png' | relative_url }}" alt="Statistiche delle spese familiari per categoria e per persona" width="230">
+  <img src="{{ '/screenshots/movements.png' | relative_url }}" alt="I movimenti — entrate e uscite, giorno per giorno, con i totali" width="230">
+  <img src="{{ '/screenshots/stats.png' | relative_url }}" alt="Entrate e uscite della famiglia, per mese e per persona" width="230">
 </p>
 
 [Installalo]({{ '/it/install/' | relative_url }}) ·
@@ -120,5 +120,5 @@ Per un'installazione vera — il server su una macchina che resta accesa, l'app
 sui telefoni e l'HTTPS perché l'offline funzioni — segui la
 [guida all'installazione]({{ '/it/install/' | relative_url }}).
 
-Software libero con licenza MIT. Python e FastAPI sul server, JavaScript puro
-nel browser: nessun passaggio di compilazione e due dipendenze in tutto.
+Software libero con licenza MIT. Python e FastAPI sul server, due dipendenze in
+tutto, e un'interfaccia che arriva già pronta.

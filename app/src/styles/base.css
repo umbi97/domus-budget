@@ -1,0 +1,275 @@
+/* ===========================================================================
+   DOMUS — base layer and world primitives
+   =========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  background: var(--stock);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--t-base);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Every figure in this app is money in a column. Tabular by default; prose
+     opts out rather than data opting in. */
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  overscroll-behavior-y: none;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  font-variant-numeric: inherit;
+}
+
+button {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: inherit;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+fieldset {
+  border: none;
+  padding: 0;
+  min-width: 0;
+}
+
+strong {
+  font-weight: 650;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Said and not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+  letter-spacing: -0.011em;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+ul,
+ol {
+  list-style: none;
+  padding: 0;
+}
+
+/* --- browser surfaces: the parts we did not draw still carry the design --- */
+
+::selection {
+  background: var(--cyan-field-2);
+  color: var(--cyan-dark);
+}
+
+:root {
+  accent-color: var(--cyan);
+  caret-color: var(--cyan-deep);
+  scrollbar-color: var(--rule-strong) transparent;
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--rule-strong);
+  border: 3px solid var(--stock);
+  border-radius: 0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-3);
+}
+
+/* One focus treatment for the whole app: a square bracket in the instrument's
+   own ink, never the browser's blue. */
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* --- world primitives ----------------------------------------------------- */
+
+/* Form legend: the tracked condensed caps printed beside a field on a slip. */
+.legend {
+  font-size: var(--t-legend);
+  font-weight: 600;
+  font-stretch: 88%;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  line-height: 1.3;
+}
+
+/* The OCR code line along the bottom of a slip: reference numbers, sequence
+   numbers, device pairing codes. Monospace here is measurement, not costume. */
+.code {
+  font-family: var(--font-code);
+  font-size: var(--t-micro);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Rubber stamp impression. Slightly off-square, ink-starved edges, the way a
+   hand stamp actually lands on a counter slip. */
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 3px 7px 2px;
+  border: 1.5px solid currentColor;
+  border-radius: var(--r-1);
+  font-size: var(--t-legend);
+  font-weight: 700;
+  font-stretch: 85%;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  line-height: 1;
+  transform: rotate(-1.4deg);
+  opacity: 0.92;
+  white-space: nowrap;
+}
+
+.stamp[data-animate] {
+  animation: stamp-down var(--dur-3) var(--ease);
+}
+
+/* Prose opts out of tabular figures — it is the only thing that should. */
+.prose {
+  font-variant-numeric: normal;
+  font-feature-settings: normal;
+  max-width: 68ch;
+  line-height: 1.6;
+}
+
+/* --- motion --------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The one authored moment in the app: committing an entry tears it off the
+   pad and files it. Everything else is a state change under 240ms. */
+@keyframes tear-off {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  35% {
+    transform: translateY(6px) rotate(-0.8deg);
+  }
+  100% {
+    transform: translateY(28px) rotate(1.2deg);
+    opacity: 0;
+  }
+}
+
+@keyframes file-in {
+  0% {
+    transform: translateY(-14px) rotate(1.5deg);
+    opacity: 0;
+    clip-path: inset(0 0 60% 0);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes stamp-down {
+  0% {
+    transform: rotate(-8deg) scale(1.5);
+    opacity: 0;
+  }
+  60% {
+    transform: rotate(-1.4deg) scale(0.96);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-1.4deg) scale(1);
+    opacity: 0.92;
+  }
+}
+
+@keyframes pulse-pending {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}

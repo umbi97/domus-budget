@@ -24,11 +24,11 @@ Available in English and Italian, switchable in Settings.
 
 <p align="center">
   <img src="docs/screenshots/add.png" alt="The entry screen — recording a household expense offline" width="240">
-  <img src="docs/screenshots/movements.png" alt="The movements list — income and expenses by month" width="240">
-  <img src="docs/screenshots/stats.png" alt="Statistics — household spending by category and per person" width="240">
+  <img src="docs/screenshots/movements.png" alt="The ledger — income and expenses, day by day, with their totals" width="240">
+  <img src="docs/screenshots/stats.png" alt="Statistics — household income and spending, by month and per person" width="240">
 </p>
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Settings — budgets, language and currency" width="240">
+  <img src="docs/screenshots/settings.png" alt="Settings — the household's categories, on this device and on the others" width="240">
   <img src="docs/screenshots/help.png" alt="The built-in guide, the user manual, which works offline" width="240">
 </p>
 
@@ -54,9 +54,10 @@ Available in English and Italian, switchable in Settings.
 - **Built for a household, not one person.** An expense can belong to several
   people: the amount is split into shares, and per-person statistics use those.
   Categories are shared by everyone.
-- **Entry in seconds.** The amount field takes formulas (`12.5+3.2`), subject
-  and description complete themselves from past entries, and category and
-  subcategory are proposed from the last time you used the same combination.
+- **Entry in seconds.** It starts from the amount, on a keypad that adds up
+  (`12.5+3.2`). Subject and description complete themselves from past entries,
+  and category and subcategory are proposed from the last time you used the same
+  combination.
 - **Fixed costs record themselves.** Rent, subscriptions, insurance: weekly,
   monthly or yearly repetition, catching up on days the app was closed, with a
   notice when a repetition is about to end.
@@ -67,11 +68,11 @@ Available in English and Italian, switchable in Settings.
   savings account, a property: quantities, what they cost, what they are worth
   now, gains realised and not, and how it is all split by type. Buying a fund
   is not treated as an expense — the money moved from one place you keep it to
-  another — so it never distorts the spending figures, and a movement is
-  recorded alongside only if you ask for one.
-- **Nothing to build, nothing to lock you in.** The interface is plain
-  JavaScript: no libraries, no build step, no package updates to keep up with.
-  The server is Python with FastAPI and SQLite: two dependencies in total.
+  another — so it never distorts the spending figures, and a ledger entry
+  is recorded alongside only if you ask for one.
+- **Nothing to build, nothing to lock you in.** The interface comes ready to
+  serve and fetches nothing from anywhere else, not even its typefaces. The
+  server is Python with FastAPI and SQLite: two dependencies in total.
   A backup is one command and one file, JSON export is one click, and the
   database opens in any SQLite tool.
 
@@ -163,23 +164,26 @@ Then:
 ```
 server/    FastAPI + SQLite (main.py, db.py, sync.py, registry.py, backup.py,
            quotes.py, manage.py)
-webapp/    static PWA (vanilla HTML/CSS/JS, no external dependencies)
+app/       the app: TypeScript and React over an engine in plain JavaScript
+webapp/    the app as the server gives it out, built from app/
 tools/     consistency checks, run with node
 data/      registry.db + budgets/<id>.db (created by manage.py)
 ```
 
-Inside `webapp/js/`: `i18n.js` and `i18n/` (translation and locale),
-`db.js` (the IndexedDB replica, partitioned per budget), `sync.js`,
-`pairing.js` (connecting to a budget), `recurring.js` (occurrences and
-expiries), `renewals.js` (which repetitions need a decision), `data.js`
-(suggestions and lookups over the replica), `units.js` (quantities and unit
-prices as integers), `portfolio.js` (what the investment records add up to),
-`buckets.js` (the month/quarter/year grid both charts share),
-`components.js` (shared widgets), and one view per screen in `views/`.
+`webapp/` comes with the code, so that running DOMUS takes Python and nothing
+else. Node is needed only to change the interface.
 
-The money arithmetic that is easy to get wrong and hard to notice —
-`formula.js`, `units.js`, `portfolio.js` — is kept in modules with no DOM in
-them, so it can be tested. `tests/js/` does exactly that.
+Inside `app/src/`:
+
+- `core/` is the engine, with no interface in it: the replica on the device
+  (`db.js`), syncing (`sync.js`), repetitions (`recurring.js`), and every figure
+  the app shows (`formula.js`, `ledger.js`, `flows.js`, `portfolio.js` and the
+  like). That is the arithmetic that is easy to get wrong and hard to notice, and
+  being kept apart is what lets `tests/js/` test it.
+- `screens/`, `forms/` and `components/` are what is on the screen, and `state/`
+  is what connects it to the engine.
+- `i18n/` holds the texts, and `styles/` the design system: [DESIGN.md](DESIGN.md)
+  says how it looks and why, [PRODUCT.md](PRODUCT.md) who it is for.
 
 Administration — creating budgets, issuing and revoking codes, backups, turning
 price lookups on — happens only on the machine hosting the server, with
@@ -192,8 +196,8 @@ of you, if you would rather watch it happen. What each version brings is in the
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). The one rule that matters: any change
-under `webapp/` must bump `CACHE` in `webapp/sw.js`.
+See [CONTRIBUTING.md](CONTRIBUTING.md). The one rule that matters: `webapp/` is
+built from `app/`, so change it there, build, and commit the two together.
 
 ## Support
 

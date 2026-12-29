@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newServer, newDevice, setClock } from './household.mjs';
 
-const { nowIso } = await import('../../webapp/js/util.js');
+const { nowIso } = await import('../../app/src/core/util.js');
 
 const JAN = '2026-01-10T12:00:00Z';
 const stamps = () => ({

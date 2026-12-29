@@ -103,14 +103,13 @@ Once only.
 5. **Open the app on that machine**: go to
    [http://localhost:8321](http://localhost:8321). On first open it asks for
    the server address (`localhost:8321`) and the code. After connecting you
-   land on the *Add* screen.
+   land on the *Entry* screen.
 
-6. **Add the household members**: *Settings → Household members*, type a name
-   and press *Add*, one per person. Without at least one member nothing can be
-   recorded.
+6. **Add the household members**: *Settings → Members → Add a member*, once per
+   person. Without at least one member nothing can be recorded.
 
 7. **Pick your language and currency** if the defaults are not right:
-   *Settings → Language & currency*. Both apply to that device only.
+   *Settings → This device*. Both apply to that device only.
 
 ## 2. Start the server automatically
 
@@ -225,8 +224,8 @@ are issued only on the machine hosting the server, from the `server` folder.
 
 - **`--role editor`** — can record, correct and delete. The role for whoever
   keeps the budget.
-- **`--role viewer`** — sees everything (movements, invoices, contracts,
-  statistics) but can change nothing: the *Add* screen says so explicitly and
+- **`--role viewer`** — sees everything (income, expenses, invoices, contracts,
+  statistics) but can change nothing: the *Entry* screen says so explicitly and
   rows do not open for editing. The server refuses every write anyway, so the
   permission does not depend on the app behaving.
 
@@ -490,7 +489,7 @@ terminal when you are done: the setting goes away with it.
 
 ### The JSON file is not a backup
 
-From *Settings → Backup* each device can export the active budget to a JSON file.
+From *Settings → Budget* each device can export the active budget to a JSON file.
 It is for reading the numbers elsewhere: DOMUS cannot read it back in. That file
 too is your whole budget in the clear, so do not leave a copy inside the project
 folder.
@@ -559,7 +558,7 @@ after you went back to older files, update again.
 What each version brings is in the
 [changelog](https://github.com/umbi97/domus-budget/blob/main/CHANGELOG.md), and
 the version a device is running is in the app under *Settings →
-About DOMUS*.
+About*.
 
 ## Price quotes for investments (optional, off)
 
@@ -608,19 +607,20 @@ Worth knowing before you enable it:
 | Symptom | Most likely cause | Fix |
 |---|---|---|
 | The phone will not open the address | The server machine is off, or the firewall is blocking Python | Check the server is running; revisit [step 3](#3-the-firewall) |
-| The header says **Server unreachable** | You are away from home, or the machine is off | Normal: keep entering, the data goes out when you return |
-| "N pending" never goes down | The device is not reaching the server | Check you are on the home Wi-Fi and the machine is on; tap the badge to force a sync |
+| The header says **No server** | You are away from home, or the machine is off | Normal: keep entering, the data goes out when you return |
+| "N waiting" never goes down | The device is not reaching the server | Check you are on the home Wi-Fi and the machine is on; tap the label at the top right, then *Sync now* |
 | The app shows an old version after an update | The new version was downloaded but not yet activated | Close and reopen the app (see [Updating](#updating)) |
 | After an update only the header and bar show, the content is empty | An interrupted update left an inconsistent version on the device | Wait ten seconds or so: the app repairs itself and reloads, without losing data. If it persists, on a computer: F12 → *Application* → *Service Workers* → *Unregister* → reload with Ctrl+Shift+R |
-| The header says **1 entry refused** | The server did not accept an entry, so it is on this device only | Tap the badge: it shows which entry and why, and lets you correct it, send it again or discard it |
-| An invoice is labelled **⚠ Number already used** | Two offline devices used the same number | Open it from the *Movements* list and change the number |
+| The header says **1 refused** | The server did not accept an entry, so it is on this device only | Tap it: it shows which entry and why, and lets you correct it, send it again or discard it |
+| An invoice is stamped **Number already used** | Two offline devices used the same number | Open it from the *Ledger*, under *Invoices*, and change the number |
 | `manage.py` says there are no budgets, but the app works | The data is in a folder that `manage.py` was not told about | See [Keeping the data somewhere else](#keeping-the-data-somewhere-else) |
 | `manage.py` says a file cannot be read, or the app stops syncing after the computer lost power | A database is damaged | [Put the last backup back](#putting-one-back): the damaged file is kept in `data/backups` |
 | `pip is not recognized` | Python installed without "Add Python to PATH" | Reinstall Python with that option ticked |
 | The antivirus quarantines `run_server.bat` (Avast and AVG call it **IDP.generic**) | A false positive from a behavioural heuristic: the file starts Python listening on the network, and that is the shape of thing it watches for | Read the file first — it is eleven lines, all of them in plain sight. Then restore it from the antivirus quarantine and add the project folder as an exception |
-| Amounts look wrong by a factor of 100 | The app's language does not match how you type numbers | *Settings → Language & currency*. The amount field reads `1,234.56` and `1.234,56` in either language, but a lone separator follows the language you have chosen |
+| Amounts look wrong by a factor of 100 | The app's language does not match how you type numbers | *Settings → This device*. The amount field reads `1,234.56` and `1.234,56` in either language, but a lone separator follows the language you have chosen |
 
 ---
 
-All set? The user manual is **inside the app**, under *Settings → Guide*.
-Back to the overview: **[README.md](../README.md)**.
+All set? The user manual is **inside the app**, under *Guide*: on a phone,
+*Settings → Open the guide*.
+Back to the overview: **[README.md](https://github.com/umbi97/domus-budget#readme)**.

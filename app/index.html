@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!-- lang is corrected by public/boot.js before the first paint;
+     "en" is the fallback the markup ships with. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Category names and icons are free text that syncs from one device to
+       every other. React writes them as text, and this is the second line:
+       without 'unsafe-inline' in script-src, an onerror= that slipped through
+       does not run. No hashes to keep in step — boot.js is a real file.
+
+       The server sends the same policy as a header (CSP in server/main.py) and
+       that is the one that counts; this copy covers serving webapp/ some other
+       way. frame-ancestors is in the header only: a meta tag ignores it, so
+       listing it here would just log an error on every load.
+
+       connect-src has to stay open: a phone may follow budgets on several
+       servers, each an address only the user knows. -->
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self';
+    style-src 'self';
+    img-src 'self' data:;
+    connect-src *;
+    object-src 'none';
+    base-uri 'none';
+    form-action 'none'">
+  <!-- The bar a phone draws around the app continues its header. The theme says
+       which colour that is, so src/state/theme.ts corrects this one. -->
+  <meta name="theme-color" content="#e7eae4">
+  <title>DOMUS</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <!-- iOS drops the alpha channel and composites on black, so this one is the
+       opaque full-bleed build, not the transparent-cornered squircle. -->
+  <link rel="apple-touch-icon" href="/icons/icon-180.png">
+</head>
+<body>
+  <div id="root"></div>
+  <!-- Classic, and loaded before the app on purpose: see public/boot.js. -->
+  <script src="/boot.js"></script>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 
 const {
   parseQuantity, parseUnitPrice, valueCents, unitPriceMicroCents,
-  formatQuantityInput, formatUnitPriceInput,
-} = await import('../../webapp/js/units.js');
+  formatQuantityInput, formatUnitPrice, formatUnitPriceInput,
+} = await import('../../app/src/core/units.js');
 
 test('both decimal spellings agree, in either locale', () => {
   // The same two rules the amount field follows: with both marks present the
@@ -122,4 +122,14 @@ test('an editable spelling drops trailing zeros', () => {
   assert.equal(formatQuantityInput(0), '0');
   assert.equal(formatQuantityInput(100000), '0.1');
   assert.equal(formatUnitPriceInput(3400), '0.000034');
+});
+
+test('a price on screen has the decimals it takes to read it, and no more', () => {
+  const shown = (text, currency) => formatUnitPrice(parseUnitPrice(text), currency);
+  assert.equal(shown('139.6390365'), '€139.639');
+  assert.equal(shown('100'), '€100.00');
+  assert.equal(shown('1234.5'), '€1,234.50');
+  assert.equal(shown('0.00000285'), '€0.00000285');
+  // One quoted in another currency says which.
+  assert.match(shown('12.5', 'USD'), /US?\$12\.50/);
 });

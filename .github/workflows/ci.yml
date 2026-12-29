@@ -26,9 +26,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
 
       - name: Install
-        run: pip install -r server/requirements.txt pytest httpx
+        run: |
+          pip install -r server/requirements.txt pytest httpx
+          npm ci --prefix app
+
+      # webapp/ is what the server gives out and nobody builds it at home, so it
+      # is committed. This is what makes it the build of the sources next to it.
+      - name: webapp/ is the build of app/
+        run: |
+          npm run build --prefix app
+          git add --intent-to-add webapp
+          git diff --exit-code --stat webapp
 
       # The shell check is the one that matters most: sw.js caches the app as
       # an atomic set, so a file missing from SHELL leaves the app blank
@@ -36,8 +48,8 @@ jobs:
       - name: Shell manifest matches webapp/
         run: node tools/check-shell.mjs
 
-      # A changed file that keeps the old CACHE name never reaches a phone, and
-      # nothing anywhere says so.
+      # A changed file under the old CACHE name never reaches a phone, and nothing
+      # anywhere says so.
       - name: Version and cache name moved with the app
         run: node tools/check-version.mjs "$BASE"
         shell: bash

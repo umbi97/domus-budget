@@ -11,9 +11,9 @@ import assert from 'node:assert/strict';
 
 const {
   buildPositions, portfolioTotals, allocationByClass, valueSeries,
-  assetClassSlot, ASSET_CLASSES, ONE_UNIT, findOversell,
-} = await import('../../webapp/js/portfolio.js');
-const { parseQuantity, parseUnitPrice } = await import('../../webapp/js/units.js');
+  ONE_UNIT, oversells,
+} = await import('../../app/src/core/portfolio.js');
+const { parseQuantity, parseUnitPrice } = await import('../../app/src/core/units.js');
 
 const TODAY = '2026-06-30';
 
@@ -502,14 +502,14 @@ test('a sale is checked against what was held on its own date', () => {
   const sale = (date, quantity, over = {}) => op({ id: 's', kind: 'sell', date,
     quantity_micro: parseQuantity(quantity), ...over });
 
-  assert.equal(findOversell([...rows, sale('2026-04-01', '10')]), null);
+  assert.deepEqual(oversells([...rows, sale('2026-04-01', '10')]), []);
   // Ten today, but only five in February.
-  const early = findOversell([...rows, sale('2026-02-01', '6')]);
+  const [early] = oversells([...rows, sale('2026-02-01', '6')]);
   assert.equal(early.op.id, 's');
   assert.equal(early.heldMicro, parseQuantity('5'));
   // Five in February is fine by itself, and leaves the sale in April short:
   // the operation named is the one that no longer holds.
-  const later = findOversell([...rows, sale('2026-02-01', '5'),
+  const [later] = oversells([...rows, sale('2026-02-01', '5'),
     op({ id: 's2', kind: 'sell', date: '2026-04-01',
       quantity_micro: parseQuantity('8') })]);
   assert.equal(later.op.id, 's2');
@@ -674,17 +674,3 @@ test('the gain over time ends at the gain in the summary', () => {
 });
 
 // --- colour ---------------------------------------------------------------
-
-test('a class keeps its palette slot whatever the chart order', () => {
-  // The allocation ring is sorted largest-first, so ranks move as the portfolio
-  // moves. Colour has to follow the class, or a slice appears to change into
-  // something else because another one grew.
-  const slots = ASSET_CLASSES.map(assetClassSlot);
-  assert.deepEqual(slots, [...ASSET_CLASSES.keys()]);
-  assert.equal(new Set(slots).size, ASSET_CLASSES.length); // no two share one
-  // A class this version does not know falls in with "other" rather than
-  // throwing or landing on somebody else's colour.
-  assert.equal(assetClassSlot('shares-of-something-new'),
-    assetClassSlot('other'));
-  assert.equal(assetClassSlot(undefined), assetClassSlot('other'));
-});

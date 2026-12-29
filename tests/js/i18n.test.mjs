@@ -4,7 +4,7 @@ import './setup.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { regionalLocale } = await import('../../webapp/js/i18n.js');
+const { regionalLocale } = await import('../../app/src/core/i18n.js');
 
 const firstOfNovember = (code, wanted) => new Intl.DateTimeFormat(
   regionalLocale(code, wanted), { day: '2-digit', month: '2-digit', year: 'numeric' },

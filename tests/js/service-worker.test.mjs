@@ -25,6 +25,8 @@ test('every file of a new version is fetched past the HTTP cache', async () => {
   let installed;
   handlers.install({ waitUntil: (promise) => { installed = promise; } });
   await installed;
-  assert.ok(requested.some((request) => request.url === '/js/app.js'));
+  const paths = requested.map((request) => request.url);
+  assert.ok(paths.includes('/index.html') && paths.includes('/boot.js'));
+  assert.ok(paths.some((path) => /^\/assets\/.*\.js$/.test(path)), 'the app itself');
   assert.ok(requested.every((request) => request.cache === 'reload'));
 });
