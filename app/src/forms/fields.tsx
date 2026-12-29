@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { filed, placer } from '../core/categories.js'
 import { choicesIncluding } from '../core/taxonomy.js'
 import { evaluateAmount, parseAmount } from '../core/formula.js'
 import { decimalSeparator, t } from '../core/i18n.js'
@@ -217,19 +218,34 @@ export function Pick({ on, onClick, children }: {
   )
 }
 
+interface Names { category: string; subcategory: string }
+
+/** The category chosen in a form, and how to choose another. It is kept by id: a
+    form can be open while somebody renames a category on another device, and what
+    was chosen is still that one. */
+export function useFiling(saved?: Names | null): [Names, (category: string, subcategory: string) => void] {
+  const { categories } = useReplica()
+  const [labels, setLabels] = useState<Names>(saved ?? { category: '', subcategory: '' })
+  return [
+    placer(categories)(labels) as Names,
+    (category, subcategory) => setLabels(filed('transactions', { category, subcategory }, null, categories) as Names),
+  ]
+}
+
 /** Category, and subcategory once there is one. What the entry was saved with
     is offered even when the list no longer has it: somebody may have renamed it
     on another device, and the entry still has to open and be corrected. */
-export function CategoryFields({ category, subcategory, saved, errors, hint, onChange }: {
+export function CategoryFields({ category, subcategory, saved: before, errors, hint, onChange }: {
   category: string
   subcategory: string
-  saved?: { category: string; subcategory: string } | null
+  saved?: Names | null
   errors: Record<string, string>
   hint?: string
   onChange: (category: string, subcategory: string) => void
 }) {
   const { categories } = useReplica()
   const row = categories.find((one) => one.name === category)
+  const saved = before && (placer(categories)(before) as Names)
   type Choice = { name: string; missing: boolean }
   const offer = choicesIncluding as (names: string[], current?: string) => Choice[]
   const label = (choice: Choice) => (

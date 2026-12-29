@@ -108,7 +108,9 @@ async function buildOccurrence(rec, date, dev) {
       direction: t.direction,
       subject: t.subject || '',
       description: t.description || '',
+      category_id: t.category_id || '',
       category: t.category,
+      subcategory_id: t.subcategory_id || '',
       subcategory: t.subcategory,
       shares: splitEqually(t.amount_cents, userIds),
     }];

@@ -175,7 +175,7 @@ export default [
     title: 'Categorie',
     blocks: [
       { type: 'p', text: 'Il bilancio parte con un insieme di categorie e sottocategorie. Sono tue: rinominale, riordinale, aggiungile ed eliminale da Impostazioni.' },
-      { type: 'note', text: 'Rinominare una categoria riscrive anche le voci già registrate sotto di essa, e i modelli delle eventuali ricorrenze, così lo storico resta coerente. Una categoria ancora in uso non si può eliminare: prima sposta altrove quelle voci.' },
+      { type: 'note', text: 'Una categoria o una sottocategoria rinominata prende il nuovo nome su tutte le voci già registrate, e sulle eventuali ricorrenze. Quello che gli altri correggono nel frattempo resta. Una categoria ancora in uso non si può eliminare: prima sposta altrove quelle voci.' },
       { type: 'p', text: 'Le modifiche alle categorie valgono per tutta la famiglia, non solo per il tuo dispositivo.' },
     ],
   },
@@ -187,7 +187,7 @@ export default [
       { type: 'p', text: 'L’aspetto è chiaro o scuro. Se non lo tocchi, segue il dispositivo.' },
       { type: 'p', text: 'La lingua decide anche come vengono scritte date e numeri, e come il campo dell’importo interpreta quello che digiti.' },
       { type: 'note', text: 'Cambiare valuta cambia solo come vengono mostrati gli importi. Non viene convertito niente: i numeri già registrati restano identici.' },
-      { type: 'p', text: 'I nomi delle categorie non vengono tradotti, perché sono dati e non etichette: li ha scritti qualcuno della famiglia e sono memorizzati dentro ogni voce. Se li preferisci in un’altra lingua, rinominali tu.' },
+      { type: 'p', text: 'I nomi delle categorie non vengono tradotti, perché sono dati e non etichette: li ha scritti qualcuno della famiglia. Se li preferisci in un’altra lingua, rinominali tu.' },
     ],
   },
   {

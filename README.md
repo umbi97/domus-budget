@@ -158,12 +158,11 @@ Then:
 - **Language** is a device preference, stored locally. It changes the interface
   and how dates and numbers are written; currency is a separate setting, and
   changing it converts nothing. Category names are data, not labels — they are
-  typed by someone in the household and stored inside every entry — so they are
-  never translated. New budgets are seeded from the language chosen at creation.
+  typed by someone in the household — so they are never translated. New budgets are seeded from the language chosen at creation.
 
 ```
-server/    FastAPI + SQLite (main.py, db.py, sync.py, registry.py, backup.py,
-           quotes.py, manage.py)
+server/    FastAPI + SQLite (main.py, db.py, sync.py, filing.py, registry.py,
+           backup.py, quotes.py, manage.py)
 app/       the app: TypeScript and React over an engine in plain JavaScript
 webapp/    the app as the server gives it out, built from app/
 tools/     consistency checks, run with node
