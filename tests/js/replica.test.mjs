@@ -108,7 +108,9 @@ test('the file has every table, what was deleted, and no trace of other budgets'
     base_url: newServer().url, token: 'x', role: 'editor' });
   // Following another budget loads the app again, which here is done by hand.
   globalThis.location = { reload() {} };
-  const [home, other] = await phone.db.listBudgets();
+  // By name: they are listed by their key, which is random.
+  const budgets = await phone.db.listBudgets();
+  const [home, other] = ['Home', 'Other'].map((name) => budgets.find((b) => b.name === name));
   await phone.db.setActiveBudget(other.key);
   await phone.reopen();
   await phone.db.putLocal('users', { id: 'u2', name: 'Elsewhere' });
