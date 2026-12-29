@@ -14,7 +14,7 @@ import { uuid, nowIso, todayIso, formatMoney, formatDate, toast } from '../util.
 import {
   t, LANGUAGES, CURRENCIES, getLanguage, getCurrency, setLanguage, setCurrency,
 } from '../i18n.js';
-import { REPO_URL, SUPPORT_URL } from '../config.js';
+import { APP_VERSION, REPO_URL, SUPPORT_URL } from '../config.js';
 import { getCategoryRows } from '../taxonomy.js';
 import { nextOccurrence } from '../recurring.js';
 import {
@@ -311,6 +311,7 @@ function buildAboutCard() {
     Object.assign(el('p', 'muted small'), {
       textContent: t('settings.about.body'),
     }),
+    el('p', 'muted small', t('settings.about.version', { version: APP_VERSION })),
     externalLink(REPO_URL, t('settings.about.repo')),
   );
 

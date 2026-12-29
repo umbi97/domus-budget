@@ -16,6 +16,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The version check compares with what was there before.
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -32,6 +35,14 @@ jobs:
       # offline, and a stale entry makes addAll reject and the install fail.
       - name: Shell manifest matches webapp/
         run: node tools/check-shell.mjs
+
+      # A changed file that keeps the old CACHE name never reaches a phone, and
+      # nothing anywhere says so.
+      - name: Version and cache name moved with the app
+        run: node tools/check-version.mjs "$BASE"
+        shell: bash
+        env:
+          BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) || github.event.before }}
 
       - name: Translation catalogues agree
         run: node tools/check-i18n.mjs

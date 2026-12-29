@@ -42,7 +42,9 @@ class Transaction {
   }
 
   objectStore(name) {
-    if (!this.names.includes(name)) throw new Error(`store not in scope: ${name}`);
+    if (this.mode !== 'versionchange' && !this.names.includes(name)) {
+      throw new Error(`store not in scope: ${name}`);
+    }
     return new ObjectStore(this, this.db.stores.get(name));
   }
 
@@ -156,6 +158,7 @@ class Index {
 
 class Database {
   constructor() {
+    this.version = 0;
     this.stores = new Map();
     this.live = [];
     this.objectStoreNames = { contains: (name) => this.stores.has(name) };
@@ -197,15 +200,29 @@ class Database {
 export class FakeIndexedDB {
   constructor() { this.database = null; }
 
-  open() {
+  open(name, version) {
     const request = new Request();
     setImmediate(() => {
-      const fresh = !this.database;
       this.database ??= new Database();
-      request.result = this.database;
-      if (fresh) request.onupgradeneeded?.({ oldVersion: 0 });
-      request.onsuccess?.({ target: request });
+      const db = this.database;
+      request.result = db;
+      const done = () => request.onsuccess?.({ target: request });
+      if (db.version >= version) {
+        done();
+        return;
+      }
+      const oldVersion = db.version;
+      db.version = version;
+      request.transaction = db.transaction([...db.stores.keys()], 'versionchange');
+      request.transaction.oncomplete = done;
+      request.onupgradeneeded?.({ oldVersion });
     });
     return request;
+  }
+
+  // The same profile as an earlier version of the app left it.
+  goBackTo(version, { without = [] } = {}) {
+    this.database.version = version;
+    for (const name of without) this.database.stores.delete(name);
   }
 }

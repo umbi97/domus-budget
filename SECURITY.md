@@ -17,7 +17,7 @@ concept against a demo budget (`python server/seed_demo.py`) is ideal.
 
 Expect an acknowledgement within a week. This is a spare-time project run by
 one person: there is no bounty, and no guaranteed fix window. Fixes land in
-`main` and are described in the release notes.
+`main` and are described in the [changelog](CHANGELOG.md).
 
 ## What is in scope
 
@@ -50,9 +50,9 @@ These are known and documented properties of the design, not bugs:
 - **A read-only device still holds all the data.** `viewer` prevents changes;
   it does not hide anything. Revoking the code stops future access but erases
   nothing already on that phone.
-- **Anyone with shell access to the server has the data.** The SQLite files are
-  not encrypted at rest. Access codes and tokens are hashed; budget rows are
-  not.
+- **Anyone with shell access to the server, or with a backup of it, has the
+  data.** Neither the SQLite files nor the file `manage.py backup` writes are
+  encrypted. Access codes and tokens are hashed; budget rows are not.
 - **Rate limiting is per client address and in-process.** Behind a reverse
   proxy that presents every request as `127.0.0.1` — including
   `tailscale serve` — the whole household shares one bucket, so five wrong

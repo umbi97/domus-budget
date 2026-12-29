@@ -8,8 +8,9 @@
 // decides which budget it reaches and whether it may write.
 
 import {
-  pendingChanges, unsettledCounts, mergeRemote, clearPending, markConflict,
-  getMeta, advanceCursor, deviceId, activeBudget, updateBudget,
+  TABLES, pendingChanges, unsettledCounts, mergeRemote, clearPending,
+  markConflict, getMeta, advanceCursor, knownGeneration, meetGeneration,
+  deviceId, activeBudget, updateBudget,
 } from './db.js';
 import { debounce } from './util.js';
 
@@ -76,10 +77,11 @@ async function syncOnce() {
   emitState('syncing');
   try {
     const changes = await pendingChanges();
-    const cursor = await getMeta('last_seq', 0);
+    let cursor = await getMeta('last_seq', 0);
     const payload = {
       device_id: await deviceId(),
       last_seq: cursor,
+      generation: await knownGeneration(),
       changes,
     };
     const response = await fetch(new URL('/api/sync', budget.base_url), {
@@ -120,11 +122,25 @@ async function syncOnce() {
       }
     }
 
+    // Not the file this device was in step with: the reply is all of it. Before
+    // storing any, find what only this device has. (A server from before 1.0
+    // says nothing about generations.)
+    if (result.generation && result.generation !== payload.generation) {
+      if (await meetGeneration(result.generation, result.changes)) {
+        askedAgain = true;
+      }
+      cursor = 0;
+    }
+
     let applied = 0;
     // Rows skipped below must stay pullable: the cursor may not advance past
     // the oldest of them, or the server version is lost for good.
     let minSkippedSeq = Infinity;
     for (const change of result.changes || []) {
+      // From a server newer than this app. There is nowhere to put it until the
+      // app is updated, and then everything is asked for again: see upgrade in
+      // db.js. Stopping here would keep out all the rest as well.
+      if (!TABLES.includes(change.table)) continue;
       const outcome = await mergeRemote(change.table, change.row);
       if (outcome === 'stored') applied += 1;
       else if (outcome === 'pending') {

@@ -19,7 +19,8 @@ from pydantic import BaseModel, Field
 
 import quotes
 import registry
-from db import budget_db_path, ensure_schema, get_connection
+from db import (NewerDatabase, budget_db_path, get_connection,
+                upgrade_schema)
 from sync import handle_sync
 
 WEBAPP_DIR = Path(__file__).resolve().parent.parent / "webapp"
@@ -107,6 +108,9 @@ _last_touch: dict = {}
 class SyncRequest(BaseModel):
     device_id: str
     last_seq: int = Field(ge=0)
+    # Which copy of the data last_seq is about; empty from a device that has
+    # never been told, absent from an app too old to know. See db.generation.
+    generation: str | None = Field(default=None, max_length=64)
     changes: list = Field(default_factory=list)
 
 
@@ -204,12 +208,14 @@ def sync(request: SyncRequest, authorization: str = Header(None)) -> dict:
 
     conn = get_connection(budget_db_path(session["budget_id"]))
     try:
-        # Before any work: a budget file created by an older version has none
-        # of the tables added since, and the first SELECT against one of them
-        # would fail the whole sync. Once per budget per process.
-        ensure_schema(conn, session["budget_id"])
+        # Before any work: a budget file written by an older version lacks
+        # whatever was added since, and the first SELECT that needs it would
+        # fail the whole sync.
+        upgrade_schema(conn)
         return handle_sync(conn, request.last_seq, request.changes,
-                           session["role"])
+                           session["role"], request.generation)
+    except NewerDatabase as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     finally:
         conn.close()
 

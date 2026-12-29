@@ -307,6 +307,13 @@ export default {
   'budgets.revokedIntro': 'This device’s access has been revoked. Enter a valid code to resume syncing: the data already here stays where it is.',
   'budgets.noCodeIntro': 'This budget is already on this device but has no access code yet. Enter one to start syncing: the data already here stays where it is.',
 
+  'budgets.another.title': 'This is a different budget',
+  'budgets.another.body': 'The code opens “{other}”. What this device holds is “{name}”, which is not the same budget, even if the names match.',
+  'budgets.another.add': 'Add it as a separate budget',
+  'budgets.another.addHint': '“{name}” stays on this device as it is, and you can switch between the two.',
+  'budgets.another.fill': 'Copy this device’s entries into it',
+  'budgets.another.fillHint': 'Only if the server lost “{name}” and this new budget was made to take its place. Everything on this device goes into it, for everybody who uses it.',
+
   'budgets.switcherTitle': 'Budgets',
   'budgets.codeRequired': 'code required',
   'budgets.accessRevoked': 'access revoked',
@@ -438,13 +445,14 @@ export default {
   'settings.sync.info': 'Device: {device} · Last sequence received: {seq}. Data syncs automatically whenever the budget’s server is reachable.',
   'settings.sync.now': 'Sync now',
   'settings.backup.title': 'Backup',
-  'settings.backup.body': 'Download a copy of the active budget as JSON. The real database is the SQLite file on the machine hosting the budget: copy that somewhere safe from time to time.',
+  'settings.backup.body': 'Download the active budget as a JSON file, to use the numbers elsewhere. DOMUS cannot read it back: the backup that can be restored is made on the machine hosting the budget, with python manage.py backup.',
   'settings.backup.export': 'Export data (JSON)',
   'settings.backup.filename': 'budget-backup',
 
   // --- settings: about ---------------------------------------------------
   'settings.about.title': 'About DOMUS',
   'settings.about.body': 'Free and open-source software under the MIT licence. There is no account and no company behind it, and nothing about how you use it leaves your devices.',
+  'settings.about.version': 'Version {version}',
   'settings.about.repo': 'View the source on GitHub',
   'settings.about.supportHint': 'DOMUS is free and stays that way: nothing is locked behind this, and the app will never ask again.',
   'settings.about.support': 'Buy me a coffee',

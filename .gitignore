@@ -18,6 +18,7 @@ data/
 budget-backup*.json
 bilancio-backup*.json
 exports/
+domus-backup-*.zip
 
 # Python
 __pycache__/
