@@ -1,12 +1,63 @@
 # Changelog
 
 What changes from one release to the next, for whoever runs a DOMUS server and
-for the people using it. The version is in the app under *Settings → About
-DOMUS*.
+for the people using it. The version is in the app under *Settings → About*.
 
 Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
+
+## 1.1.0 (2026-12-29)
+
+A new interface. What is recorded, how it syncs and what every figure means are
+the same as in 1.0.0.
+
+### Updating to this version
+
+The three steps in the [installation guide](docs/INSTALL.md#updating) are
+enough, and nobody has to enter a code again. Phones and computers can be updated
+one at a time: 1.0.0 and 1.1.0 sync with the same server.
+
+### New
+
+- **Entry starts from the amount.** A keypad with + − × ÷ is on the screen, so a
+  receipt can be added up with one thumb. What was recorded today is listed
+  beside it, so two people do not enter the same receipt.
+- **Light and dark.** It follows the device, or can be chosen in *Settings → This
+  device*.
+- **Room to work on a computer.** Wide screens show more at once, and Alt with a
+  number from 1 to 5 opens each screen.
+- **Where every change is.** The label at the top right opens a page that lists
+  the entries still waiting to be sent, says when this device was last in step
+  with the server, and shows the refused ones with what can be done about them.
+- **The ledger goes by day**, with the balance of each. A search also finds
+  categories, and invoices by their number.
+- **Every chart is also a table**, and gives its figures at a touch, at the
+  pointer or from the keyboard. Tapping a category shows its subcategories.
+- **This year is compared with last year**, on the same days, and not with the
+  months just before it.
+- **It follows the settings of the device** for high contrast, larger text and
+  less motion, and fits a small phone without scrolling to reach *Next*.
+- **Several names corrected in one go.** A category and its subcategories are
+  edited together and saved once.
+
+### Fixed
+
+- A sale of more units than were held was accepted if another sale of the same
+  asset already had that problem.
+- On a device with three budgets or more, removing one that was not open could
+  open another the next time.
+- Text that was too pale to read easily, on buttons and in the smaller notes.
+- A price entered for a day that already has one says what it replaces.
+- A phone just added to a budget says that it is fetching it, instead of asking
+  for the members of the household.
+- Amounts in Italian have the dot from a thousand up: 5.879,28 and not 5879,28.
+
+### For whoever looks after the server
+
+- The interface is now written in TypeScript in `app/` and built into `webapp/`.
+  The result comes with the code, so a server still needs Python and nothing
+  else. See [CONTRIBUTING.md](CONTRIBUTING.md) if you change it.
 
 ## 1.0.0 (2026-12-29)
 

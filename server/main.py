@@ -29,9 +29,9 @@ WEBAPP_DIR = Path(__file__).resolve().parent.parent / "webapp"
 # Three spellings have to agree and none of them can import the others, so
 # change them together:
 #   - APP_ID here, returned by /api/health
-#   - APP_ID in webapp/js/config.js, which compares the two so the pairing
+#   - APP_ID in app/src/core/config.js, which compares the two so the pairing
 #     screen can tell "wrong address" from "wrong code"
-#   - the CACHE prefix in webapp/sw.js
+#   - the CACHE prefix in app/build/sw.js
 APP_ID = "domus"
 APP_NAME = "DOMUS"
 
@@ -57,7 +57,7 @@ app.add_middleware(
 # in innerHTML. Each of those places escapes; this is the second line, so that
 # something which slipped through does not execute.
 #
-# webapp/index.html carries the same policy in a <meta>, which covers serving
+# app/index.html carries the same policy in a <meta>, which covers serving
 # the folder with something other than this server. The header is still worth
 # sending: frame-ancestors is *ignored* in a meta tag, so only this delivery can
 # actually refuse to be framed.

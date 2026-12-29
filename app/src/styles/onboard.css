@@ -1,0 +1,80 @@
+/* ===========================================================================
+   DOMUS — first run. One slip on the desk, nothing else on screen.
+   =========================================================================== */
+
+.onboard {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--s-4);
+  padding-top: calc(var(--s-4) + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+  background: var(--stock);
+  background-image:
+    repeating-linear-gradient(58deg, var(--tint-line-faint) 0 0.5px, transparent 0.5px 9px),
+    repeating-linear-gradient(-58deg, var(--tint-line-faint) 0 0.5px, transparent 0.5px 9px);
+}
+
+.onboard__slip {
+  width: min(30rem, 100%);
+  background: var(--stock-raised);
+  border: var(--hair) solid var(--rule);
+  border-radius: var(--r-1);
+  box-shadow: var(--lift-3);
+  overflow: hidden;
+}
+
+.onboard__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  background: var(--cyan-field);
+  color: var(--cyan-dark);
+}
+
+.onboard__head .legend {
+  color: color-mix(in srgb, var(--cyan-dark) 70%, transparent);
+}
+
+.onboard__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-5) var(--s-4);
+}
+
+@media (min-width: 30rem) {
+  .onboard__body {
+    padding: var(--s-6) var(--s-6);
+  }
+}
+
+.onboard__title {
+  font-size: var(--t-2xl);
+  font-weight: 650;
+  letter-spacing: -0.022em;
+  line-height: 1.18;
+}
+
+.onboard__points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.onboard__points > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+
+.onboard__point {
+  font-weight: 600;
+}
+
+.onboard__name {
+  display: block;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}

@@ -5,10 +5,10 @@ import './setup.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { refusalText } = await import('../../webapp/js/views/refused.js');
+const { refusalText } = await import('../../app/src/core/refusal.js');
 const { parseAmount, evaluateAmount, MAX_AMOUNT_CENTS } = await import(
-  '../../webapp/js/formula.js');
-const { choicesIncluding } = await import('../../webapp/js/taxonomy.js');
+  '../../app/src/core/formula.js');
+const { choicesIncluding } = await import('../../app/src/core/taxonomy.js');
 
 test('a refusal is explained by its reason, not always by the invoice number', () => {
   assert.match(refusalText('invoice_number_conflict'), /invoice number/);

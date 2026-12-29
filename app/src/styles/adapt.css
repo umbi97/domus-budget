@@ -1,0 +1,92 @@
+/* ===========================================================================
+   DOMUS — what the device, or the person using it, asks for. Loaded last, so
+   that it has the last word over the components it adjusts.
+   =========================================================================== */
+
+/* --- a finger ------------------------------------------------------------- */
+
+@media (pointer: coarse) {
+  .segmented__item,
+  .btn--sm,
+  .pick {
+    min-height: 2.5rem;
+  }
+
+  .chip {
+    height: 2.5rem;
+  }
+
+  .chip__x {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+}
+
+/* --- a short phone -------------------------------------------------------- */
+
+/* The figure, the pad and "Next" have to be in reach together: recording an
+   expense is done with one hand, and scrolling to the button is a step more. */
+@media (max-height: 45rem) and (max-width: 47.99rem) {
+  .slip__value {
+    padding-block: var(--s-2);
+  }
+
+  .slip__legend {
+    margin-bottom: 0;
+  }
+
+  .slip__amount-line {
+    min-height: 3.25rem;
+  }
+
+  .slip__expr {
+    margin-top: 0;
+  }
+
+  .keypad .key,
+  .slip__pad > .key--commit {
+    min-height: 3rem;
+  }
+}
+
+/* --- high contrast -------------------------------------------------------- */
+
+/* The system replaces every fill and drops every shadow, which is how a choice
+   is shown everywhere else in the app. Its own selection colours say it here. */
+@media (forced-colors: active) {
+  [aria-checked='true'],
+  [aria-pressed='true'],
+  [aria-selected='true'],
+  [aria-current]:not([aria-current='false']) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+
+  :is(
+      [aria-checked='true'],
+      [aria-pressed='true'],
+      [aria-selected='true'],
+      [aria-current]:not([aria-current='false'])
+    )
+    * {
+    background: none !important;
+    border-color: currentColor;
+    color: inherit !important;
+  }
+
+  .input:focus {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+/* --- less motion ---------------------------------------------------------- */
+
+/* Nothing travels, but what is still working still has to look alive. */
+@media (prefers-reduced-motion: reduce) {
+  .btn[data-loading='true']::after,
+  .status[data-state='syncing'] .status__lamp {
+    animation: pulse-pending 1.6s ease-in-out infinite !important;
+  }
+}

@@ -100,7 +100,7 @@ def configure(enabled: bool = None, provider: str = None) -> None:
 # and returns {symbol: (micro_cents, currency)}: None in place of the pair when
 # the provider has no price for it, and no entry at all when it could not be
 # asked. The first is remembered for a while, the second is not. Prices are
-# scaled the way webapp/js/units.js scales them: cents x 1e6.
+# scaled the way app/src/core/units.js scales them: cents x 1e6.
 #
 # The currency is part of the answer because a price means nothing without it. A
 # provider that can quote in the budget's own does; one that cannot says which

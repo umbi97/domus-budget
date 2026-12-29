@@ -112,12 +112,12 @@ Da fare una volta sola.
    l'indirizzo del server (`localhost:8321`) e il codice. Dopo il collegamento
    vedrai la schermata *Inserisci*.
 
-6. **Aggiungi i membri della famiglia**: *Impostazioni → Membri della famiglia*,
-   scrivi un nome e premi *Aggiungi*, uno per persona. Senza almeno un membro
-   non si possono registrare movimenti.
+6. **Aggiungi i membri della famiglia**: *Impostazioni → Membri → Aggiungi un
+   membro*, uno per persona. Senza almeno un membro non si possono registrare
+   movimenti.
 
 7. **Scegli lingua e valuta** se i valori predefiniti non vanno bene:
-   *Impostazioni → Lingua e valuta*. Valgono solo per quel dispositivo.
+   *Impostazioni → Questo dispositivo*. Valgono solo per quel dispositivo.
 
 ## 2. Far partire il server da solo
 
@@ -502,7 +502,7 @@ finito chiudi il terminale: l'impostazione sparisce con lui.
 
 ### Il file JSON non è un backup
 
-Da *Impostazioni → Backup* ogni dispositivo può esportare il bilancio attivo in un
+Da *Impostazioni → Bilancio* ogni dispositivo può esportare il bilancio attivo in un
 file JSON. Serve a leggere i numeri altrove: DOMUS non può ricaricarlo. Anche quel
 file è tutto il bilancio in chiaro, quindi non lasciarne copie dentro la cartella del
 progetto.
@@ -573,7 +573,7 @@ smettono di sincronizzarsi dopo che sei tornato a file più vecchi, aggiorna di 
 Che cosa porta ogni versione è scritto nel
 [changelog](https://github.com/umbi97/domus-budget/blob/main/CHANGELOG.md) (in
 inglese), e la versione in uso su un dispositivo si legge nell'app, in *Impostazioni
-→ Informazioni su DOMUS*.
+→ Informazioni*.
 
 ## Quotazioni per gli investimenti (facoltativo, disattivato)
 
@@ -625,19 +625,19 @@ Da sapere prima di attivarlo:
 | Sintomo | Causa più probabile | Rimedio |
 |---|---|---|
 | Il telefono non apre l'indirizzo | La macchina server è spenta, oppure il firewall blocca Python | Controlla che il server sia in esecuzione; rivedi il [passo 3](#3-il-firewall) |
-| L'intestazione dice **Server non raggiungibile** | Sei fuori casa, o la macchina è spenta | Normale: continua a inserire, i dati partono da soli al rientro |
-| «N in attesa» non scende mai | Il dispositivo non sta raggiungendo il server | Verifica di essere sul Wi-Fi di casa e che la macchina sia accesa; tocca la pastiglia per forzare la sincronizzazione |
+| L'intestazione dice **Server assente** | Sei fuori casa, o la macchina è spenta | Normale: continua a inserire, i dati partono da soli al rientro |
+| «N in attesa» non scende mai | Il dispositivo non sta raggiungendo il server | Verifica di essere sul Wi-Fi di casa e che la macchina sia accesa; tocca l'etichetta in alto a destra, poi *Sincronizza ora* |
 | L'app mostra una versione vecchia dopo un aggiornamento | La versione nuova è stata scaricata ma non ancora attivata | Chiudi e riapri l'app (vedi [Aggiornare l'app](#aggiornare-lapp)) |
 | Dopo un aggiornamento si vedono solo intestazione e barra, il contenuto è vuoto | Un aggiornamento interrotto ha lasciato una versione incoerente sul dispositivo | Aspetta una decina di secondi: l'app si ripara e si ricarica da sola, senza perdere dati. Se insiste, su un computer: F12 → *Application* → *Service Workers* → *Unregister* → ricarica con Ctrl+Shift+R |
-| L'intestazione mostra **1 voce rifiutata** | Il server non ha accettato una voce, che quindi esiste solo su questo dispositivo | Tocca l'indicatore: mostra quale voce e perché, e permette di correggerla, inviarla di nuovo o scartarla |
-| Una fattura ha l'etichetta **⚠ Numero già usato** | Due dispositivi offline hanno usato lo stesso numero | Aprila dalla lista *Movimenti* e cambia il numero |
+| L'intestazione dice **1 rifiutata** | Il server non ha accettato una voce, che quindi esiste solo su questo dispositivo | Toccala: mostra quale voce e perché, e permette di correggerla, inviarla di nuovo o scartarla |
+| Una fattura ha il timbro **Numero già usato** | Due dispositivi offline hanno usato lo stesso numero | Aprila da *Movimenti*, in *Fatture*, e cambia il numero |
 | `manage.py` dice che non ci sono bilanci, ma l'app funziona | I dati sono in una cartella che `manage.py` non conosce | Vedi [Tenere i dati da un'altra parte](#tenere-i-dati-da-unaltra-parte) |
 | `manage.py` dice che un file non si legge, o l'app non si sincronizza più dopo che è mancata la corrente | Un database è danneggiato | [Ripristina l'ultimo backup](#ripristinarne-uno): il file danneggiato viene conservato in `data/backups` |
 | `pip non è riconosciuto` | Python installato senza «Add Python to PATH» | Reinstalla Python spuntando quell'opzione |
 | L'antivirus mette in quarantena `run_server.bat` (Avast e AVG lo chiamano **IDP.generic**) | Un falso positivo di un'euristica di comportamento: il file avvia Python in ascolto sulla rete, ed è proprio lo schema che l'antivirus tiene d'occhio | Prima leggi il file: sono undici righe, tutte in chiaro. Poi ripristinalo dalla quarantena e aggiungi la cartella del progetto fra le eccezioni dell'antivirus |
-| Gli importi risultano sbagliati di cento volte | La lingua dell'app non corrisponde a come scrivi i numeri | *Impostazioni → Lingua e valuta*. Il campo importo legge sia `1.234,56` sia `1,234.56` in entrambe le lingue, ma un separatore da solo segue la lingua che hai scelto |
+| Gli importi risultano sbagliati di cento volte | La lingua dell'app non corrisponde a come scrivi i numeri | *Impostazioni → Questo dispositivo*. Il campo importo legge sia `1.234,56` sia `1,234.56` in entrambe le lingue, ma un separatore da solo segue la lingua che hai scelto |
 
 ---
 
-Installato tutto? Il manuale d'uso è **dentro l'app**, in *Impostazioni →
-Guida*. Torna alla presentazione: **[README.it.md](../README.it.md)**.
+Installato tutto? Il manuale d'uso è **dentro l'app**, in *Guida*: sul
+telefono, *Impostazioni → Apri la guida*. Torna alla presentazione: **[README.it.md](https://github.com/umbi97/domus-budget/blob/main/README.it.md)**.

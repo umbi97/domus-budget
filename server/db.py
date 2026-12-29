@@ -29,8 +29,8 @@ DATA_DIR = Path(os.environ.get("BUDGET_DATA_DIR", BASE_DIR / "data"))
 BUDGETS_DIR = DATA_DIR / "budgets"
 TAXONOMY_DIR = BASE_DIR / "webapp" / "taxonomy"
 # Languages with a starting category set. Adding one is a matter of dropping
-# another file in webapp/taxonomy/ — and listing it in the service worker's
-# SHELL, since the client reads the same files as its pre-first-sync fallback.
+# another file in app/public/taxonomy/ and building the app, which puts it here:
+# the client reads the same files as its pre-first-sync fallback.
 SEED_LANGS = {path.stem for path in TAXONOMY_DIR.glob("*.json")}
 
 # Budget ids are readable slugs and become file names: validated on creation,

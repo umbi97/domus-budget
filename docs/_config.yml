@@ -26,4 +26,5 @@ plugins:
 
 # Repository-only files: useful next to the code, noise on the website.
 exclude:
+  - reference/
   - README.md

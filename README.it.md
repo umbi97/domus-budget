@@ -24,11 +24,11 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
 
 <p align="center">
   <img src="docs/screenshots/add.png" alt="La schermata di inserimento — registrare una spesa anche offline" width="240">
-  <img src="docs/screenshots/movements.png" alt="L'elenco dei movimenti — entrate e uscite per mese" width="240">
-  <img src="docs/screenshots/stats.png" alt="Statistiche — spese di casa per categoria e per persona" width="240">
+  <img src="docs/screenshots/movements.png" alt="I movimenti — entrate e uscite, giorno per giorno, con i totali" width="240">
+  <img src="docs/screenshots/stats.png" alt="Statistiche — entrate e uscite di casa, per mese e per persona" width="240">
 </p>
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Impostazioni — bilanci, lingua e valuta" width="240">
+  <img src="docs/screenshots/settings.png" alt="Impostazioni — le categorie della famiglia, uguali su ogni dispositivo" width="240">
   <img src="docs/screenshots/help.png" alt="La guida integrata, il manuale utente, che funziona offline" width="240">
 </p>
 
@@ -70,11 +70,11 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
   tipo. Comprare un fondo non è trattato come una spesa — il denaro si è
   spostato da un posto dove lo tieni a un altro — così non falsa mai le cifre
   delle uscite, e un movimento viene registrato accanto solo se lo chiedi.
-- **Niente da compilare, niente lock-in.** L'interfaccia è JavaScript puro:
-  nessuna libreria, nessun passaggio di compilazione, nessun aggiornamento di
-  pacchetti a cui stare dietro. Il server è Python con FastAPI e SQLite: due
-  dipendenze in tutto. Il backup è un comando e un file, l'esportazione in JSON
-  è a un clic e il database si apre con qualsiasi strumento SQLite.
+- **Niente da compilare, niente lock-in.** L'interfaccia arriva già pronta e non
+  scarica nulla da nessun'altra parte, nemmeno i caratteri. Il server è Python
+  con FastAPI e SQLite: due dipendenze in tutto. Il backup è un comando e un
+  file, l'esportazione in JSON è a un clic e il database si apre con qualsiasi
+  strumento SQLite.
 
 ## In confronto a un'app di budget in cloud
 
@@ -168,24 +168,27 @@ Poi:
 ```
 server/    FastAPI + SQLite (main.py, db.py, sync.py, registry.py, backup.py,
            quotes.py, manage.py)
-webapp/    PWA statica (HTML/CSS/JS vanilla, nessuna dipendenza esterna)
+app/       l'app: TypeScript e React sopra un motore in JavaScript puro
+webapp/    l'app come la distribuisce il server, costruita da app/
 tools/     controlli di coerenza, si lanciano con node
 data/      registry.db + budgets/<id>.db (creati da manage.py)
 ```
 
-Dentro `webapp/js/`: `i18n.js` e `i18n/` (traduzioni e locale), `db.js`
-(replica IndexedDB, partizionata per bilancio), `sync.js`, `pairing.js`
-(collegamento a un bilancio), `recurring.js` (occorrenze e scadenze delle
-ricorrenze), `renewals.js` (quali ricorrenze chiedono una decisione),
-`data.js` (suggerimenti e ricerche sulla replica), `units.js` (quantità e prezzi
-unitari come interi), `portfolio.js` (a quanto ammontano i record degli
-investimenti), `buckets.js` (la griglia mese/quadrimestre/anno condivisa dai due
-grafici), `components.js` (widget condivisi) e una vista per schermata in
-`views/`.
+`webapp/` arriva insieme al codice, quindi per far girare DOMUS basta Python.
+Node serve solo a chi modifica l'interfaccia.
 
-L'aritmetica del denaro facile da sbagliare e difficile da accorgersene —
-`formula.js`, `units.js`, `portfolio.js` — sta in moduli senza DOM dentro, così
-si può testare. `tests/js/` fa esattamente questo.
+Dentro `app/src/`:
+
+- `core/` è il motore, senza niente di grafico: la replica sul dispositivo
+  (`db.js`), la sincronizzazione (`sync.js`), le ricorrenze (`recurring.js`) e
+  ogni cifra che l'app mostra (`formula.js`, `ledger.js`, `flows.js`,
+  `portfolio.js` e simili). È l'aritmetica facile da sbagliare senza
+  accorgersene, e tenerla separata è ciò che permette a `tests/js/` di metterla
+  alla prova.
+- `screens/`, `forms/` e `components/` sono ciò che si vede, e `state/` è ciò che
+  li collega al motore.
+- `i18n/` contiene i testi e `styles/` il design system: [DESIGN.md](DESIGN.md)
+  spiega com'è fatto e perché, [PRODUCT.md](PRODUCT.md) per chi (in inglese).
 
 L'amministrazione — creare bilanci, generare e revocare codici, fare i backup,
 attivare la ricerca delle quotazioni — si fa solo dalla macchina che ospita il server, con
@@ -198,8 +201,9 @@ versione è scritto nel [changelog](CHANGELOG.md), in inglese.
 
 ## Contribuire
 
-Vedi [CONTRIBUTING.md](CONTRIBUTING.md). La regola che conta: ogni modifica
-sotto `webapp/` deve incrementare `CACHE` in `webapp/sw.js`.
+Vedi [CONTRIBUTING.md](CONTRIBUTING.md). La regola che conta: `webapp/` si
+costruisce da `app/`, quindi le modifiche si fanno lì, si compila e si salvano
+insieme nello stesso commit.
 
 ## Sostenere il progetto
 
