@@ -7,6 +7,7 @@ import { requestSync } from '../sync.js';
 import { getTaxonomy, getCategoryMeta } from '../taxonomy.js';
 import { el, segmented, openSheet, field } from '../components.js';
 import { buildRecordForm } from './add.js';
+import { refusalText } from './refused.js';
 import {
   formatMoney, formatDate, formatDateLong, nowIso, toast, escapeHtml,
 } from '../util.js';
@@ -301,8 +302,10 @@ function buildRowCard(row, userName, redraw) {
   if (isRecurring(row)) sub.textContent += ` · ${t('movements.recurring')}`;
 
   right.prepend(amount);
-  if (row._conflict) right.append(badge(t('movements.numberTaken'), 'conflict'));
-  else if (row._pending) right.append(badge(t('movements.pending'), 'pending'));
+  if (row._conflict) {
+    right.append(badge(t(row._conflict === 'invoice_number_conflict'
+      ? 'movements.numberTaken' : 'movements.refused'), 'conflict'));
+  } else if (row._pending) right.append(badge(t('movements.pending'), 'pending'));
 
   card.append(icon, main, right);
   if (!editable) {
@@ -332,10 +335,8 @@ function badge(text, cls) {
 
 async function openEditSheet(row, redraw) {
   const content = el('div');
-  if (row._conflict === 'invoice_number_conflict') {
-    content.append(Object.assign(el('div', 'banner'), {
-      textContent: t('movements.conflictBanner'),
-    }));
+  if (row._conflict) {
+    content.append(el('div', 'banner', refusalText(row._conflict)));
   }
   const sheet = openSheet(t('movements.editTitle'), content);
   const form = await buildRecordForm(state.list, row, () => {

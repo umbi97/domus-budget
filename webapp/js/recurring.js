@@ -2,12 +2,13 @@
 // A recurrence row is a synced template + cadence; each device walks the
 // due dates and registers the missing occurrences locally. Occurrence ids
 // are deterministic (`recurrenceId:date`) so devices catching up in parallel
-// converge on the same rows under LWW instead of duplicating them.
+// converge on the same rows under LWW instead of duplicating them, and the rows
+// are stamped to lose to any edit, so one that catches up late changes nothing.
 
 import {
-  getLive, getById, putLocal, getMeta, setMeta, deviceId, canEdit,
+  getLive, getById, putGenerated, getMeta, setMeta, deviceId, canEdit,
 } from './db.js';
-import { requestSync } from './sync.js';
+import { requestSync, syncNow } from './sync.js';
 import { nextInvoiceNumber } from './data.js';
 import { nowIso, todayIso, splitEqually, daysInMonth, addDays } from './util.js';
 import { t } from './i18n.js';
@@ -93,7 +94,6 @@ async function buildOccurrence(rec, date, dev) {
   const meta = {
     id: `${rec.id}:${date}`,
     created_at: nowIso(),
-    updated_at: nowIso(),
     deleted: 0,
     device_id: dev,
   };
@@ -170,6 +170,7 @@ export async function materializeDue() {
       const horizon = rec.end_date && rec.end_date < today
         ? rec.end_date
         : today;
+      let until = horizon;
 
       for (let n = 0; ; n += 1) {
         const date = occurrenceDate(rec, n);
@@ -180,11 +181,14 @@ export async function materializeDue() {
         const table = TABLE_FOR[rec.record_type];
         if (await getById(table, `${rec.id}:${date}`)) continue;
         const built = await buildOccurrence(rec, date, dev);
-        if (!built) continue;
-        await putLocal(built[0], built[1]);
-        created += 1;
+        if (!built) {
+          // Nobody to split it between, or nobody yet: come back to it.
+          if (date < until) until = date;
+          continue;
+        }
+        if (await putGenerated(built[0], built[1])) created += 1;
       }
-      await setMeta(memoKey, { until: horizon, rec_updated_at: rec.updated_at });
+      await setMeta(memoKey, { until, rec_updated_at: rec.updated_at });
     }
 
     if (created) requestSync();
@@ -192,4 +196,22 @@ export async function materializeDue() {
   } finally {
     running = false;
   }
+}
+
+// Syncs, then registers what is due. In that order, because a recurrence may
+// have been changed, suspended or deleted on another device since this one was
+// last open, and generating from the copy it still has would add entries for
+// something that no longer exists.
+//
+// Being offline is ordinary, and an address that no longer answers can take
+// minutes to say so: after `patience` milliseconds this goes ahead with what
+// the device knows. Returns the number of records created.
+export async function catchUp({ patience = 4000 } = {}) {
+  let timer;
+  await Promise.race([
+    syncNow(),
+    new Promise((resolve) => { timer = setTimeout(resolve, patience); }),
+  ]);
+  clearTimeout(timer);
+  return materializeDue();
 }

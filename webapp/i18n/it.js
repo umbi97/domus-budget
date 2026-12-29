@@ -17,13 +17,14 @@ export default {
   'sync.syncing': 'Sincronizzazione…',
   'sync.synced': 'Sincronizzato',
   'sync.readOnly': 'Sola lettura',
-  'sync.conflict': 'Conflitti da risolvere',
+  'sync.conflict': { one: '{count} voce rifiutata', other: '{count} voci rifiutate' },
   'sync.codeRequired': 'Codice richiesto',
   'sync.revoked': 'Accesso revocato',
   'sync.offline': 'Offline',
   'sync.unreachable': 'Server non raggiungibile',
   'sync.idle': '…',
   'sync.pending': { one: '{count} in attesa', other: '{count} in attesa' },
+  'sync.refused': { one: '{count} rifiutata', other: '{count} rifiutate' },
 
   // --- tipi di record e frequenze --------------------------------------
   'recordType.transaction': 'Entrata/Uscita',
@@ -65,6 +66,7 @@ export default {
   'common.emptyValue': '—',
   'common.amountPlaceholder': '0{sep}00  (anche formule: 12{sep}5+3)',
   'common.invalidFormula': 'Formula non valida',
+  'common.amountTooLarge': 'Importo troppo grande',
 
   // --- impostazioni: lingua e valuta -----------------------------------
   'settings.appearance.title': 'Lingua e valuta',
@@ -158,9 +160,10 @@ export default {
   'add.descriptionPlaceholder': 'es. Spesa settimanale',
   'add.suggested': 'Suggerita dall’ultimo movimento con lo stesso soggetto e descrizione.',
 
-  'add.error.amount': 'Inserisci un importo maggiore di zero.',
+  'add.error.amount': 'Inserisci un importo valido, maggiore di zero.',
   'add.error.date': 'Seleziona la data.',
   'add.error.category': 'Seleziona una categoria.',
+  'add.noLongerListed': '{name} (non più in elenco)',
   'add.error.subcategory': 'Seleziona una sottocategoria.',
   'add.error.person': 'Seleziona almeno un utente.',
   'add.error.people': 'Seleziona almeno un utente.',
@@ -216,6 +219,7 @@ export default {
   'movements.unpaid': 'Non pagata',
   'movements.recurring': 'ricorrente',
   'movements.numberTaken': '⚠ Numero già usato',
+  'movements.refused': '⚠ Rifiutata',
   'movements.pending': 'In attesa',
 
   'movements.editTitle': 'Modifica',
@@ -253,6 +257,23 @@ export default {
   'movements.filter.contractor': 'Contraente',
   'movements.filter.reset': 'Azzera',
   'movements.filter.apply': 'Applica',
+
+  // --- voci rifiutate dal server ------------------------------------------
+  'refused.title': 'Voci rifiutate',
+  'refused.intro': 'Il server non le ha accettate, quindi esistono solo su questo dispositivo. Correggile, rinviale così come sono oppure scartale.',
+  'refused.none': 'Nessuna voce rifiutata rimasta',
+  'refused.review': { one: 'Rivedi {count} voce rifiutata', other: 'Rivedi {count} voci rifiutate' },
+  'refused.deletionOf': 'Eliminazione di: {name}',
+  'refused.correct': 'Correggi',
+  'refused.retry': 'Invia di nuovo',
+  'refused.discard': 'Scarta',
+  'refused.discardTitle': 'Scartare questa voce?',
+  'refused.discardConfirm': '«{name}» verrà rimossa da questo dispositivo. Se il server ne ha una versione precedente, tornerà quella.',
+  'refused.reason.amount': 'L’importo non è valido.',
+  'refused.reason.date': 'Una data manca o non è valida.',
+  'refused.reason.tooLong': 'Uno dei testi è troppo lungo.',
+  'refused.reason.oldServer': 'Il server è più vecchio di questa app e non conosce questo tipo di voce. Aggiorna il server, poi invia di nuovo.',
+  'refused.reason.other': 'Motivo indicato dal server: {reason}',
 
   // --- bilanci: collegamento, elenco, primo avvio ------------------------
   'budgets.device.iphone': 'iPhone',

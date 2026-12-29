@@ -1,0 +1,148 @@
+// Several devices and the server they share, in one process.
+//
+// The sync code cannot be tested from one side: every way it can lose an entry
+// takes two devices, or a device and a reply that arrives at the wrong moment.
+// So this runs the real webapp modules once per device, each with its own
+// database, against a server small enough to read in one go.
+//
+//   const server = newServer();
+//   const phone = await newDevice(server, 'phone');
+//   await phone.db.putLocal('users', {...});
+//   await phone.sync.syncNow();
+//
+// The server here only stands in for server/sync.py, whose own rules are tested
+// in tests/python. What it reproduces is the merge: newest (updated_at,
+// device_id) wins, and a device whose edit lost is sent the row that won.
+
+import './setup.mjs';
+import { registerHooks } from 'node:module';
+import { mock } from 'node:test';
+import { FakeIndexedDB, FakeKeyRange } from './fake-indexeddb.mjs';
+
+globalThis.IDBKeyRange = FakeKeyRange;
+
+// The modules keep state at module level (the open database, the sync in
+// flight), as they should: a page is one device. Loading them again under
+// another query string gives another page. The query has to follow the imports
+// inside them, or two "devices" would share the copy underneath.
+registerHooks({
+  resolve(specifier, context, next) {
+    const resolved = next(specifier, context);
+    const page = context.parentURL
+      && new URL(context.parentURL).searchParams.get('page');
+    if (!page || !resolved.url.includes('/webapp/')) return resolved;
+    return { ...resolved, url: `${resolved.url}?page=${page}` };
+  },
+});
+
+const load = (name, page) => import(`../../webapp/js/${name}.js?page=${page}`);
+
+let pages = 0;
+const servers = new Map();
+
+globalThis.fetch = async (url, init) => {
+  const { host } = new URL(url);
+  return servers.get(host).handle(JSON.parse(init.body));
+};
+
+const reply = (body, status = 200) => ({
+  ok: status < 400, status, json: async () => structuredClone(body),
+});
+
+export function newServer() {
+  const host = `server-${servers.size + 1}.test`;
+  const rows = new Map();
+  let seq = 0;
+
+  const server = {
+    url: `http://${host}`,
+    online: true,
+    requests: [],
+    // Awaited once the request is on its way and before anything is applied:
+    // where a test makes something happen on the device mid-sync.
+    onRequest: null,
+    // Called with each incoming row; a string refuses it with that reason.
+    refuse: () => null,
+
+    row: (table, id) => rows.get(`${table}/${id}`)?.row,
+
+    // A version that reached the server from somewhere else.
+    store(table, row) {
+      seq += 1;
+      rows.set(`${table}/${row.id}`, { table, row: { ...row, server_seq: seq } });
+    },
+
+    async handle(request) {
+      server.requests.push(request);
+      await server.onRequest?.(request);
+      if (!server.online) throw new TypeError('network down');
+      const outdated = new Set();
+      const results = request.changes.map(({ table, row }) => {
+        const result = { table, id: row.id };
+        const reason = server.refuse(row, table);
+        if (reason) return { ...result, status: 'rejected', reason };
+        const stored = server.row(table, row.id);
+        const version = (r) => `${r.updated_at} ${r.device_id || ''}`;
+        if (stored && version(row) <= version(stored)) {
+          outdated.add(`${table}/${row.id}`);
+          return { ...result, status: 'stale' };
+        }
+        server.store(table, row);
+        return { ...result, status: 'applied' };
+      });
+      const changes = [...rows].filter(([key, entry]) => (
+        entry.row.server_seq > request.last_seq || outdated.has(key)
+      )).map(([, entry]) => entry);
+      return reply({ new_seq: seq, results, changes });
+    },
+  };
+  servers.set(host, server);
+  return server;
+}
+
+export async function newDevice(server, name, { role = 'editor' } = {}) {
+  const profile = new FakeIndexedDB();
+  const device = {
+    // Closes the app and opens it again: same database, everything else new.
+    async reopen() {
+      pages += 1;
+      const page = `${name}-${pages}`;
+      globalThis.indexedDB = profile;
+      device.db = await load('db', page);
+      // db.js opens its database on first use and keeps it: do that now, while
+      // the global still points at this device's profile.
+      device.budget = await device.db.activeBudget();
+      device.sync = await load('sync', page);
+      device.recurring = await load('recurring', page);
+      device.states = [];
+      device.sync.syncEvents.addEventListener('state', (event) => {
+        device.states.push(event.detail);
+      });
+      return device;
+    },
+    // The state the pill settles on. It is announced after a look at the
+    // database, hence the turns of the event loop.
+    async state() {
+      await settle();
+      return device.states.at(-1);
+    },
+  };
+  await device.reopen();
+  await device.db.addBudget({
+    remote_uid: 'budget', remote_id: 'home', name: 'Home',
+    base_url: server.url, token: name, role,
+  });
+  return device.reopen();
+}
+
+export async function settle(turns = 200) {
+  for (let i = 0; i < turns; i += 1) await new Promise(setImmediate);
+}
+
+// Date only: the fake database runs on setImmediate, and holding real timers
+// back would stop it. Every device reads the same clock, so a phone that is ten
+// minutes behind is one that acts while the clock is set ten minutes back.
+export function setClock(iso) {
+  mock.timers.reset();
+  mock.timers.enable({ apis: ['Date'], now: new Date(iso) });
+}

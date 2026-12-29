@@ -1,7 +1,7 @@
 // Reusable UI widgets: segmented control, chips, autocomplete,
 // amount field with formula preview, date field, bottom sheet / drawer.
 
-import { parseAmount } from './formula.js';
+import { parseAmount, evaluateAmount } from './formula.js';
 import { formatMoney, todayIso, escapeHtml } from './util.js';
 import { t, decimalSeparator } from './i18n.js';
 
@@ -297,7 +297,9 @@ export function amountField(initial = '') {
     const cents = parseAmount(input.value);
     const isFormula = /[+\-*/×÷()]/.test(input.value.replace(/^-/, ''));
     if (cents === null) {
-      preview.textContent = input.value.trim() ? t('common.invalidFormula') : '';
+      const reason = evaluateAmount(input.value) === null
+        ? 'common.invalidFormula' : 'common.amountTooLarge';
+      preview.textContent = input.value.trim() ? t(reason) : '';
       preview.className = 'amount-preview invalid';
     } else {
       preview.textContent = isFormula ? `= ${formatMoney(cents)}` : '';
@@ -342,6 +344,20 @@ export function dateField(value = todayIso(), { quickChips = true } = {}) {
   }
   wrap.input = input;
   return wrap;
+}
+
+// Disables the button for the duration of the async save: a double tap
+// must not run the write twice.
+export function guardedSave(button, fn) {
+  button.addEventListener('click', async () => {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await fn();
+    } finally {
+      button.disabled = false;
+    }
+  });
 }
 
 // --- Bottom sheet (mobile) / side drawer (desktop) ------------------------------

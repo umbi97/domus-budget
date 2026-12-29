@@ -823,6 +823,14 @@ body {
 
 .hidden-block { display: none; }
 
+/* ---------- Refused entries ---------- */
+
+/* Not .row-title and .row-sub, which cut to one line: here the text is what the
+   person has to act on. */
+.refused-title { font-weight: 600; overflow-wrap: anywhere; }
+.refused-reason { color: var(--warn); font-size: .85rem; margin-top: 2px; }
+.row-main .banner-actions .btn { width: auto; }
+
 /* ---------- Budgets: header switcher, list, first run ---------- */
 
 /* The title is still the title — it just opens the budget list. At rest it

@@ -21,13 +21,14 @@ export default {
   'sync.syncing': 'Syncing…',
   'sync.synced': 'Synced',
   'sync.readOnly': 'Read-only',
-  'sync.conflict': 'Conflicts to resolve',
+  'sync.conflict': { one: '{count} entry refused', other: '{count} entries refused' },
   'sync.codeRequired': 'Code required',
   'sync.revoked': 'Access revoked',
   'sync.offline': 'Offline',
   'sync.unreachable': 'Server unreachable',
   'sync.idle': '…',
   'sync.pending': { one: '{count} pending', other: '{count} pending' },
+  'sync.refused': { one: '{count} refused', other: '{count} refused' },
 
   // --- record types and recurrence frequencies -------------------------
   'recordType.transaction': 'Income/Expense',
@@ -69,6 +70,7 @@ export default {
   'common.emptyValue': '—',
   'common.amountPlaceholder': '0{sep}00  (formulas too: 12{sep}5+3)',
   'common.invalidFormula': 'Invalid formula',
+  'common.amountTooLarge': 'Amount too large',
 
   // --- settings: language and currency ---------------------------------
   'settings.appearance.title': 'Language & currency',
@@ -162,9 +164,10 @@ export default {
   'add.descriptionPlaceholder': 'e.g. Weekly shop',
   'add.suggested': 'Suggested by the last entry with the same subject and description.',
 
-  'add.error.amount': 'Enter an amount greater than zero.',
+  'add.error.amount': 'Enter a valid amount, greater than zero.',
   'add.error.date': 'Choose the date.',
   'add.error.category': 'Choose a category.',
+  'add.noLongerListed': '{name} (no longer in the list)',
   'add.error.subcategory': 'Choose a subcategory.',
   'add.error.person': 'Choose at least one person.',
   'add.error.people': 'Choose at least one person.',
@@ -220,6 +223,7 @@ export default {
   'movements.unpaid': 'Unpaid',
   'movements.recurring': 'recurring',
   'movements.numberTaken': '⚠ Number already used',
+  'movements.refused': '⚠ Refused',
   'movements.pending': 'Pending',
 
   'movements.editTitle': 'Edit',
@@ -257,6 +261,23 @@ export default {
   'movements.filter.contractor': 'Contractor',
   'movements.filter.reset': 'Reset',
   'movements.filter.apply': 'Apply',
+
+  // --- entries the server refused ----------------------------------------
+  'refused.title': 'Refused entries',
+  'refused.intro': 'The server did not accept these, so they are on this device only. Correct them, send them again as they are, or discard them.',
+  'refused.none': 'No refused entries left',
+  'refused.review': { one: 'Review {count} refused entry', other: 'Review {count} refused entries' },
+  'refused.deletionOf': 'Deletion of: {name}',
+  'refused.correct': 'Correct',
+  'refused.retry': 'Send again',
+  'refused.discard': 'Discard',
+  'refused.discardTitle': 'Discard this entry?',
+  'refused.discardConfirm': '“{name}” will be removed from this device. If the server holds an earlier version, that one comes back.',
+  'refused.reason.amount': 'The amount is not valid.',
+  'refused.reason.date': 'A date is missing or not valid.',
+  'refused.reason.tooLong': 'One of the texts is too long.',
+  'refused.reason.oldServer': 'The server is older than this app and does not know this kind of entry. Update the server, then send it again.',
+  'refused.reason.other': 'The server’s reason: {reason}',
 
   // --- budgets: pairing, switcher, first run -----------------------------
   'budgets.device.iphone': 'iPhone',
