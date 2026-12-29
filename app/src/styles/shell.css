@@ -233,7 +233,8 @@
   min-height: 3.25rem;
   padding: var(--s-1) 2px;
   color: var(--ink-3);
-  font-size: 0.6875rem;
+  /* Five words share the width of the phone, however large the text is set. */
+  font-size: min(0.6875rem, max(11px, 3vw));
   font-weight: 600;
   font-stretch: 90%;
   letter-spacing: 0.01em;

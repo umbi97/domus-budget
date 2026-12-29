@@ -36,6 +36,8 @@ one at a time: 1.0.0 and 1.1.0 sync with the same server.
   pointer or from the keyboard. Tapping a category shows its subcategories.
 - **This year is compared with last year**, on the same days, and not with the
   months just before it.
+- **It follows the settings of the device** for high contrast, larger text and
+  less motion, and fits a small phone without scrolling to reach *Next*.
 - **Several names corrected in one go.** A category and its subcategories are
   edited together and saved once.
 
