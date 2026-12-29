@@ -5,17 +5,17 @@
 // What counts as income, what adds up to what and which days a chart covers are
 // settled in js/flows.js, which has tests. This file arranges the results.
 
-import { getLive } from '../db.js';
-import { getTaxonomy, getCategoryMeta, orphanSlot } from '../taxonomy.js';
+import { getLive } from '../../core/db.js';
+import { getTaxonomy, getCategoryMeta, orphanSlot } from '../../core/taxonomy.js';
 import { el, field, segmented, openSheet } from '../components.js';
 import { pairedBars, donut, multiLine, palette } from '../charts.js';
 import {
   buildFlows, flowsBetween, sumBy, byCategory, chartWindow, bucketize,
-} from '../flows.js';
+} from '../../core/flows.js';
 import {
   formatMoney, formatDate, todayIso, addDays, escapeHtml, formatPercent,
-} from '../util.js';
-import { t, getLocale } from '../i18n.js';
+} from '../../core/util.js';
+import { t, getLocale } from '../../core/i18n.js';
 
 const state = {
   preset: '30g',

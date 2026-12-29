@@ -1,4 +1,4 @@
-// The webapp modules are written for a browser and read two globals at import
+// The modules of the app are written for a browser and read two globals at import
 // time: localStorage (the language and currency preferences) and navigator
 // (the locale to fall back on). Node has neither in the shape they expect, so
 // import this first — `node --test` loads files in order, and every test file

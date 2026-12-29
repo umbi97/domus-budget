@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const {
   parseQuantity, parseUnitPrice, valueCents, unitPriceMicroCents,
   formatQuantityInput, formatUnitPriceInput,
-} = await import('../../webapp/js/units.js');
+} = await import('../../app/src/core/units.js');
 
 test('both decimal spellings agree, in either locale', () => {
   // The same two rules the amount field follows: with both marks present the

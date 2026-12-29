@@ -5,13 +5,13 @@
 
 import {
   listBudgets, activeBudget, setActiveBudget, removeBudget, pendingCountFor,
-} from '../db.js';
+} from '../../core/db.js';
 import { el, field, openSheet, guardedSave } from '../components.js';
 import {
   pairBudget, requestPairing, opensAnother, attachPaired, addPaired, PairError,
-} from '../pairing.js';
-import { toast } from '../util.js';
-import { t } from '../i18n.js';
+} from '../../core/pairing.js';
+import { toast } from '../../core/util.js';
+import { t } from '../../core/i18n.js';
 
 // Shown to whoever administers the server, in `manage.py devices`. It is
 // sent at pairing time, so it is spelled in the language this device is set

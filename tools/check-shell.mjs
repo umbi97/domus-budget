@@ -6,6 +6,9 @@
 // app working online and blank offline — the failure nobody notices until
 // they are on a train.
 //
+// The build writes the list (app/build/service-worker.ts). What this catches is a
+// webapp/ changed by hand, or committed with a file missing.
+//
 //   node tools/check-shell.mjs
 
 import { readFile, readdir } from 'node:fs/promises';
@@ -62,7 +65,7 @@ for (const path of stale) console.error(`  in SHELL but not on disk: ${path}`);
 
 if (missing.length || stale.length) {
   console.error(
-    '\ncheck-shell: FAILED. Fix SHELL in webapp/sw.js and bump CACHE.',
+    '\ncheck-shell: FAILED. Build again: cd app && npm run build',
   );
   process.exit(1);
 }

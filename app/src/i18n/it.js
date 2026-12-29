@@ -173,7 +173,6 @@ export default {
   'add.error.category': 'Seleziona una categoria.',
   'add.noLongerListed': '{name} (non più in elenco)',
   'add.error.subcategory': 'Seleziona una sottocategoria.',
-  'add.error.person': 'Seleziona almeno un utente.',
   'add.error.people': 'Seleziona almeno un utente.',
   'add.error.endAfterDate': 'La fine ripetizione deve essere successiva alla data.',
   'add.error.endAfterIssue': 'La fine ripetizione deve essere successiva alla data di emissione.',
@@ -638,5 +637,4 @@ export default {
   'help.title': 'Guida',
   'help.intro': 'Tutto quello che segue funziona anche offline: è memorizzato su questo dispositivo insieme all’app.',
   'help.unavailable': 'Non è stato possibile caricare la guida. Chiudi e riapri l’app: all’avvio ripara i propri file.',
-  'help.back': 'Torna alle impostazioni',
 };

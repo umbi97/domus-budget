@@ -10,21 +10,21 @@
 // All of the arithmetic lives in js/portfolio.js, which has tests. This file
 // only arranges the results.
 
-import { getLive, canEdit, putLocal, deviceId, getById } from '../db.js';
-import { requestSync } from '../sync.js';
+import { getLive, canEdit, putLocal, deviceId, getById } from '../../core/db.js';
+import { requestSync } from '../../core/sync.js';
 import { el, field, openSheet, guardedSave } from '../components.js';
-import { fetchQuotes, DISABLED } from '../quotes.js';
+import { fetchQuotes, DISABLED } from '../../core/quotes.js';
 import { donut, multiLine, palette } from '../charts.js';
-import { bucketKeysBetween, bucketLabel } from '../buckets.js';
+import { bucketKeysBetween, bucketLabel } from '../../core/buckets.js';
 import {
   buildPositions, portfolioTotals, allocationByClass, valueSeries,
   assetClassSlot,
-} from '../portfolio.js';
-import { formatQuantity, formatUnitPrice, formatUnitPriceInput } from '../units.js';
+} from '../../core/portfolio.js';
+import { formatQuantity, formatUnitPrice, formatUnitPriceInput } from '../../core/units.js';
 import {
   formatMoney, formatDate, formatPercent, escapeHtml, todayIso, toast, nowIso,
-} from '../util.js';
-import { t, getLocale, getCurrency } from '../i18n.js';
+} from '../../core/util.js';
+import { t, getLocale, getCurrency } from '../../core/i18n.js';
 import {
   buildInvestmentForm, openAssetSheet, openValuationSheet, assetClassLabel,
   kindLabel, isTracked, priceNote, saveValuation,

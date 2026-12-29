@@ -3,7 +3,7 @@
 // Two other spellings have to agree and cannot import this file, so change
 // them together:
 //   - APP_ID in server/main.py, returned by /api/health
-//   - the CACHE prefix in webapp/sw.js
+//   - the CACHE prefix in app/build/sw.js
 //
 // APP_ID is a protocol constant, not a label: the pairing screen compares it
 // with /api/health so it can say "that address is not this app" instead of

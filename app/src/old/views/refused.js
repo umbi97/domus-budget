@@ -7,11 +7,11 @@
 
 import {
   getLive, putLocal, canEdit, conflictRows, discardConflict,
-} from '../db.js';
-import { syncNow } from '../sync.js';
+} from '../../core/db.js';
+import { syncNow } from '../../core/sync.js';
 import { el, openSheet, guardedSave } from '../components.js';
-import { formatMoney, formatDate, toast } from '../util.js';
-import { t } from '../i18n.js';
+import { formatMoney, formatDate, toast } from '../../core/util.js';
+import { t } from '../../core/i18n.js';
 import { buildRecordForm } from './add.js';
 import { recurrenceTitle, openRecurrenceSheet } from './recurrences.js';
 

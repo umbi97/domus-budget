@@ -5,7 +5,7 @@ import './setup.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { parseAmount } = await import('../../webapp/js/formula.js');
+const { parseAmount } = await import('../../app/src/core/formula.js');
 
 test('plain numbers become integer cents', () => {
   assert.equal(parseAmount('12'), 1200);

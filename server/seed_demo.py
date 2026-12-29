@@ -159,7 +159,7 @@ def build_investments(start, today, users, meta, rng) -> list:
     """Assets, a purchase plan, a dividend, a sale, and a price history.
 
     Amounts are in the same integer cents the rest of the app uses, and unit
-    quantities in micro-units (x 1e6) — the scale webapp/js/units.js parses into.
+    quantities in micro-units (x 1e6) — the scale app/src/core/units.js parses into.
     """
     changes = []
     for order, (name, symbol, cls, account, tracked, icon, monthly, price) \

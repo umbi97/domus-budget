@@ -12,8 +12,8 @@ import assert from 'node:assert/strict';
 const {
   buildPositions, portfolioTotals, allocationByClass, valueSeries,
   assetClassSlot, ASSET_CLASSES, ONE_UNIT, findOversell,
-} = await import('../../webapp/js/portfolio.js');
-const { parseQuantity, parseUnitPrice } = await import('../../webapp/js/units.js');
+} = await import('../../app/src/core/portfolio.js');
+const { parseQuantity, parseUnitPrice } = await import('../../app/src/core/units.js');
 
 const TODAY = '2026-06-30';
 

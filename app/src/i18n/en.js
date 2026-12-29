@@ -178,7 +178,6 @@ export default {
   'add.error.category': 'Choose a category.',
   'add.noLongerListed': '{name} (no longer in the list)',
   'add.error.subcategory': 'Choose a subcategory.',
-  'add.error.person': 'Choose at least one person.',
   'add.error.people': 'Choose at least one person.',
   'add.error.endAfterDate': 'The end of the repetition must come after the date.',
   'add.error.endAfterIssue': 'The end of the repetition must come after the issue date.',
@@ -642,5 +641,4 @@ export default {
   'help.title': 'Guide',
   'help.intro': 'Everything below works offline too — it is stored on this device along with the app.',
   'help.unavailable': 'The guide could not be loaded. Close and reopen the app: it repairs its own files when it starts.',
-  'help.back': 'Back to settings',
 };

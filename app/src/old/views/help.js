@@ -6,7 +6,7 @@
 // translation can never introduce HTML.
 
 import { el } from '../components.js';
-import { t, getLanguage, FALLBACK_LANG } from '../i18n.js';
+import { t, getLanguage, FALLBACK_LANG } from '../../core/i18n.js';
 
 const LOADERS = {
   en: () => import('../../i18n/help.en.js'),

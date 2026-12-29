@@ -1,4 +1,4 @@
-// An in-memory IndexedDB: the part of the API webapp/js/db.js uses, and the
+// An in-memory IndexedDB: the part of the API app/src/core/db.js uses, and the
 // transaction rules it depends on.
 //
 // Those rules are the reason this is more than a Map. A read followed by a

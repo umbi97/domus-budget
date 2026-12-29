@@ -1,9 +1,9 @@
 // Reusable UI widgets: segmented control, chips, autocomplete,
 // amount field with formula preview, date field, bottom sheet / drawer.
 
-import { parseAmount, evaluateAmount } from './formula.js';
-import { formatMoney, todayIso, escapeHtml, toast } from './util.js';
-import { t, decimalSeparator } from './i18n.js';
+import { parseAmount, evaluateAmount } from '../core/formula.js';
+import { formatMoney, todayIso, escapeHtml, toast } from '../core/util.js';
+import { t, decimalSeparator } from '../core/i18n.js';
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);

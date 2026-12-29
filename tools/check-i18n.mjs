@@ -1,21 +1,26 @@
 // Verifies that every catalogue carries the same keys as the English one, that
-// plural entries agree on their forms, and that no text was written directly in
-// the code instead of in a catalogue.
+// plural entries agree on their forms, that no text was written directly in the
+// code instead of in a catalogue, and that the code and the catalogue name the
+// same keys.
 //
 // A missing key is not fatal at runtime — t() falls back to English and warns
 // — but it ships a half-translated screen, which is worse than an obviously
 // untranslated one. Text left in the code is the same thing from the other
 // side: it shows in one language whatever the reader chose. Catch both here.
 //
+// Reading the code takes the compiler the build uses: run `npm ci` in app/ once.
+//
 //   node tools/check-i18n.mjs
 
 import { readdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
-const I18N = join(ROOT, 'webapp', 'i18n');
+const APP = join(ROOT, 'app');
+const I18N = join(APP, 'src', 'i18n');
 const REFERENCE = 'en';
 
 async function load(name) {
@@ -78,98 +83,78 @@ for (const [lang, ids] of Object.entries(helpIds)) {
 // Text in the code. Labels start with a capital letter followed by small ones,
 // in English and in Italian alike, and nearly nothing else in a string does:
 // class names, keys, selectors and SVG paths are all lower case. What does is
-// listed here: names the browser and HTTP define, and the languages, which are each
-// called what their own speakers call them.
+// listed here: names the browser and HTTP define, fonts, and the languages, which
+// are each called what their own speakers call them.
 const NOT_TEXT = new Set([
-  'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape',
+  'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Delete',
+  'End', 'Enter', 'Escape', 'Home',
   'Authorization', 'Bearer', 'Content-Type', 'Retry-After', 'VersionError',
   'IntersectionObserver', 'English', 'Italiano',
 ]);
-
-// The string and template literals of a source file, with the line each starts
-// on. Comments are skipped, and so are the expressions inside templates — except
-// for the strings inside those, which are literals like any other.
-function literals(source) {
-  const found = [];
-  let line = 1;
-  let i = 0;
-  let previous = '';   // the last character that meant something
-  const step = () => { if (source[i] === '\n') line += 1; i += 1; };
-
-  function string(quote) {
-    const start = line;
-    let text = '';
-    step();
-    while (i < source.length && source[i] !== quote) {
-      if (source[i] === '\\') { step(); text += ' '; step(); continue; }
-      if (quote === '`' && source.startsWith('${', i)) {
-        step(); step();
-        code('}');
-        text += ' ';
-        continue;
-      }
-      text += source[i];
-      step();
-    }
-    step();
-    found.push({ line: start, text });
-  }
-
-  function code(until) {
-    let depth = 0;
-    while (i < source.length) {
-      const c = source[i];
-      if (until && c === until && depth === 0) { step(); return; }
-      if (c === '{') depth += 1;
-      if (c === '}') depth -= 1;
-      if (source.startsWith('//', i)) {
-        while (i < source.length && source[i] !== '\n') step();
-      } else if (source.startsWith('/*', i)) {
-        while (i < source.length && !source.startsWith('*/', i)) step();
-        step(); step();
-      } else if (c === '/' && !/[\w)\]]/.test(previous)) {
-        // A slash where a value is expected opens a regular expression.
-        let inClass = false;
-        step();
-        while (i < source.length && (inClass || source[i] !== '/')) {
-          if (source[i] === '[') inClass = true;
-          if (source[i] === ']') inClass = false;
-          if (source[i] === '\\') step();
-          step();
-        }
-        step();
-        previous = ')';
-      } else if (c === "'" || c === '"' || c === '`') {
-        string(c);
-        previous = ')';
-      } else {
-        if (!/\s/.test(c)) previous = c;
-        step();
-      }
-    }
-  }
-  code(null);
-  return found;
-}
 
 const looksLikeText = (literal) => literal
   .replace(/<[^>]*>/g, ' ')              // markup around a value
   .split(/[\s,;:.()"']+/)
   .some((word) => /^\p{Lu}\p{Ll}{2,}/u.test(word) && !NOT_TEXT.has(word));
 
-export function textInCode(source) {
-  return literals(source).filter(({ text }) => looksLikeText(text));
+// TypeScript reads both the plain JavaScript and the screens, and it is there
+// already: the build needs it. Its tree says what is a string and what is text
+// between two tags, which a pattern would have to guess.
+const ts = createRequire(join(APP, 'package.json'))('typescript');
+
+const TEXT_KINDS = new Set([
+  ts.SyntaxKind.StringLiteral, ts.SyntaxKind.NoSubstitutionTemplateLiteral,
+  ts.SyntaxKind.TemplateHead, ts.SyntaxKind.TemplateMiddle,
+  ts.SyntaxKind.TemplateTail, ts.SyntaxKind.JsxText,
+]);
+
+const used = new Set();      // keys written out in the code
+const prefixes = new Set();  // the start of the ones put together: `role.${x}`
+
+function readSource(path, source) {
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+  const at = (node) => file.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node) || ts.isTypeNode(node)) return;
+    if (TEXT_KINDS.has(node.kind)) {
+      if (looksLikeText(node.text)) {
+        console.error(`  ${relative(ROOT, path)}:${at(node)}: text in the code: `
+          + `'${node.text.trim().slice(0, 60)}'`);
+        failed = true;
+      }
+      if (node.kind === ts.SyntaxKind.TemplateHead) prefixes.add(node.text);
+      else used.add(node.text);
+    }
+    // A key that does not exist shows its own name on screen, in every language.
+    if (ts.isCallExpression(node) && node.expression.getText() === 't') {
+      const [key] = node.arguments;
+      if (key && ts.isStringLiteral(key) && !(key.text in reference)) {
+        console.error(`  ${relative(ROOT, path)}:${at(node)}: no text for the key `
+          + `'${key.text}'`);
+        failed = true;
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
 }
 
-const JS = join(ROOT, 'webapp', 'js');
-for (const name of await readdir(JS, { recursive: true })) {
-  if (!name.endsWith('.js')) continue;
-  const path = join(JS, name);
-  for (const { line, text } of textInCode(await readFile(path, 'utf8'))) {
-    console.error(`  ${relative(ROOT, path)}:${line}: text in the code: `
-      + `'${text.trim().slice(0, 60)}'`);
-    failed = true;
-  }
+const SOURCES = join(APP, 'src');
+for (const name of await readdir(SOURCES, { recursive: true })) {
+  if (!/\.(js|tsx?)$/.test(name) || /^i18n[\\/]/.test(name)) continue;
+  const path = join(SOURCES, name);
+  readSource(path, await readFile(path, 'utf8'));
+}
+
+for (const [, key] of (await readFile(join(APP, 'index.html'), 'utf8'))
+  .matchAll(/data-i18n="([^"]+)"/g)) used.add(key);
+
+// The other way round: text nobody shows any more still gets translated.
+for (const key of referenceKeys) {
+  if (used.has(key)) continue;
+  if ([...prefixes].some((start) => start.includes('.') && key.startsWith(start))) continue;
+  console.error(`  ${REFERENCE}: nothing uses the key '${key}'`);
+  failed = true;
 }
 
 if (failed) {

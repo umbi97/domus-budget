@@ -2,16 +2,16 @@
 // adaptive filter sheet, removable filter chips, summary strip,
 // tap-to-edit, soft-delete with undo.
 
-import { getLive, putLocal, canEdit } from '../db.js';
-import { requestSync } from '../sync.js';
-import { getTaxonomy, getCategoryMeta } from '../taxonomy.js';
+import { getLive, putLocal, canEdit } from '../../core/db.js';
+import { requestSync } from '../../core/sync.js';
+import { getTaxonomy, getCategoryMeta } from '../../core/taxonomy.js';
 import { el, segmented, openSheet, field } from '../components.js';
 import { buildRecordForm } from './add.js';
 import { refusalText } from './refused.js';
 import {
   formatMoney, formatDate, formatDateLong, nowIso, toast, escapeHtml,
-} from '../util.js';
-import { t, currencySymbol } from '../i18n.js';
+} from '../../core/util.js';
+import { t, currencySymbol } from '../../core/i18n.js';
 
 // Session state: current list + per-type filters and sorting.
 const state = {

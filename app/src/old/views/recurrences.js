@@ -4,21 +4,21 @@
 // The sheet lives here rather than in settings.js so the notice can open
 // the very same editor without a circular import between the two views.
 
-import { getLive, putLocal, deviceId, canEdit } from '../db.js';
-import { requestSync } from '../sync.js';
+import { getLive, putLocal, deviceId, canEdit } from '../../core/db.js';
+import { requestSync } from '../../core/sync.js';
 import { el, field, openSheet, dateField, amountField } from '../components.js';
 import {
   nowIso, todayIso, formatMoney, formatDate, addMonths, toast,
-} from '../util.js';
-import { formatAmountInput } from '../formula.js';
+} from '../../core/util.js';
+import { formatAmountInput } from '../../core/formula.js';
 import {
   frequencyLabel, nextOccurrence, lastOccurrence, needsRenewalReview,
   materializeDue,
-} from '../recurring.js';
+} from '../../core/recurring.js';
 import {
   expiringRecurrences, snoozeRenewal, RENEWAL_ADVANCE_DAYS,
-} from '../renewals.js';
-import { t } from '../i18n.js';
+} from '../../core/renewals.js';
+import { t } from '../../core/i18n.js';
 
 export { frequencyLabel };
 

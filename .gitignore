@@ -20,6 +20,11 @@ bilancio-backup*.json
 exports/
 domus-backup-*.zip
 
+# The interface: what npm downloads, and what the compiler remembers. The build
+# itself goes to webapp/ and is committed, so that running DOMUS needs no Node.
+node_modules/
+*.tsbuildinfo
+
 # Python
 __pycache__/
 *.py[cod]

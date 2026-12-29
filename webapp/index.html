@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- lang is corrected by js/boot.js before the first paint;
+<!-- lang is corrected by public/boot.js before the first paint;
      "en" is the fallback the markup ships with. -->
 <html lang="en">
 <head>
@@ -9,7 +9,7 @@
        every other, and they reach innerHTML in the charts and chips. Each of
        those sites escapes, and this is the second line: without
        'unsafe-inline' in script-src, an onerror= that slipped through does
-       not run. No hashes to keep in step — js/boot.js is a real file.
+       not run. No hashes to keep in step — boot.js is a real file.
 
        The server sends the same policy as a header (CSP in server/main.py) and
        that is the one that counts; this copy covers serving webapp/ some other
@@ -37,7 +37,8 @@
   <!-- iOS drops the alpha channel and composites on black, so this one is the
        opaque full-bleed build, not the transparent-cornered squircle. -->
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" crossorigin src="/assets/index-CszlItlC.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-BNa_H4po.css">
 </head>
 <body>
   <!-- Text nodes carrying data-i18n are placeholders: app.js overwrites them
@@ -86,8 +87,7 @@
       </a>
     </nav>
   </div>
-  <!-- Classic, and loaded before the module graph on purpose: see js/boot.js. -->
-  <script src="/js/boot.js"></script>
-  <script type="module" src="/js/app.js"></script>
+  <!-- Classic, and loaded before the app on purpose: see public/boot.js. -->
+  <script src="/boot.js"></script>
 </body>
 </html>

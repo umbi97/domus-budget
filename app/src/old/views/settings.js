@@ -5,18 +5,18 @@
 import {
   getLive, getAll, putLocal, getMeta, deviceId, canEdit, activeBudget, TABLES,
   unsettledCounts,
-} from '../db.js';
-import { requestSync, syncNow } from '../sync.js';
+} from '../../core/db.js';
+import { requestSync, syncNow } from '../../core/sync.js';
 import { el, field, openSheet, segmented } from '../components.js';
 import { openBudgetSwitcher, openAttachCodeSheet } from './budgets.js';
 import { openRefusedSheet } from './refused.js';
-import { uuid, nowIso, todayIso, formatMoney, formatDate, toast } from '../util.js';
+import { uuid, nowIso, todayIso, formatMoney, formatDate, toast } from '../../core/util.js';
 import {
   t, LANGUAGES, CURRENCIES, getLanguage, getCurrency, setLanguage, setCurrency,
-} from '../i18n.js';
-import { APP_VERSION, REPO_URL, SUPPORT_URL } from '../config.js';
-import { getCategoryRows } from '../taxonomy.js';
-import { nextOccurrence } from '../recurring.js';
+} from '../../core/i18n.js';
+import { APP_VERSION, REPO_URL, SUPPORT_URL } from '../../core/config.js';
+import { getCategoryRows } from '../../core/taxonomy.js';
+import { nextOccurrence } from '../../core/recurring.js';
 import {
   frequencyLabel, recordTypeLabel, recurrenceTitle, openRecurrenceSheet,
   isExpiring,

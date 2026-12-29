@@ -109,7 +109,7 @@ def test_a_provider_that_is_gone_is_not_quietly_replaced(no_network):
 
 
 # --- the price scale ---------------------------------------------------
-# cents x 1e6, the same scale webapp/js/units.js parses into. The two have to
+# cents x 1e6, the same scale app/src/core/units.js parses into. The two have to
 # agree exactly or a fetched price and a typed one mean different amounts.
 
 @pytest.mark.parametrize("text,expected", [

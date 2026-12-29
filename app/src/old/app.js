@@ -1,13 +1,14 @@
 // App shell: hash router, navigation, header sync indicator, budget switcher.
 
-import { startSyncLoop, stopSyncLoop, syncNow, syncEvents } from './sync.js';
-import { activeBudget } from './db.js';
-import { refreshSession } from './pairing.js';
-import { materializeDue, catchUp } from './recurring.js';
+import './style.css';
+import { startSyncLoop, stopSyncLoop, syncNow, syncEvents } from '../core/sync.js';
+import { activeBudget } from '../core/db.js';
+import { refreshSession } from '../core/pairing.js';
+import { materializeDue, catchUp } from '../core/recurring.js';
 import { draw, watchTyping } from './draw.js';
-import { initToastRegion, debounce, todayIso } from './util.js';
-import { t, getLanguage } from './i18n.js';
-import { APP_NAME } from './config.js';
+import { initToastRegion, debounce, todayIso } from '../core/util.js';
+import { t, getLanguage } from '../core/i18n.js';
+import { APP_NAME } from '../core/config.js';
 import { renderAdd } from './views/add.js';
 import { renderMovements } from './views/movements.js';
 import { renderStats } from './views/stats.js';

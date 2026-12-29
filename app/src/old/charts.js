@@ -8,8 +8,8 @@
 // properties. Retheming the stylesheet without editing these leaves the charts
 // drawing on a surface that is no longer there.
 
-import { t } from './i18n.js';
-import { escapeHtml, formatPercent } from './util.js';
+import { t } from '../core/i18n.js';
+import { escapeHtml, formatPercent } from '../core/util.js';
 
 const LIGHT = {
   slots: ['#2a78d6', '#14a06f', '#eda100', '#008300',

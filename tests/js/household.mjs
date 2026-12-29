@@ -2,7 +2,7 @@
 //
 // The sync code cannot be tested from one side: every way it can lose an entry
 // takes two devices, or a device and a reply that arrives at the wrong moment.
-// So this runs the real webapp modules once per device, each with its own
+// So this runs the real modules of the app once per device, each with its own
 // database, against a server small enough to read in one go.
 //
 //   const server = newServer();
@@ -31,12 +31,12 @@ registerHooks({
     const resolved = next(specifier, context);
     const page = context.parentURL
       && new URL(context.parentURL).searchParams.get('page');
-    if (!page || !resolved.url.includes('/webapp/')) return resolved;
+    if (!page || !resolved.url.includes('/app/src/')) return resolved;
     return { ...resolved, url: `${resolved.url}?page=${page}` };
   },
 });
 
-const load = (name, page) => import(`../../webapp/js/${name}.js?page=${page}`);
+const load = (name, page) => import(`../../app/src/core/${name}.js?page=${page}`);
 
 let pages = 0;
 const servers = new Map();

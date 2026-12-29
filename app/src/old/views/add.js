@@ -1,12 +1,12 @@
 // Add: income/expense, invoice, contract.
 // Form builders are exported so the Movements view reuses them for editing.
 
-import { getLive, putLocal, deviceId, canEdit, rowMeta } from '../db.js';
-import { requestSync } from '../sync.js';
+import { getLive, putLocal, deviceId, canEdit, rowMeta } from '../../core/db.js';
+import { requestSync } from '../../core/sync.js';
 import {
   getTaxonomy, getCategoryMeta, choicesIncluding,
-} from '../taxonomy.js';
-import { materializeDue } from '../recurring.js';
+} from '../../core/taxonomy.js';
+import { materializeDue } from '../../core/recurring.js';
 import {
   el, field, segmented, chipSelect, autocomplete, amountField, dateField,
   validate, guardedSave,
@@ -15,13 +15,13 @@ import {
   transactionSubjects, descriptionsForSubject, invoiceSubjectsForUser,
   invoiceNotesForUser, contractorsForUser, contractNotesForUser,
   nextInvoiceNumber, lastCategoryForPair,
-} from '../data.js';
+} from '../../core/data.js';
 import { buildRenewalBanner } from './recurrences.js';
 import { buildInvestmentForm } from './investment-form.js';
-import { uuid, nowIso, todayIso, splitEqually, toast } from '../util.js';
+import { uuid, nowIso, todayIso, splitEqually, toast } from '../../core/util.js';
 import { draw } from '../draw.js';
-import { formatAmountInput } from '../formula.js';
-import { t } from '../i18n.js';
+import { formatAmountInput } from '../../core/formula.js';
+import { t } from '../../core/i18n.js';
 
 let activeType = 'movimento'; // remembered within the session
 

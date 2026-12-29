@@ -15,7 +15,7 @@ globalThis.document = {
     return { items, append: (...nodes) => items.push(...nodes) };
   },
 };
-const { draw, watchTyping } = await import('../../webapp/js/draw.js');
+const { draw, watchTyping } = await import('../../app/src/old/draw.js');
 
 function screen() {
   const node = { shown: ['before'], swaps: 0 };

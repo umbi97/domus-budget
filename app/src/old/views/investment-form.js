@@ -9,12 +9,12 @@
 
 import {
   getLive, getById, putLocal, deviceId, rowMeta, getMeta, setMeta,
-} from '../db.js';
-import { requestSync } from '../sync.js';
-import { getTaxonomy, getCategoryMeta } from '../taxonomy.js';
+} from '../../core/db.js';
+import { requestSync } from '../../core/sync.js';
+import { getTaxonomy, getCategoryMeta } from '../../core/taxonomy.js';
 // The list of classes is domain data, not interface: it lives beside the
 // arithmetic that groups by it, and the palette order depends on it.
-import { ASSET_CLASSES, findOversell } from '../portfolio.js';
+import { ASSET_CLASSES, findOversell } from '../../core/portfolio.js';
 import {
   el, field, segmented, chipSelect, amountField, dateField, openSheet,
   validate, guardedSave,
@@ -22,12 +22,12 @@ import {
 import {
   parseQuantity, parseUnitPrice, formatQuantityInput, formatUnitPriceInput,
   formatUnitPrice, formatQuantity, unitPriceMicroCents,
-} from '../units.js';
-import { formatAmountInput } from '../formula.js';
+} from '../../core/units.js';
+import { formatAmountInput } from '../../core/formula.js';
 import {
   formatDate, nowIso, todayIso, toast, uuid, splitEqually,
-} from '../util.js';
-import { t } from '../i18n.js';
+} from '../../core/util.js';
+import { t } from '../../core/i18n.js';
 
 export const INVESTMENT_KINDS = ['buy', 'sell', 'dividend', 'fee'];
 

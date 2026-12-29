@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { splitEqually, addDays, addMonths, daysInMonth } =
-  await import('../../webapp/js/util.js');
+  await import('../../app/src/core/util.js');
 
 const sum = (shares) => shares.reduce((a, s) => a + s.share_cents, 0);
 
