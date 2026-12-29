@@ -3,10 +3,13 @@
 
 import { getLive, putLocal, deviceId, canEdit } from '../db.js';
 import { requestSync } from '../sync.js';
-import { getTaxonomy, getCategoryMeta } from '../taxonomy.js';
+import {
+  getTaxonomy, getCategoryMeta, choicesIncluding,
+} from '../taxonomy.js';
 import { materializeDue } from '../recurring.js';
 import {
   el, field, segmented, chipSelect, autocomplete, amountField, dateField,
+  guardedSave,
 } from '../components.js';
 import {
   transactionSubjects, descriptionsForSubject, invoiceSubjectsForUser,
@@ -119,20 +122,6 @@ function validate(checks) {
   return false;
 }
 
-// Disables the button for the duration of the async save: a double tap
-// must not run the write twice.
-function guardedSave(button, fn) {
-  button.addEventListener('click', async () => {
-    if (button.disabled) return;
-    button.disabled = true;
-    try {
-      await fn();
-    } finally {
-      button.disabled = false;
-    }
-  });
-}
-
 // "Ripeti" control, offered on new records only: cadence + optional end date.
 // Editing an existing record (including a generated occurrence) never shows it.
 function repeatControl() {
@@ -238,14 +227,22 @@ async function buildMovimentoForm(existing, onSaved) {
   subject.input.addEventListener('change', () => suggestCategory());
   description.input.addEventListener('change', () => suggestCategory());
 
+  // The saved category may be gone from the taxonomy by now: see
+  // choicesIncluding.
+  const choiceLabel = ({ name, missing }) => (
+    missing ? t('add.noLongerListed', { name }) : name);
+
   const subcatHost = el('div');
   let fSubcat = null;
   const drawSubcats = () => {
     subcatHost.innerHTML = '';
     fSubcat = null;
     if (!state.category) return;
+    const saved = existing?.category === state.category
+      ? existing.subcategory : null;
     fSubcat = field(t('add.subcategory'), chipSelect({
-      options: taxonomy[state.category].map((s) => ({ value: s, label: s })),
+      options: choicesIncluding(taxonomy[state.category] || [], saved)
+        .map((s) => ({ value: s.name, label: choiceLabel(s) })),
       value: state.subcategory,
       onChange: (v) => {
         state.subcategory = v;
@@ -256,9 +253,10 @@ async function buildMovimentoForm(existing, onSaved) {
     subcatHost.append(fSubcat);
   };
   const categoryCtl = chipSelect({
-    options: Object.keys(taxonomy).map((c) => ({
-      value: c, label: c, icon: catMeta.get(c)?.icon,
-    })),
+    options: choicesIncluding(Object.keys(taxonomy), existing?.category)
+      .map((c) => ({
+        value: c.name, label: choiceLabel(c), icon: catMeta.get(c.name)?.icon,
+      })),
     value: state.category,
     onChange: (v) => {
       state.category = v;

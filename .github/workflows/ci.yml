@@ -2,12 +2,18 @@ name: checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Windows too: it is what the server usually runs on at home, and the one
+    # place where line endings and file locking behave differently.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 

@@ -153,3 +153,13 @@ def test_repeated_wrong_codes_are_rate_limited(client):
     statuses = [client.post("/api/pair", json={"code": c}).status_code
                 for c in codes]
     assert 429 in statuses, f"expected a 429 among {statuses}"
+
+
+@pytest.mark.parametrize("path", ["/", "/js/app.js", "/sw.js"])
+def test_the_app_is_never_served_without_asking_whether_it_changed(client, path):
+    """With no such header a browser may reuse a file for days without asking.
+
+    On a plain http:// LAN address there is no service worker, so this is the
+    only thing that brings an update to the phone at all.
+    """
+    assert client.get(path).headers["cache-control"] == "no-cache"

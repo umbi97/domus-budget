@@ -3,16 +3,23 @@
 Protocol:
   request  {device_id, last_seq, changes: [{table, row}]}
   response {new_seq, results: [{table, id, status, reason?}],
-            changes: [{table, row}]}   # every row with server_seq > last_seq
+            changes: [{table, row}]}   # every row with server_seq > last_seq,
+                                       # and the stored version of every row
+                                       # answered with 'stale'
 
 Merge rule: a change is applied when the row does not exist yet or when its
 (updated_at, device_id) tuple is strictly greater than the stored one —
 the device_id acts as a deterministic tiebreaker for identical timestamps.
 Budget data is append-mostly, so plain LWW is safe here.
+
+Each change stands on its own: one that cannot be stored is answered with
+'rejected' and a reason, and the others in the request are stored regardless.
 """
 
 import json
+import re
 import sqlite3
+from datetime import date, datetime, timedelta, timezone
 
 from db import next_seq, current_seq
 
@@ -66,6 +73,27 @@ TEXT_FIELDS = {
                     "resume_date"),
 }
 
+# Every TEXT field above that holds a day, as yyyy-mm-dd.
+DATE_FIELDS = {
+    "transactions": ("date",),
+    "invoices": ("issue_date", "payment_date"),
+    "contracts": ("payment_date",),
+    "recurrences": ("start_date", "end_date", "resume_date"),
+}
+
+# The largest integer that survives a trip through JSON into JavaScript. SQLite
+# would take more, but the devices could not read it back.
+MAX_INT = 2 ** 53 - 1
+
+DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# What Date.toISOString() and the seeding code write. Timestamps are compared
+# as text, so one in another spelling would compare as nonsense.
+TIMESTAMP_RE = re.compile(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d{1,6})?Z")
+
+# How far ahead of this machine a device's clock may run before the times it
+# sends are brought back: see _no_later_than_now.
+CLOCK_TOLERANCE = timedelta(minutes=10)
+
 # Generous next to anything anyone types into a budget, small enough that one
 # device cannot grow the SQLite file without limit. The JSON cap covers
 # `subcategories` and `template`, which are lists and dicts of unbounded size.
@@ -82,25 +110,87 @@ def _require(condition: bool, message: str) -> None:
         raise ValidationError(message)
 
 
+def _is_int(value, minimum: int = -MAX_INT) -> bool:
+    # True and False are ints in Python, and would be stored as 1 and 0.
+    return (isinstance(value, int) and not isinstance(value, bool)
+            and minimum <= value <= MAX_INT)
+
+
+def _is_text(value) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False  # half of a surrogate pair: legal in JSON, in UTF-8 not
+    return True
+
+
+def _is_day(value: str) -> bool:
+    if not DAY_RE.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _is_timestamp(value) -> bool:
+    match = TIMESTAMP_RE.fullmatch(value) if isinstance(value, str) else None
+    if not match:
+        return False
+    try:
+        datetime.fromisoformat(match.group(1))
+    except ValueError:
+        return False
+    return True
+
+
 def _validate_text_fields(table: str, row: dict) -> None:
-    """Type and length of everything bound to a TEXT column."""
+    """Type, length and, for days, meaning of everything bound to TEXT."""
     for field in TEXT_FIELDS.get(table, ()):
         value = row.get(field)
         if value is None:
             continue  # nullable columns; the required ones are checked below
-        _require(isinstance(value, str), f"invalid {field}")
+        _require(_is_text(value), f"invalid {field}")
         _require(len(value) <= MAX_TEXT_LEN, f"{field} too long")
+    for field in DATE_FIELDS.get(table, ()):
+        if row.get(field):  # absent ones too: whether they may be, see below
+            _require(_is_day(row[field]), f"invalid {field}")
     for field in JSON_FIELDS.get(table, ()):
         if field in row:
-            _require(len(json.dumps(row[field], default=str)) <= MAX_JSON_LEN,
-                     f"{field} too long")
+            try:
+                # NaN is accepted by Python's parser and refused by every
+                # other: stored, it would break the answer to each device.
+                text = json.dumps(row[field], allow_nan=False)
+            except ValueError:
+                raise ValidationError(f"invalid {field}")
+            _require(len(text) <= MAX_JSON_LEN, f"{field} too long")
+
+
+def _require_present_text(table: str, row: dict, fields: tuple) -> None:
+    """TEXT NOT NULL columns whose DEFAULT the upsert never reaches.
+
+    _upsert names every column explicitly and binds row.get(field), so a field
+    the client left out arrives as NULL rather than as "absent" — and the column
+    default only applies to an INSERT that omits the column, which this one
+    never does.
+    """
+    for field in fields:
+        _require(isinstance(row.get(field), str), f"missing {field}")
 
 
 def validate_row(table: str, row: dict) -> None:
-    _require(isinstance(row.get("id"), str) and row["id"], "missing id")
-    _require(isinstance(row.get("updated_at"), str) and row["updated_at"],
-             "missing updated_at")
+    _require(_is_text(row.get("id")) and row["id"], "missing id")
+    _require(len(row["id"]) <= MAX_TEXT_LEN, "id too long")
+    _require(bool(row.get("updated_at")), "missing updated_at")
+    _require(_is_timestamp(row["updated_at"]), "invalid updated_at")
     _require(row.get("deleted") in (0, 1), "invalid deleted flag")
+    for field in ("device_id", "created_at"):
+        value = row.get(field)
+        _require(value is None or _is_text(value) and len(value) <= MAX_TEXT_LEN,
+                 f"invalid {field}")
 
     if row.get("deleted") == 1:
         return  # tombstones only need identity + timestamp
@@ -113,10 +203,10 @@ def validate_row(table: str, row: dict) -> None:
 
     if table == "categories":
         _require(bool(str(row.get("name", "")).strip()), "missing name")
-        _require(isinstance(row.get("sort_order"), int), "invalid sort_order")
+        _require(_is_int(row.get("sort_order")), "invalid sort_order")
         subs = row.get("subcategories")
         _require(isinstance(subs, list)
-                 and all(isinstance(s, str) and s.strip() for s in subs)
+                 and all(_is_text(s) and s.strip() for s in subs)
                  and len(subs) == len(set(subs)), "invalid subcategories")
         return
 
@@ -130,7 +220,7 @@ def validate_row(table: str, row: dict) -> None:
         _require(isinstance(row.get("template"), dict), "invalid template")
         return
 
-    _require(isinstance(row.get("amount_cents"), int), "invalid amount_cents")
+    _require(_is_int(row.get("amount_cents")), "invalid amount_cents")
 
     if table == "transactions":
         _require(row.get("direction") in ("income", "expense"),
@@ -148,27 +238,32 @@ def validate_row(table: str, row: dict) -> None:
         # `s` is checked for dict-ness first: .get on anything else raises
         # AttributeError, which is a 500 rather than a rejected row.
         _require(all(isinstance(s, dict)
-                     and isinstance(s.get("share_cents"), int)
-                     and isinstance(s.get("user_id"), str) and s["user_id"]
+                     and _is_int(s.get("share_cents"))
+                     and _is_text(s.get("user_id")) and s["user_id"]
                      for s in shares), "invalid share entry")
+        _require(len({s["user_id"] for s in shares}) == len(shares),
+                 "same person twice in shares")
         _require(sum(s["share_cents"] for s in shares) == row["amount_cents"],
                  "shares do not sum to amount")
+        _require_present_text(table, row, ("subject", "description"))
     elif table == "invoices":
         _require(bool(row.get("user_id")), "missing user_id")
-        _require(isinstance(row.get("year"), int), "invalid year")
-        _require(isinstance(row.get("number"), int) and row["number"] > 0,
-                 "invalid number")
+        _require(_is_int(row.get("year")), "invalid year")
+        _require(_is_int(row.get("number"), 1), "invalid number")
         _require(row.get("invoice_type") in ("electronic", "manual"),
                  "invalid invoice_type")
         _require(bool(row.get("issue_date")), "missing issue_date")
+        _require_present_text(table, row, ("subject", "notes"))
     elif table == "contracts":
         _require(bool(row.get("user_id")), "missing user_id")
         _require(bool(row.get("payment_date")), "missing payment_date")
+        _require_present_text(table, row, ("contractor", "notes"))
 
 
 def _existing_version(conn: sqlite3.Connection, table: str, row_id: str):
     return conn.execute(
-        f"SELECT updated_at, device_id FROM {table} WHERE id = ?", (row_id,)
+        f"SELECT updated_at, device_id, created_at FROM {table} WHERE id = ?",
+        (row_id,)
     ).fetchone()
 
 
@@ -176,6 +271,47 @@ def _is_newer(incoming: dict, existing: sqlite3.Row) -> bool:
     incoming_key = (incoming["updated_at"], incoming.get("device_id") or "")
     existing_key = (existing["updated_at"], existing["device_id"] or "")
     return incoming_key > existing_key
+
+
+def _generated_again(table: str, incoming: dict, existing: sqlite3.Row) -> bool:
+    """An occurrence worked out late by an app from before domus-v3.1.
+
+    Those stamped a generated occurrence with the moment they generated it, so
+    a phone opened after weeks sent copies newer than every correction and
+    deletion made in the meantime. The current app stamps them to lose. But a
+    phone runs its cached copy once more before it updates, and that one time
+    is enough to undo the household's edits.
+
+    Recognised by what an edit never looks like: it keeps the creation time of
+    the row it edits, and comes later than it. Safe to delete once every device
+    has been opened since the update.
+    """
+    if table not in ("transactions", "invoices", "contracts"):
+        return False
+    if ":" not in incoming["id"]:  # occurrence ids are "<recurrence>:<day>"
+        return False
+    created = incoming.get("created_at")
+    if created == existing["created_at"] or not _is_timestamp(created):
+        return False
+    age = _moment(incoming["updated_at"]) - _moment(created)
+    return timedelta(0) <= age < timedelta(seconds=1)
+
+
+def _moment(timestamp: str) -> datetime:
+    return datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+
+
+def _no_later_than_now(timestamp: str) -> str:
+    """The timestamp, or the latest one believable now if it is past that.
+
+    A phone set to next year would write entries that no correct clock could
+    replace until then. Brought back to about now, such an entry is ordered by
+    when it arrived, which is the best this side can know. The device is sent
+    the corrected row in the same answer.
+    """
+    limit = datetime.now(timezone.utc) + CLOCK_TOLERANCE
+    text = f"{limit:%Y-%m-%dT%H:%M:%S}.{limit.microsecond // 1000:03d}Z"
+    return min(timestamp, text)
 
 
 def _invoice_number_conflict(conn: sqlite3.Connection, row: dict) -> bool:
@@ -193,6 +329,8 @@ def _upsert(conn: sqlite3.Connection, table: str, row: dict, seq: int) -> None:
     fields = TABLE_FIELDS[table] + META_FIELDS
     columns = ("id",) + fields + ("server_seq",)
     json_fields = JSON_FIELDS.get(table, ())
+    if table == "categories" and row.get("icon") is None:
+        row = {**row, "icon": ""}  # optional to send, NOT NULL to store
     values = [row["id"]] + [
         json.dumps(row.get(f), ensure_ascii=False) if f in json_fields
         else row.get(f)
@@ -217,58 +355,151 @@ def _upsert(conn: sqlite3.Connection, table: str, row: dict, seq: int) -> None:
             )
 
 
+# What a deletion of a row this server never had is stored as. Nobody reads
+# these: the columns are NOT NULL, and three of them have a CHECK.
+_BLANK_CHOICES = {"direction": "expense", "invoice_type": "manual",
+                  "record_type": "transaction", "frequency": "monthly"}
+
+
+def _blank_row(table: str) -> dict:
+    blank = {field: "" if field in TEXT_FIELDS[table] else 0
+             for field in TABLE_FIELDS[table]}
+    blank.update({f: v for f, v in _BLANK_CHOICES.items() if f in blank})
+    blank.update({f: [] for f in JSON_FIELDS.get(table, ())})
+    return blank
+
+
+def _delete(conn: sqlite3.Connection, table: str, row: dict, known: bool,
+            seq: int) -> None:
+    """Store a deletion: identity and time only, whatever else came along.
+
+    A row already here keeps its content, so the file still says what was
+    deleted. One that never got here is recorded all the same, because another
+    device may have worked out the same occurrence and be about to send it.
+    """
+    if not known:
+        _upsert(conn, table, {**_blank_row(table), **{
+            f: row.get(f) for f in ("id",) + META_FIELDS}}, seq)
+        return
+    conn.execute(
+        f"UPDATE {table} SET deleted = 1, updated_at = ?, device_id = ?,"
+        " server_seq = ? WHERE id = ?",
+        (row["updated_at"], row.get("device_id"), seq, row["id"]),
+    )
+    if table == "transactions":
+        conn.execute("DELETE FROM transaction_shares WHERE transaction_id = ?",
+                     (row["id"],))
+
+
+# What sqlite3 raises when a value does not fit its column. OperationalError is
+# deliberately not here: a full disk or a locked file says nothing about the
+# row, so it fails the request and the device sends everything again.
+UNSTORABLE = (sqlite3.IntegrityError, sqlite3.InterfaceError,
+              sqlite3.DataError, sqlite3.ProgrammingError, OverflowError,
+              ValueError, TypeError, KeyError)
+
+
+def _split(change) -> tuple:
+    """(table, row) of a change, whatever arrived in its place."""
+    if not isinstance(change, dict):
+        return None, None
+    table, row = change.get("table"), change.get("row")
+    return (table if _is_text(table) else None,
+            row if isinstance(row, dict) else None)
+
+
+def _identity(table, row) -> dict:
+    """How a result names its change. Only what is safe to send back."""
+    row_id = (row or {}).get("id")
+    return {"table": table, "id": row_id if _is_text(row_id) else None}
+
+
 def apply_changes(conn: sqlite3.Connection, changes: list) -> list:
+    # Takes the write lock before reading anything. Otherwise two devices
+    # syncing at the same instant could both look, both find their version to
+    # be the newer one, and leave whichever wrote last.
+    if changes and not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
     results = []
     for change in changes:
-        table = change.get("table")
-        row = change.get("row") or {}
-        result = {"table": table, "id": row.get("id")}
+        table, row = _split(change)
+        result = _identity(table, row)
         results.append(result)
-
-        if table not in SYNCED_TABLES:
-            result.update(status="rejected", reason="unknown table")
-            continue
+        conn.execute("SAVEPOINT change")
         try:
-            validate_row(table, row)
+            result["status"] = _apply(conn, table, row)
         except ValidationError as exc:
             result.update(status="rejected", reason=str(exc))
-            continue
-
-        existing = _existing_version(conn, table, row["id"])
-        if existing is not None and not _is_newer(row, existing):
-            result["status"] = "stale"
-            continue
-        if table == "invoices" and _invoice_number_conflict(conn, row):
-            result.update(status="rejected", reason="invoice_number_conflict")
-            continue
-
-        _upsert(conn, table, row, next_seq(conn))
-        result["status"] = "applied"
+        except UNSTORABLE as exc:
+            result.update(status="rejected",
+                          reason=f"cannot be stored: {type(exc).__name__}")
+        if result["status"] == "rejected":
+            conn.execute("ROLLBACK TO change")
+        conn.execute("RELEASE change")
     return results
+
+
+def _apply(conn: sqlite3.Connection, table, row) -> str:
+    _require(table in SYNCED_TABLES, "unknown table")
+    _require(row is not None, "missing row")
+    validate_row(table, row)
+
+    existing = _existing_version(conn, table, row["id"])
+    if existing is not None and (not _is_newer(row, existing)
+                                 or _generated_again(table, row, existing)):
+        return "stale"
+    if table == "invoices":
+        _require(not _invoice_number_conflict(conn, row),
+                 "invoice_number_conflict")
+
+    row = {**row, "updated_at": _no_later_than_now(row["updated_at"])}
+    if row["deleted"] == 1:
+        _delete(conn, table, row, existing is not None, next_seq(conn))
+    else:
+        _upsert(conn, table, row, next_seq(conn))
+    return "applied"
+
+
+def _load(conn: sqlite3.Connection, table: str, where: str, value) -> list:
+    """Stored rows as they travel: shares attached, JSON columns parsed."""
+    changes = []
+    for db_row in conn.execute(
+            f"SELECT * FROM {table} WHERE {where} ORDER BY server_seq",
+            (value,)).fetchall():
+        row = dict(db_row)
+        if table == "transactions":
+            shares = conn.execute(
+                "SELECT user_id, share_cents FROM transaction_shares"
+                " WHERE transaction_id = ?",
+                (row["id"],),
+            ).fetchall()
+            row["shares"] = [dict(s) for s in shares]
+        for field in JSON_FIELDS.get(table, ()):
+            if isinstance(row.get(field), str):
+                row[field] = json.loads(row[field])
+        changes.append({"table": table, "row": row})
+    return changes
 
 
 def collect_changes(conn: sqlite3.Connection, since_seq: int) -> list:
     changes = []
     for table in SYNCED_TABLES:
-        rows = conn.execute(
-            f"SELECT * FROM {table} WHERE server_seq > ? ORDER BY server_seq",
-            (since_seq,),
-        ).fetchall()
-        for db_row in rows:
-            row = dict(db_row)
-            if table == "transactions":
-                shares = conn.execute(
-                    "SELECT user_id, share_cents FROM transaction_shares"
-                    " WHERE transaction_id = ?",
-                    (row["id"],),
-                ).fetchall()
-                row["shares"] = [dict(s) for s in shares]
-            for field in JSON_FIELDS.get(table, ()):
-                if isinstance(row.get(field), str):
-                    row[field] = json.loads(row[field])
-            changes.append({"table": table, "row": row})
+        changes += _load(conn, table, "server_seq > ?", since_seq)
     changes.sort(key=lambda c: c["row"]["server_seq"])
     return changes
+
+
+def _winners(conn: sqlite3.Connection, results: list, changes: list) -> list:
+    """The stored version of every row answered with 'stale'.
+
+    A device told that its edit lost has to be given what won. If it had
+    already pulled that version, its cursor is past it and nothing else would
+    ever send it again: the device would go on showing its own.
+    """
+    sent = {(c["table"], c["row"]["id"]) for c in changes}
+    stale = {(r["table"], r["id"]) for r in results if r["status"] == "stale"}
+    return [change for table, row_id in sorted(stale - sent)
+            for change in _load(conn, table, "id = ?", row_id)]
 
 
 def handle_sync(conn: sqlite3.Connection, last_seq: int, changes: list,
@@ -280,12 +511,15 @@ def handle_sync(conn: sqlite3.Connection, last_seq: int, changes: list,
         # A read-only device still pulls everything; its pushes are refused
         # without touching the database. The distinct reason lets the client
         # keep those rows pending instead of flagging them as conflicts.
-        results = [{"table": c.get("table"),
-                    "id": (c.get("row") or {}).get("id"),
+        results = [{**_identity(*_split(c)),
                     "status": "rejected", "reason": "read_only"}
                    for c in changes]
+    # Read before the changes: a row stored in between is then sent again next
+    # time, where the other order would skip it.
+    new_seq = current_seq(conn)
+    fresh = collect_changes(conn, last_seq)
     return {
-        "new_seq": current_seq(conn),
+        "new_seq": new_seq,
         "results": results,
-        "changes": collect_changes(conn, last_seq),
+        "changes": _winners(conn, results, fresh) + fresh,
     }

@@ -8,23 +8,28 @@
 // decides which budget it reaches and whether it may write.
 
 import {
-  pendingChanges, pendingCount, putRemote, clearPending, markConflict,
-  getById, getMeta, setMeta, deviceId, activeBudget, updateBudget,
+  pendingChanges, unsettledCounts, mergeRemote, clearPending, markConflict,
+  getMeta, advanceCursor, deviceId, activeBudget, updateBudget,
 } from './db.js';
 import { debounce } from './util.js';
 
 export const syncEvents = new EventTarget();
 
-let syncing = false;
+let inFlight = null;
+let askedAgain = false;
 let lastState = 'idle';
 let loopTimer = null;
 
 function emitState(state) {
   lastState = state;
-  pendingCount().then((count) => {
-    syncEvents.dispatchEvent(
-      new CustomEvent('state', { detail: { state, pending: count } }),
-    );
+  unsettledCounts().then(({ pending, refused }) => {
+    // Read from the rows rather than from this sync's reply: a refused entry
+    // is not sent again, so the reply says nothing about it from the second
+    // sync on, and it still exists on this device only.
+    const settled = state === 'synced' || state === 'read_only';
+    syncEvents.dispatchEvent(new CustomEvent('state', {
+      detail: { state: settled && refused ? 'conflict' : state, pending, refused },
+    }));
   });
 }
 
@@ -36,22 +41,45 @@ export function currentState() {
   return lastState;
 }
 
-export async function syncNow() {
-  if (syncing) return;
+// One sync at a time. Asking during a sync gets another one afterwards: the
+// running one has already collected what it sends, so whatever prompted the
+// request is not in it.
+export function syncNow() {
+  if (inFlight) {
+    askedAgain = true;
+    return inFlight;
+  }
+  inFlight = syncUntilQuiet().finally(() => { inFlight = null; });
+  return inFlight;
+}
+
+async function syncUntilQuiet() {
+  let reached;
+  do {
+    askedAgain = false;
+    reached = await syncOnce();
+    // Not after a failure: the loop below comes back to it, at its own pace.
+  } while (reached && askedAgain);
+}
+
+// Resolves to whether the server took the request.
+async function syncOnce() {
   const budget = await activeBudget();
-  if (!budget) return;
+  if (!budget) return false;
   // No code yet, or the code was revoked: both are settled situations, not
   // failures to retry against. The user resolves them from the switcher.
-  if (!budget.token) return emitState('code_required');
-  if (budget.revoked) return emitState('revoked');
+  if (!budget.token || budget.revoked) {
+    emitState(budget.token ? 'revoked' : 'code_required');
+    return false;
+  }
 
-  syncing = true;
   emitState('syncing');
   try {
     const changes = await pendingChanges();
+    const cursor = await getMeta('last_seq', 0);
     const payload = {
       device_id: await deviceId(),
-      last_seq: await getMeta('last_seq', 0),
+      last_seq: cursor,
       changes,
     };
     const response = await fetch(new URL('/api/sync', budget.base_url), {
@@ -65,23 +93,30 @@ export async function syncNow() {
     if (response.status === 401) {
       await updateBudget(budget.key, { revoked: true });
       stopSyncLoop();
-      return emitState('revoked');
+      emitState('revoked');
+      return false;
     }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const result = await response.json();
 
+    const sentVersion = new Map(
+      changes.map(({ table, row }) => [`${table}/${row.id}`, row.updated_at]),
+    );
     let hadConflict = false;
     let readOnly = false;
     for (const r of result.results || []) {
+      const version = sentVersion.get(`${r.table}/${r.id}`);
       if (r.status === 'applied' || r.status === 'stale') {
-        await clearPending(r.table, r.id);
+        // 'stale' means another device's version won. It is among the changes
+        // below, so this device ends up showing it.
+        await clearPending(r.table, r.id, version);
       } else if (r.reason === 'read_only') {
         // Not a conflict: the row is fine, this device just may not push it.
         // Leaving it pending keeps it intact if the role is widened later.
         readOnly = true;
       } else if (r.status === 'rejected') {
         hadConflict = true;
-        await markConflict(r.table, r.id, r.reason || 'rejected');
+        await markConflict(r.table, r.id, version, r.reason || 'rejected');
       }
     }
 
@@ -90,35 +125,37 @@ export async function syncNow() {
     // the oldest of them, or the server version is lost for good.
     let minSkippedSeq = Infinity;
     for (const change of result.changes || []) {
-      const local = await getById(change.table, change.row.id);
-      // Never clobber a newer local edit that is still waiting to be sent.
-      if (local && local._pending && local.updated_at > change.row.updated_at) {
+      const outcome = await mergeRemote(change.table, change.row);
+      if (outcome === 'stored') applied += 1;
+      else if (outcome === 'pending') {
         minSkippedSeq = Math.min(minSkippedSeq, change.row.server_seq);
-        continue;
       }
-      await putRemote(change.table, change.row);
-      applied += 1;
+      // 'refused' does not hold the cursor back: it can stay that way for
+      // days, and discarding the entry fetches everything again anyway.
     }
-    await setMeta('last_seq', Math.min(result.new_seq, minSkippedSeq - 1));
+    await advanceCursor(cursor, Math.min(result.new_seq, minSkippedSeq - 1));
 
     if (applied > 0 || hadConflict) emitData();
-    if (hadConflict) emitState('conflict');
-    else emitState(readOnly ? 'read_only' : 'synced');
+    emitState(readOnly ? 'read_only' : 'synced');
+    return true;
   } catch (err) {
     emitState(navigator.onLine === false ? 'offline' : 'unreachable');
-  } finally {
-    syncing = false;
+    return false;
   }
 }
 
 // Call after every local write.
 export const requestSync = debounce(syncNow, 800);
 
+// Keeps syncing from here on. The first sync is the caller's: see catchUp in
+// recurring.js.
 export function startSyncLoop() {
-  syncNow();
   window.addEventListener('online', syncNow);
   window.addEventListener('offline', () => emitState('offline'));
-  loopTimer = setInterval(syncNow, 30000);
+  loopTimer = setInterval(() => {
+    // A tick has nothing new to send: no reason to queue behind a slow sync.
+    if (!inFlight) syncNow();
+  }, 30000);
 }
 
 export function stopSyncLoop() {

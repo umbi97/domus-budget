@@ -81,6 +81,10 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault("Content-Security-Policy", CSP)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
+    # Keep a copy, but ask before using it: the ETag makes that one short
+    # round trip. Left unsaid, a browser decides by itself how many days a file
+    # stays good, and an update to the app reaches the phone that much later.
+    response.headers.setdefault("Cache-Control", "no-cache")
     return response
 
 # --- brute-force protection ---------------------------------------------

@@ -37,9 +37,10 @@ if (!block) {
   process.exit(1);
 }
 // Comments first: an apostrophe in prose ("the client's fallback") otherwise
-// reads as the start of a path.
+// reads as the start of a path. Either line ending: `.` does not match a \r, so
+// on a CRLF checkout the pattern below would find no comment to strip.
 const entries = block[1]
-  .split('\n')
+  .split(/\r?\n/)
   .map((line) => line.replace(/\/\/.*$/, ''))
   .join('\n');
 const listed = new Set(

@@ -140,7 +140,8 @@ export default [
     blocks: [
       { type: 'p', text: 'Being offline is an ordinary state, not a failure. Everything you do is saved on your device first and sent on when the server is reachable again — you can record a whole shopping trip with no signal at all.' },
       { type: 'p', text: 'The badge at the top says where things stand: synced, syncing, offline, or how many changes are still waiting to go out. Tap it to sync immediately.' },
-      { type: 'p', text: 'When the same entry is changed on two devices at once, the most recent change wins and the other is flagged so you can look at it.' },
+      { type: 'p', text: 'When the same entry is changed on two devices at once, the most recent change wins and every device ends up showing it.' },
+      { type: 'p', text: 'If the server refuses an entry — an invoice number somebody else has just used, for instance — the badge says so until you deal with it. Tap it to see which entry and why, then correct it, send it again or discard it.' },
     ],
   },
   {

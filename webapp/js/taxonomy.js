@@ -49,6 +49,18 @@ export async function getTaxonomy() {
   return out;
 }
 
+// What to offer when editing a record that carries `current`: the list, and
+// `current` itself when the list no longer has it. An entry keeps the category
+// it was saved with after somebody renames or deletes that category on another
+// device, and it still has to open, be corrected and be deleted.
+export function choicesIncluding(names, current) {
+  const choices = names.map((name) => ({ name, missing: false }));
+  if (current && !names.includes(current)) {
+    choices.push({ name: current, missing: true });
+  }
+  return choices;
+}
+
 // Map(name -> { id, icon, slot, sort_order, row }). `slot` feeds the chart
 // palette: it follows sort_order (stable across deletions), not array index.
 export async function getCategoryMeta() {
