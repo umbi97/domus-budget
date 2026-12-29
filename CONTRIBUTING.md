@@ -19,7 +19,7 @@ offline shell to test, and no cache to get wrong.
 
 You will also want:
 
-- **Node 22 or later** — for the two consistency checks and the JavaScript
+- **Node 22.15 or later** — for the two consistency checks and the JavaScript
   tests. Nothing is installed; both use only what ships with Node.
 - **`pytest` and `httpx`** — for the Python tests: `pip install pytest httpx`.
   They stay out of `server/requirements.txt`, which is what a *user* installs.
@@ -97,11 +97,12 @@ as English and that plural entries agree.
 ```
 node tools/check-shell.mjs        # SHELL matches what is on disk
 node tools/check-i18n.mjs         # catalogues agree with English
-node --test "tests/js/*.test.mjs" # amount parsing, splitting, date maths
-python -m pytest tests/python -q  # sync validation, access codes, the API
+node --test "tests/js/*.test.mjs" # syncing, recurrences, amounts, date maths
+python -m pytest tests/python -q  # merging, validation, access codes, the API
 ```
 
-All four run in CI on every pull request. Run them before opening one.
+All four run in CI, on Linux and on Windows, for every pull request. Run them
+before opening one.
 
 The tests cover the parts where being wrong is expensive and invisible: the
 amount parser, the equal split of a shared expense, the month arithmetic
@@ -111,6 +112,18 @@ in a real browser against a demo budget**, in both languages.
 
 If you change anything touching amounts, check both separator spellings by hand
 as well: `1,234.56` and `1.234,56` must produce the same stored value.
+
+**Anything that decides which version of an entry survives needs a test with two
+devices in it.** `tests/js/household.mjs` runs the real `db.js`, `sync.js` and
+`recurring.js` once per device, over an in-memory IndexedDB and a small stand-in
+for the server; `tests/python/test_sync_merge.py` holds the real server to the
+same rules. Two of those rules are easy to break without noticing:
+
+- `putLocal` stamps an edit later than the version it replaces, whatever the
+  device's clock says. Nothing else may write `updated_at` on a person's edit.
+- A row the app generates by itself goes through `putGenerated`, which stamps it
+  to lose to every edit. Stamped with the current time, a phone opened after
+  weeks would undo what the household did in the meantime.
 
 There are no tests for the views, and adding a DOM harness would mean adding
 the first frontend dependency this project has. That trade has not been worth
