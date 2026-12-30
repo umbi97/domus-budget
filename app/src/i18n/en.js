@@ -23,6 +23,8 @@ export default {
   'app.broken.title': 'This screen could not be drawn',
   'app.broken.body': 'What you have recorded is safe on this device. Reloading usually puts it right.',
   'app.broken.reload': 'Reload',
+  'app.elsewhere.title': 'DOMUS is still open in another tab',
+  'app.elsewhere.body': 'That tab has the version from before the update. Close it or reload it, and this one opens by itself. Nothing you have recorded is lost.',
 
   'role.editor': 'Full access',
   'role.viewer': 'View only',

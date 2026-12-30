@@ -43,6 +43,18 @@ test('removing the open budget opens one of those left', async () => {
   assert.deepEqual(await phone.db.getAll('users'), []);
 });
 
+test('what is waiting to be sent is counted for each budget apart', async () => {
+  const phone = await carer('waiting');
+  await phone.db.putLocal('users', { id: 'u1', name: 'Alex' });
+  await phone.db.setActiveBudget(await keyOf(phone, 'Parents'));
+  await phone.reopen();
+  for (const id of ['p1', 'p2']) await phone.db.putLocal('users', { id, name: id });
+  const waiting = async (name) => phone.db.pendingCountFor(await keyOf(phone, name));
+  assert.deepEqual(await Promise.all(['Home', 'Parents', 'Holiday'].map(waiting)), [1, 2, 0]);
+  assert.deepEqual(await phone.db.unsettledCounts(), { pending: 2, refused: 0 });
+  assert.deepEqual((await phone.db.pendingChanges()).map(({ row }) => row.id), ['p1', 'p2']);
+});
+
 test('removing the last one leaves none', async () => {
   const phone = await newDevice(newServer(), 'last');
   await phone.db.removeBudget(await keyOf(phone, 'Home'));

@@ -410,6 +410,114 @@ test('the first sync after the update sends nothing it does not have to', async 
   assert.equal(await phone.db.getMeta('last_seq'), 1);
 });
 
+// --- a budget of many years ------------------------------------------------
+
+// More than are stored in one go, so that something can happen in between.
+const MANY = 1200;
+const numbered = (n) => `t${String(n).padStart(4, '0')}`;
+
+async function longHousehold() {
+  setClock('2026-12-01T10:00:00Z');
+  const server = newServer();
+  for (let n = 0; n < MANY; n += 1) server.store('transactions', expense(numbered(n), 1000));
+  return { server, phone: await newDevice(server, 'phone') };
+}
+
+test('a sync with nothing new does not read the budget', async () => {
+  const { phone } = await longHousehold();
+  await phone.sync.syncNow();
+  await phone.state();
+  phone.profile.workDone();
+  await phone.sync.syncNow();
+  assert.equal((await phone.state()).state, 'synced');
+  assert.equal(phone.profile.workDone().rowsRead, 0);
+});
+
+test('many entries are stored in few steps', async () => {
+  const { server, phone } = await longHousehold();
+  phone.profile.workDone();
+  await phone.sync.syncNow();
+  assert.ok(phone.profile.workDone().writes < 20);
+  assert.equal((await phone.db.getLive('transactions')).length, MANY);
+  assert.equal(await phone.db.getMeta('last_seq'), MANY);
+
+  // And the same the other way: a budget that is only on this device.
+  const empty = newServer('another');
+  await phone.db.updateBudget(phone.budget.key, { base_url: empty.url });
+  phone.profile.workDone();
+  await phone.sync.syncNow();
+  assert.ok(phone.profile.workDone().writes < 40);
+  assert.equal((await phone.state()).pending, 0);
+  assert.deepEqual(empty.row('transactions', numbered(7)).amount_cents,
+    server.row('transactions', numbered(7)).amount_cents);
+});
+
+test('an edit saved while many entries are being stored is not lost', async () => {
+  const { server, phone } = await longHousehold();
+  const last = numbered(MANY - 1);
+  setClock('2026-12-01T11:00:00Z');
+  const running = phone.sync.syncNow();
+  while (!await phone.db.getById('transactions', numbered(0))) { /* not yet */ }
+  await save(phone, last, 2500);
+  await running;
+  assert.equal(await amount(phone, last), 2500);
+  // Not past the version that was let by, which also says that there was one:
+  // the edit came before the last of them were stored.
+  assert.equal(await phone.db.getMeta('last_seq'), MANY - 1);
+  await phone.sync.syncNow();
+  assert.equal(server.row('transactions', last).amount_cents, 2500);
+  assert.deepEqual(await phone.state(), { state: 'synced', pending: 0, refused: 0 });
+});
+
+test('the cursor waits for the first entry let by, wherever it was', async () => {
+  const { server, phone } = await longHousehold();
+  server.onRequest = async () => {
+    server.onRequest = null;
+    setClock('2026-12-01T11:00:00Z');
+    await save(phone, numbered(30), 2500);
+    await save(phone, numbered(MANY - 5), 2500);
+  };
+  await phone.sync.syncNow();
+  assert.equal(await phone.db.getMeta('last_seq'), 30);
+});
+
+// --- a device updated from 1.2 ----------------------------------------------
+
+test('what was unsent or refused before the update still is', async () => {
+  const { server, phone } = await withRefusedEntry();
+  server.online = false;
+  await save(phone, 't2', 2000);
+  await phone.sync.syncNow();
+  const before = await phone.state();
+  assert.deepEqual([before.pending, before.refused], [1, 1]);
+  phone.profile.goBackTo(2, { withoutIndexes: ['pending', 'refused'] });
+  await phone.reopen();
+  assert.deepEqual(await phone.db.unsettledCounts(), { pending: 1, refused: 1 });
+  assert.deepEqual((await phone.db.conflictRows()).map(({ row }) => row.id), ['t1']);
+
+  // Nothing is missing on this device, so it does not ask for everything again.
+  server.online = true;
+  server.requests.length = 0;
+  await phone.sync.syncNow();
+  const [{ last_seq, generation }] = server.requests;
+  assert.deepEqual([last_seq, generation], [1, 'g1']);
+  assert.equal(server.row('transactions', 't2').amount_cents, 2000);
+});
+
+test('an update that waits for another tab says so, and then goes on', async () => {
+  const phone = await newDevice(newServer(), 'phone');
+  await save(phone, 't1', 1000);
+  phone.profile.goBackTo(2, { withoutIndexes: ['pending', 'refused'] });
+  const closeTab = phone.profile.openInAnotherTab();
+  const before = phone.db;
+  const opening = phone.reopen();
+  while (phone.db === before) await new Promise(setImmediate);
+  await new Promise((resolve) => { phone.db.whenBlocked(resolve); });
+  closeTab();
+  await opening;
+  assert.equal(await amount(phone, 't1'), 1000);
+});
+
 // --- a server newer than the app ------------------------------------------
 
 const goal = (id) => ({
@@ -474,6 +582,25 @@ test('an entry made offline waits, and leaves when the server is back', async ()
   server.online = true;
   await phone.sync.syncNow();
   assert.equal(server.row('transactions', 't1').amount_cents, 1000);
+});
+
+test('what an entry refers to leaves before it, without this device’s own marks', async () => {
+  setClock('2026-12-01T10:00:00Z');
+  const server = newServer();
+  const phone = await newDevice(server, 'phone');
+  await save(phone, 't1', 1000);
+  await phone.sync.syncNow();
+  server.requests.length = 0;
+  await phone.db.putLocal('transactions', {
+    ...await phone.db.getById('transactions', 't1'), category: 'Boats',
+  });
+  await phone.db.putLocal('categories', { id: 'c1', name: 'Boats', subcategories: [] });
+  await phone.db.putLocal('users', { id: 'u1', name: 'Alex' });
+  await phone.sync.syncNow();
+  const [{ changes }] = server.requests;
+  assert.deepEqual(changes.map(({ table }) => table), ['users', 'categories', 'transactions']);
+  assert.deepEqual(
+    Object.keys(changes[2].row).filter((field) => /^_|budget_id|server_seq/.test(field)), []);
 });
 
 test('a newer version from elsewhere waits behind an unsent edit', async () => {

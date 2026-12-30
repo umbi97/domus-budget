@@ -3,8 +3,9 @@ import './styles/app.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { whenBlocked } from './core/db.js'
 import { getLanguage } from './core/i18n.js'
-import { Onboarding } from './screens/Onboarding'
+import { Onboarding, OpenElsewhere } from './screens/Onboarding'
 import { loadBudget } from './state/budget'
 import { startEngine } from './state/engine'
 import { refresh } from './state/replica'
@@ -25,6 +26,7 @@ async function start() {
   navigator.storage?.persist?.().catch(() => {})
 
   const root = createRoot(document.getElementById('root')!)
+  whenBlocked(() => root.render(<StrictMode><OpenElsewhere /></StrictMode>))
   const budget = await loadBudget()
   if (!budget) {
     root.render(<StrictMode><Onboarding /></StrictMode>)
