@@ -1,4 +1,5 @@
 import { t } from '../core/i18n.js'
+import { kindOf, sizeOf } from '../core/kinds.js'
 import { dayOf } from '../core/ledger.js'
 import { formatDate, formatMoney } from '../core/util.js'
 import type { Contract, Invoice, LedgerType, Transaction } from '../state/types'
@@ -35,13 +36,19 @@ export function LedgerRow({ entry, dated, onOpen }: {
   )
 
   if (entry.type === 'transaction') {
-    const { subject, description, category, subcategory, direction, shares } = entry.row
-    const income = direction === 'income'
+    const { subject, description, category, subcategory, shares } = entry.row
+    const kind = kindOf(entry.row)
+    const income = kind === 'income'
     return (
       <RowLine
         glyph={<Glyph icon={categories.find((one) => one.name === category)?.icon} income={income} />}
         title={subject || subcategory}
-        marks={marks}
+        marks={(
+          <>
+            {kind === 'refund' ? <Stamp icon="refund">{t('add.refund')}</Stamp> : null}
+            {marks}
+          </>
+        )}
         sub={(
           <>
             <MemberStack ids={shares.map((share) => share.user_id)} />
@@ -50,7 +57,7 @@ export function LedgerRow({ entry, dated, onOpen }: {
             </span>
           </>
         )}
-        right={<Amount cents={row.amount_cents} income={income} />}
+        right={<Amount cents={sizeOf(row)} income={income} back={kind === 'refund'} />}
         onOpen={onOpen}
       />
     )
@@ -103,12 +110,18 @@ export function LedgerRow({ entry, dated, onOpen }: {
   )
 }
 
-/** The sign says which way it went; the colour repeats it. An invoice nobody has
-    paid yet has not gone either way. */
-export function Amount({ cents, income, plain }: { cents: number; income: boolean; plain?: boolean }) {
+/** The sign says which way it went; the colour, what counts as income. A refund
+    came in and is not income. An invoice nobody has paid yet has not gone either
+    way. */
+export function Amount({ cents, income, plain, back }: {
+  cents: number
+  income: boolean
+  plain?: boolean
+  back?: boolean
+}) {
   return (
     <span className="amount" data-income={(income && !plain) || undefined}>
-      {plain ? '' : income ? '+' : '−'}{formatMoney(cents)}
+      {plain ? '' : income || back ? '+' : '−'}{formatMoney(cents)}
     </span>
   )
 }

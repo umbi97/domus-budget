@@ -174,6 +174,14 @@ def test_shares_split_across_people_must_still_sum():
                 {"user_id": "c", "share_cents": 33}]))
 
 
+def test_a_refund_is_an_expense_below_zero():
+    validate_row("transactions", transaction(
+        amount_cents=-1001, shares=[{"user_id": "u1", "share_cents": -501},
+                                    {"user_id": "u2", "share_cents": -500}]))
+    with pytest.raises(ValidationError):
+        validate_row("transactions", transaction(amount_cents=-1000))
+
+
 def test_an_amount_that_is_not_an_integer_is_rejected():
     for bad in ["1000", 10.5, None]:
         with pytest.raises(ValidationError):

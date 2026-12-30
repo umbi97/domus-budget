@@ -150,6 +150,20 @@ test('generating twice, or on two devices, gives one entry per date', async () =
   assert.ok(server.row('transactions', 'rent:2026-03-01'));
 });
 
+test('a refund that repeats stays a refund, shared as an expense is', async () => {
+  const { server, one } = await twoPhones(() => rent({
+    template: { ...rent().template, amount_cents: -1001, user_ids: ['u1', 'u2'] },
+  }));
+  server.store('users', { id: 'u2', name: 'Robin', ...stamps() });
+  await one.recurring.catchUp();
+  await one.sync.syncNow();
+  const row = server.row('transactions', JANUARY);
+  assert.equal(row.direction, 'expense');
+  assert.equal(row.amount_cents, -1001);
+  assert.deepEqual(row.shares, [{ user_id: 'u1', share_cents: -501 },
+    { user_id: 'u2', share_cents: -500 }]);
+});
+
 test('two devices numbering the same generated invoice agree in the end', async () => {
   // The number is worked out from the invoices a device knows, so two of them
   // can propose different ones. A refused proposal is not anybody's work: the

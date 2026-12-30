@@ -65,6 +65,29 @@ test('every filter has to pass, not just one', () => {
   assert.ok(!shown('transaction', paid({ direction: 'income' }), both));
 });
 
+const refund = (over = {}) => paid({ id: 'r1', amount_cents: -3000, ...over });
+
+test('refunds are found among the expenses, and by themselves', () => {
+  // Statistics takes them off the expenses: the same filter has to give the
+  // same figure here.
+  assert.ok(shown('transaction', refund(), { direction: 'expense' }));
+  assert.ok(shown('transaction', refund(), { direction: 'refund' }));
+  assert.ok(!shown('transaction', refund(), { direction: 'income' }));
+  assert.ok(!shown('transaction', paid(), { direction: 'refund' }));
+  assert.ok(!shown('transaction', paid({ direction: 'income' }), { direction: 'refund' }));
+});
+
+test('a refund of 30.00 is an amount of 30.00', () => {
+  assert.ok(shown('transaction', refund(), { min: '30', max: '30' }));
+  assert.ok(!shown('transaction', refund(), { max: '29.99' }));
+  assert.ok(!shown('transaction', refund(), { min: '30.01' }));
+  const rows = [refund({ id: 'r' }), paid({ id: 'a', amount_cents: 1000 }),
+    paid({ id: 'b', amount_cents: 5000 })];
+  const order = (sort) => sorted('transaction', rows, sort).map((row) => row.id).join('');
+  assert.equal(order('amount-desc'), 'bra');
+  assert.equal(order('amount-asc'), 'arb');
+});
+
 test('an amount is read as it is everywhere else, and both limits count', () => {
   assert.ok(shown('transaction', paid(), { min: '42,50', max: '42.50' }));
   assert.ok(!shown('transaction', paid(), { min: '42.51' }));
@@ -102,6 +125,14 @@ test('the totals are those of the rows given, in whole cents', () => {
   ]), { count: 3, income: 5000, expense: 4260, balance: 740, unpaid: 0 });
   assert.deepEqual(totalsOf('transaction', []),
     { count: 0, income: 0, expense: 0, balance: 0, unpaid: 0 });
+});
+
+test('a refund comes off the expenses and is no income', () => {
+  // 42.50 spent and 30.00 given back: 12.50 spent.
+  assert.deepEqual(totalsOf('transaction', [paid(), refund()]),
+    { count: 2, income: 0, expense: 1250, balance: -1250, unpaid: 0 });
+  // On a day with nothing else, more came back than went out.
+  assert.equal(totalsOf('transaction', [refund()]).balance, 3000);
 });
 
 test('an invoice nobody has paid yet counts, and is told apart', () => {

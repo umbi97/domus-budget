@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { bucketize, buildFlows, byCategory, chartWindow, flowsBetween, sumBy } from '../core/flows.js'
+import { breakdown, bucketize, buildFlows, byCategory, chartWindow, flowsBetween, sumBy } from '../core/flows.js'
 import { t } from '../core/i18n.js'
 import { change, periodBefore, periodOf, PRESETS } from '../core/periods.js'
 import { formatDate, formatDateLong, formatMoney, formatPercent } from '../core/util.js'
@@ -27,7 +27,12 @@ interface Group {
   source: Flow['source']
   category?: string
   cents: number
-  subcategories: Map<string, number>
+}
+interface Slice extends Group {
+  /** Null where more was refunded than spent. */
+  share: number | null
+  moved: number | null
+  inside: { name: string; cents: number; share: number | null }[]
 }
 type Grain = 'month' | 'quad' | 'year'
 /** A category, or one subcategory of it. Its ink is its own for as long as it is
@@ -261,32 +266,23 @@ function Categories({ now, before }: { now: Flow[]; before: Flow[] }) {
   // Grouped by what was recorded, not by today's list of categories: an entry
   // whose category was renamed elsewhere still counts, and so do invoices and
   // contracts, which have none.
-  const total: number = sumBy(now, kind)
-  const were = byCategory(before, kind) as Map<string, Group>
-  const groups = ([...(byCategory(now, kind) as Map<string, Group>).values()])
-    .filter((group) => group.cents > 0)
-    .sort((a, b) => b.cents - a.cents)
-  const moved = (group: Group) => {
-    const ratio = change(group.cents, were.get(group.key)?.cents ?? 0)
-    return ratio === null ? null : signedPercent(ratio)
-  }
-  const items = groups.map((group): Ranked => {
-    const past = moved(group)
-    return {
-      id: group.key,
-      name: groupName(group),
-      cents: group.cents,
-      share: group.cents / total,
-      icon: group.source === 'transaction'
-        ? <Glyph icon={categories.find((one) => one.name === group.category)?.icon} income={income} />
-        : <Glyph name={group.source === 'invoice' ? 'receipt' : 'contract'} income />,
-      also: past ? t('stats.vsPreviousShort', { percent: past }) : undefined,
-      inside: [...group.subcategories]
-        .filter(([, cents]) => cents > 0)
-        .sort(([, a], [, b]) => b - a)
-        .map(([name, cents]) => ({ id: name, name, cents, share: cents / total })),
-    }
-  })
+  const groups = breakdown(now, before, kind) as Slice[]
+  const refunded = (cents: number) => (cents < 0 ? t('stats.moreRefunded') : undefined)
+  const items = groups.map((group): Ranked => ({
+    id: group.key,
+    name: groupName(group),
+    cents: group.cents,
+    share: group.share,
+    icon: group.source === 'transaction'
+      ? <Glyph icon={categories.find((one) => one.name === group.category)?.icon} income={income} />
+      : <Glyph name={group.source === 'invoice' ? 'receipt' : 'contract'} income />,
+    also: group.moved === null
+      ? refunded(group.cents)
+      : t('stats.vsPreviousShort', { percent: signedPercent(group.moved) }),
+    inside: group.inside.map((part) => ({ id: part.name, ...part, also: refunded(part.cents) })),
+  }))
+  const portion = (share: number | null) => (
+    share === null ? t('common.emptyValue') : formatPercent(share))
 
   return (
     <div className="two-up__side">
@@ -305,10 +301,10 @@ function Categories({ now, before }: { now: Flow[]; before: Flow[] }) {
         table={{
           head: [t('stats.col.category'), t('stats.col.amount'), t('stats.col.share'), t('stats.col.delta')],
           rows: groups.flatMap((group) => [
-            [groupName(group), formatMoney(group.cents), formatPercent(group.cents / total),
-              moved(group) ?? t('common.emptyValue')],
-            ...[...group.subcategories].map(([name, cents]) => [
-              `– ${name}`, formatMoney(cents), formatPercent(cents / total), '',
+            [groupName(group), formatMoney(group.cents), portion(group.share),
+              group.moved === null ? t('common.emptyValue') : signedPercent(group.moved)],
+            ...group.inside.map(({ name, cents, share }) => [
+              `– ${name}`, formatMoney(cents), portion(share), '',
             ]),
           ]),
         }}
@@ -353,6 +349,7 @@ function Trend({ flows, period, preset, replica }: {
   // The three most is spent on, until somebody chooses others. Settled the first
   // time there is anything, or the lines would change places with the period.
   const most = ([...(byCategory(spent, 'expense') as Map<string, Group>).values()])
+    .filter((group) => group.cents > 0)
     .sort((a, b) => b.cents - a.cents)
     .slice(0, 3)
     .map((group, ink): Followed => ({ category: group.category ?? '', ink }))

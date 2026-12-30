@@ -3,6 +3,7 @@ import { APP_VERSION, REPO_URL, SUPPORT_URL } from '../core/config.js'
 import { deviceId, getMeta } from '../core/db.js'
 import { exportBudget } from '../core/export.js'
 import { CURRENCIES, getCurrency, getLanguage, LANGUAGES, setCurrency, setLanguage, t } from '../core/i18n.js'
+import { sizeOf } from '../core/kinds.js'
 import { frequencyLabel, nextOccurrence } from '../core/recurring.js'
 import { syncNow } from '../core/sync.js'
 import { formatDate, formatMoney, todayIso } from '../core/util.js'
@@ -18,7 +19,7 @@ import { EntryEditor } from '../forms/EntryEditor'
 import { AttachCodeSheet } from '../forms/Pair'
 import { isExpiring } from '../forms/Recurrence'
 import { useForm } from '../forms/useForm'
-import { recurrenceTitle } from '../lib/labels'
+import { recurrenceTitle, recurrenceType } from '../lib/labels'
 import { useBudget, useCanEdit } from '../state/budget'
 import { useConnection } from '../state/connection'
 import { put, save, useReplica } from '../state/replica'
@@ -244,7 +245,7 @@ function Repetitions() {
                   sub={(
                     <span className="row__text">
                       {[
-                        t(`recordType.${rec.record_type}`),
+                        recurrenceType(rec),
                         frequencyLabel(rec.frequency),
                         !rec.active ? t('settings.recurrences.paused')
                           : next ? t('settings.recurrences.next', { date: formatDate(next) })
@@ -252,7 +253,7 @@ function Repetitions() {
                       ].join(' · ')}
                     </span>
                   )}
-                  right={<span className="amount">{formatMoney(rec.template.amount_cents)}</span>}
+                  right={<span className="amount">{formatMoney(sizeOf(rec.template))}</span>}
                   onOpen={() => setOpen(rec)}
                 />
               </li>

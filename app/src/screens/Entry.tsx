@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { parseAmount, pressKey } from '../core/formula.js'
 import { currencySymbol, decimalSeparator, getCurrency, getLocale, t } from '../core/i18n.js'
+import { sizeOf } from '../core/kinds.js'
 import { frequencyLabel, lastOccurrence } from '../core/recurring.js'
 import { expiringRecurrences, snoozeRenewal } from '../core/renewals.js'
 import { formatDate, formatMoney } from '../core/util.js'
@@ -39,11 +40,12 @@ export function EntryScreen() {
 
 /* --- the slip ------------------------------------------------------------- */
 
-const KINDS = ['expense', 'income', 'invoice', 'contract', 'investment'] as const
+const KINDS = ['expense', 'income', 'refund', 'invoice', 'contract', 'investment'] as const
 type Kind = (typeof KINDS)[number]
 const KIND: Record<Kind, { label: string; icon: IconName }> = {
   expense: { label: 'add.expense', icon: 'arrow-up' },
   income: { label: 'add.income', icon: 'arrow-down' },
+  refund: { label: 'add.refund', icon: 'refund' },
   invoice: { label: 'recordType.invoice', icon: 'receipt' },
   contract: { label: 'recordType.contract', icon: 'contract' },
   investment: { label: 'recordType.investment', icon: 'chart' },
@@ -101,6 +103,7 @@ function Composer() {
         <Segmented
           label={t('add.kind')}
           wrap
+          className="slip__kinds"
           options={KINDS.map((value) => ({
             value, label: t(KIND[value].label), icon: KIND[value].icon,
           }))}
@@ -169,8 +172,8 @@ function Details({ kind, form }: {
   if (kind === 'invoice') return <InvoiceForm {...form} />
   if (kind === 'contract') return <ContractForm {...form} />
   if (kind === 'investment') return <OperationForm {...form} />
-  // One form for both, so that changing your mind about which keeps the rest.
-  return <TransactionForm {...form} direction={kind} />
+  // One form for the three, so that changing your mind about which keeps the rest.
+  return <TransactionForm {...form} kind={kind} />
 }
 
 const parts = new Intl.NumberFormat(getLocale(), {
@@ -312,7 +315,7 @@ function Renewals() {
                 {' · '}
                 {[
                   frequencyLabel(rec.frequency),
-                  formatMoney(rec.template.amount_cents),
+                  formatMoney(sizeOf(rec.template)),
                   last
                     ? t('recurrence.notice.lastOn', { date: formatDate(last) })
                     : t('recurrence.notice.noneLeft'),

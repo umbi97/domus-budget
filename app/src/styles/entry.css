@@ -77,6 +77,18 @@
   background: var(--panel-raised);
 }
 
+/* Six kinds, three by two. Each starting from the width of its word, a wide slip
+   would leave the last one alone on a row. A word with no room in a third, on a
+   very narrow screen or in very large type, still takes what it needs. */
+.slip__kinds {
+  flex: 1;
+}
+
+.slip__kinds > .segmented__item {
+  flex: 1 0 30%;
+  padding: 0 var(--s-1);
+}
+
 /* The value area: a committed field of process ink under a security tint. */
 .slip__value {
   position: relative;
