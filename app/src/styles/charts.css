@@ -351,6 +351,103 @@ button.ranked__row[aria-expanded='true'] > svg {
   font-variant-numeric: tabular-nums;
 }
 
+/* --- targets --------------------------------------------------------------
+   The same bars, but each has a length of its own: the target, or what was
+   spent once that is more. Then the target is where the bar is cut.
+   -------------------------------------------------------------------------- */
+
+.month {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--s-1) var(--s-4) var(--s-1) var(--s-1);
+  border-bottom: var(--hair) solid var(--rule-2);
+}
+
+/* After both arrows: they stay under the finger from May to September. */
+.month__name {
+  display: inline-block;
+  margin-left: var(--s-1);
+  font-weight: 600;
+}
+
+.month__name::first-letter {
+  text-transform: uppercase;
+}
+
+.month__left {
+  margin-left: auto;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+
+.targets {
+  overflow: hidden;
+}
+
+.targets .ranked__top {
+  flex-wrap: wrap;
+  gap: 0 var(--s-3);
+}
+
+/* Two amounts: with large text they take a line each. */
+.targets .ranked__value {
+  white-space: normal;
+}
+
+.targets .ranked__track[data-over] {
+  display: flex;
+  gap: 3px;
+}
+
+/* Gives way, so that a little over the target can be seen too. */
+.ranked__track[data-over] > .ranked__fill {
+  flex: 0 1 auto;
+  border-radius: 0;
+}
+
+.targets__over {
+  flex: 1 0 6px;
+  background: var(--ink-2);
+  border-radius: 0 var(--r-data-end) var(--r-data-end) 0;
+}
+
+.targets__left[data-over] {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.targets__none {
+  padding: var(--s-4);
+}
+
+.targets__invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  padding: var(--s-4);
+}
+
+@media (min-width: 60rem) {
+  .targets {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .targets > li[data-all] {
+    grid-column: 1 / -1;
+  }
+
+  /* Every row has its rule, and that of the last ones is under the edge: with an
+     odd number of them, the one above the space would be missing. */
+  .targets > li {
+    margin-bottom: -1px;
+    border-bottom: var(--hair) solid var(--rule-2);
+  }
+}
+
 /* --- table view ----------------------------------------------------------- */
 
 .data-table {

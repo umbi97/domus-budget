@@ -266,7 +266,7 @@ Every interactive component ships default, hover, focus-visible, active, disable
 - **Segmented control** — the record-type and period switcher. Wraps rather than clipping when the option set is too wide for the viewport; a silently-clipped tab strip reads as broken.
 - **Statement band** — the summary form that replaces the dashboard's tile row: one ruled band with hairline dividers and a 2px cyan cap rule. Stacked label-over-figure below 48rem, shared-baseline row above it.
 - **Ledger row** — a stub column (glyph or invoice number) and the record, separated by a vertical perforation. Carries subject, reference code, category, member marks, sync stamp, amount.
-- **Ranked bar** — magnitude in a single hue with share, count and a neutral period delta. There is no donut in this system.
+- **Ranked bar** — magnitude in a single hue with share, count and a neutral period delta. There is no donut in this system. A monthly target is the same bar, as long as the target; once more was spent it is as long as that, cut where the target was, and the rest of it is ink. Going over is said in words, not in red: what to do about it, if anything, is the household's to say.
 - **Stamp / Status lamp** — the state vocabulary; both always pair colour with a word.
 - **Empty state** — draws the *structure* of what will fill it as dashed rules and outlines. It never uses shimmer skeletons, which mean "loading", not "empty".
 

@@ -412,6 +412,56 @@
   text-align: right;
 }
 
+/* --- targets: one line for each category ---------------------------------- */
+
+.goals {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.goals + .goals {
+  padding-top: var(--s-4);
+  border-top: var(--hair) solid var(--rule);
+}
+
+.goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-1) var(--s-3);
+}
+
+.goal__what {
+  display: flex;
+  flex: 1 1 9rem;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.goal__name {
+  min-width: 0;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.goal__usual {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal .input::placeholder {
+  font-weight: 400;
+}
+
+.goal > .field-error {
+  flex-basis: 100%;
+}
+
 /* --- category picker ------------------------------------------------------ */
 
 .cat-grid {

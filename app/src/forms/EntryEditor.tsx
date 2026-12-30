@@ -19,7 +19,7 @@ const EDITABLE = [
 type EditableTable = (typeof EDITABLE)[number]
 export type EditableEntry = Extract<Entry, { table: EditableTable }>
 
-/** The others are lines in Settings, corrected there. */
+/** The others are lines in Settings, or targets in Statistics, corrected there. */
 export const isEditable = (entry: Entry): entry is EditableEntry => (
   (EDITABLE as readonly string[]).includes(entry.table))
 

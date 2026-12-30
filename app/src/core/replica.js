@@ -16,11 +16,11 @@ const bySeniority = (a, b) => (a.created_at || '').localeCompare(b.created_at ||
 export async function readReplica() {
   const [
     categories, users, transactions, invoices, contracts, recurrences, assets,
-    investment_transactions, valuations,
+    investment_transactions, valuations, targets,
   ] = await Promise.all([
     getCategoryRows(),
     ...['users', 'transactions', 'invoices', 'contracts', 'recurrences', 'assets',
-      'investment_transactions', 'valuations'].map(getLive),
+      'investment_transactions', 'valuations', 'targets'].map(getLive),
   ]);
   // By the categories as they are now: one may have been renamed on this device
   // since the server last sent these.
@@ -36,6 +36,7 @@ export async function readReplica() {
     assets: assets.sort((a, b) => a.sort_order - b.sort_order || bySeniority(a, b)),
     investment_transactions,
     valuations,
+    targets,
   };
 }
 

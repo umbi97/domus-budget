@@ -19,7 +19,7 @@ in famiglia, con quote per persona. Disponibile in italiano e in inglese.
 <p align="center">
   <img src="{{ '/screenshots/add.png' | relative_url }}" alt="Registrare una spesa di casa offline in DOMUS" width="230">
   <img src="{{ '/screenshots/movements.png' | relative_url }}" alt="I movimenti — entrate e uscite, giorno per giorno, con i totali" width="230">
-  <img src="{{ '/screenshots/stats.png' | relative_url }}" alt="Entrate e uscite della famiglia, per mese e per persona" width="230">
+  <img src="{{ '/screenshots/stats.png' | relative_url }}" alt="Obiettivi del mese, ed entrate e uscite della famiglia per mese" width="230">
 </p>
 
 [Installalo]({{ '/it/install/' | relative_url }}) ·
@@ -63,7 +63,8 @@ dispositivi collegati. I dati finanziari non ci passano mai.
 
 È il motivo per cui esiste. Una spesa può essere di più persone: l'importo si
 divide in parti uguali, per importi o in percentuale, e le statistiche per
-persona usano quelle parti. Le categorie sono condivise da tutti.
+persona usano quelle parti. Le categorie sono condivise da tutti. Gli obiettivi di
+spesa del mese possono essere della famiglia o di una persona.
 
 Un server può anche ospitare bilanci **separati** — quello di casa, quello dei
 genitori — ognuno con i suoi codici. Un codice dà il permesso di modificare

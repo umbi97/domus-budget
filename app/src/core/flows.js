@@ -31,7 +31,7 @@ export function buildFlows(transactions, invoices, contracts, userId = '') {
     }
     flows.push({
       date: row.date, cents, kind: row.direction, source: 'transaction',
-      category: row.category, subcategory: row.subcategory,
+      category_id: row.category_id, category: row.category, subcategory: row.subcategory,
     });
   }
   for (const row of invoices) {

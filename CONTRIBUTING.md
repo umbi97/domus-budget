@@ -184,8 +184,8 @@ its first sync, in one transaction, and by `manage.py upgrade` and `restore`.
 
 Test it with a file that has entries in it, from the version before: see
 `tests/python/test_db.py`. Then think of the phones, which are updated days after
-the server. A row they cannot store must not be sent to them, as `NEW_IN_1_0` does
-in `server/sync.py`.
+the server. Apps from 1.0 on let a kind of row they do not know go by. Older ones stop at it,
+so a new table also goes in `UNKNOWN_BEFORE_1_0`, in `server/sync.py`.
 
 On the device, `app/src/core/db.js` has a version of its own, `DB_VERSION`. A device
 that gains a table there has to ask the server for everything once more, which
