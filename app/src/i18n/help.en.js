@@ -40,7 +40,7 @@ export default [
         'Open Entry and choose what it is: an expense, an income, a refund, an invoice, a contract or an investment.',
         'Enter the amount, with the keys on the screen or from the keyboard, and press Next.',
         'Choose a category and a subcategory. If you recorded the same subject and description before, the category used then is already chosen.',
-        'Choose who it concerns. With more than one person the amount is split into equal parts.',
+        'Choose who it concerns. With more than one person the amount is split, in equal parts unless you say otherwise.',
         'Check the date: it is today unless you change it, and Yesterday is one tap away.',
         'Save.',
       ] },
@@ -63,6 +63,14 @@ export default [
       ] },
       { type: 'h3', text: 'Splitting between people' },
       { type: 'p', text: 'Select more than one person and the amount is divided into equal parts. Odd cents go to the first people in the list, so the parts always add up to exactly the total — never a cent more or less.' },
+      { type: 'p', text: 'When the parts are not equal, choose Amounts or Percentages below the names. Each person has a field with their part in it.' },
+      { type: 'ul', items: [
+        'Change only the parts you know. The others share what is left: between two people, one is enough.',
+        'To give somebody what is left again, clear their field.',
+        'If the parts do not make the total, the form says how much is missing or too much, and does not save until they do.',
+        'Somebody who pays nothing should not be among the people chosen.',
+      ] },
+      { type: 'p', text: 'If you change the amount later, the parts keep their proportions, unless you change them too. A repetition works the same way: every occurrence is split in the proportions it started with.' },
     ],
   },
   {

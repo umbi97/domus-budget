@@ -1,6 +1,8 @@
 /* The rows as the device stores them. Amounts are whole cents, quantities are
    millionths of a unit, unit prices are millionths of a cent: never a float. */
 
+import type { Part } from '../core/split.js'
+
 export interface Row {
   id: string
   created_at: string
@@ -94,6 +96,8 @@ export interface Recurrence extends Row {
     subcategory_id?: string
     subcategory?: string
     user_ids?: string[]
+    /** Instead of user_ids, when their parts are not equal. */
+    split?: Part[]
     user_id?: string
     invoice_type?: InvoiceType
     contractor?: string

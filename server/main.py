@@ -119,8 +119,7 @@ class SyncRequest(BaseModel):
     # Which copy of the data last_seq is about; empty from a device that has
     # never been told, absent from an app too old to know. See db.generation.
     generation: str | None = Field(default=None, max_length=64)
-    # How the rows below are written; 1 from an app that does not say. See
-    # sync.FORMAT.
+    # What the app knows, 1 when it does not say. See sync.KNOWS_IDS and after.
     format: int = Field(default=1, ge=1)
     changes: list = Field(default_factory=list)
 
