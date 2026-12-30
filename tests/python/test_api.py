@@ -181,6 +181,39 @@ def test_ids_go_only_to_an_app_that_says_it_knows_them(client):
     assert all("parts" in row for row in categories(format=3))
 
 
+def _download(client, token, **headers):
+    return client.post(
+        "/api/sync", json={"device_id": "phone", "last_seq": 0, "changes": []},
+        headers={"Authorization": f"Bearer {token}", **headers})
+
+
+def test_a_long_reply_travels_compressed_and_says_the_same(client):
+    token = _pair(client, "home", "editor")
+    small = _download(client, token)
+    plain = _download(client, token, **{"Accept-Encoding": "identity"})
+    assert small.headers["content-encoding"] == "gzip"
+    assert int(small.headers["content-length"]) < len(plain.content) / 2
+    assert "content-encoding" not in plain.headers
+    assert small.json() == plain.json()
+    assert small.json()["changes"]
+
+
+def test_what_every_reply_carries_is_still_there_when_compressed(client):
+    """The headers are added around the compression, so they could get lost."""
+    reply = _download(client, _pair(client, "home", "editor"),
+                      Origin="http://another.server")
+    assert reply.headers["access-control-allow-origin"] == "*"
+    assert reply.headers["content-security-policy"] == main.CSP
+    assert reply.headers["cache-control"] == "no-cache"
+
+
+def test_a_file_that_has_not_changed_is_not_sent_again(client):
+    first = client.get("/index.html")
+    again = client.get("/index.html",
+                       headers={"If-None-Match": first.headers["etag"]})
+    assert (again.status_code, again.content) == (304, b"")
+
+
 def test_repeated_wrong_codes_are_rate_limited(client):
     registry.create_budget("home", "Home")
     registry.add_code("home", "phone", "editor")

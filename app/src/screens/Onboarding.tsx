@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { t } from '../core/i18n.js'
 import { APP_NAME } from '../core/config.js'
 import { Icon, type IconName } from '../components/Icon'
@@ -13,6 +13,56 @@ const POINTS: [IconName, string][] = [['offline', 'offline'], ['people', 'shared
 export function Onboarding() {
   const [started, setStarted] = useState(false)
   return (
+    <Alone>
+      {started ? (
+        <>
+          <h1 className="onboard__title">{t('budgets.onboardingTitle')}</h1>
+          <p className="prose quiet">{t('budgets.onboardingIntro')}</p>
+          <PairForm connect={connectNew} />
+          <button type="button" className="back" onClick={() => setStarted(false)}>
+            <Icon name="chevron-left" size={14} />
+            {t('welcome.back')}
+          </button>
+        </>
+      ) : (
+        <>
+          <h1 className="onboard__title">{t('welcome.title')}</h1>
+          <p className="prose quiet">{t('welcome.body')}</p>
+          <ul className="onboard__points">
+            {POINTS.map(([icon, point]) => (
+              <li key={point}>
+                <Glyph name={icon} />
+                <span>
+                  <span className="onboard__point">{t(`welcome.${point}.title`)}</span>
+                  <span className="field-hint">{t(`welcome.${point}.body`)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Button variant="primary" size="lg" block onClick={() => setStarted(true)}>
+            {t('welcome.start')}
+          </Button>
+        </>
+      )}
+    </Alone>
+  )
+}
+
+/** Another tab still has the version from before an update, and holds on to the
+    database this one needs to change. Once it is gone this page goes on, so
+    there is nothing to press. */
+export function OpenElsewhere() {
+  return (
+    <Alone>
+      <h1 className="onboard__title">{t('app.elsewhere.title')}</h1>
+      <p className="prose" role="status">{t('app.elsewhere.body')}</p>
+    </Alone>
+  )
+}
+
+/** The one slip on screen while there is no budget to show. */
+function Alone({ children }: { children: ReactNode }) {
+  return (
     <main className="onboard">
       <div className="onboard__slip">
         <header className="onboard__head">
@@ -23,38 +73,7 @@ export function Onboarding() {
           </span>
         </header>
         <div className="slip__perf" />
-        <div className="onboard__body">
-          {started ? (
-            <>
-              <h1 className="onboard__title">{t('budgets.onboardingTitle')}</h1>
-              <p className="prose quiet">{t('budgets.onboardingIntro')}</p>
-              <PairForm connect={connectNew} />
-              <button type="button" className="back" onClick={() => setStarted(false)}>
-                <Icon name="chevron-left" size={14} />
-                {t('welcome.back')}
-              </button>
-            </>
-          ) : (
-            <>
-              <h1 className="onboard__title">{t('welcome.title')}</h1>
-              <p className="prose quiet">{t('welcome.body')}</p>
-              <ul className="onboard__points">
-                {POINTS.map(([icon, point]) => (
-                  <li key={point}>
-                    <Glyph name={icon} />
-                    <span>
-                      <span className="onboard__point">{t(`welcome.${point}.title`)}</span>
-                      <span className="field-hint">{t(`welcome.${point}.body`)}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <Button variant="primary" size="lg" block onClick={() => setStarted(true)}>
-                {t('welcome.start')}
-              </Button>
-            </>
-          )}
-        </div>
+        <div className="onboard__body">{children}</div>
       </div>
     </main>
   )

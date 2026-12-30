@@ -186,7 +186,9 @@ in `server/sync.py`.
 
 On the device, `app/src/core/db.js` has a version of its own, `DB_VERSION`. A device
 that gains a table there has to ask the server for everything once more, which
-`forgetGenerations` sees to.
+`forgetGenerations` sees to. Raise it only when there is no other way: an earlier
+app cannot open the database any more, so a household that goes back to one finds
+it blank, and that has to be in the changelog.
 
 ## Releasing
 
