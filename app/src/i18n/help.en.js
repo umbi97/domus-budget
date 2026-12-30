@@ -145,6 +145,7 @@ export default [
       { type: 'note', text: 'The file is read on your device and is not sent anywhere. Only the entries you import go to your own server.' },
       { type: 'h3', text: 'To a spreadsheet' },
       { type: 'p', text: 'Export, next to Import, saves the entries listed at that moment, with the filters in force, as an Excel or a CSV file. Money out is below zero, so the column adds up to the balance, and each person\'s part has a column of its own.' },
+      { type: 'p', text: 'On an iPhone with DOMUS on the Home Screen, a window asks what to do with the file: Save to Files keeps it on the phone, and the others send it to somebody or to another app.' },
     ],
   },
   {

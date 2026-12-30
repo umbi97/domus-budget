@@ -240,6 +240,8 @@
   letter-spacing: 0.01em;
   position: relative;
   transition: color var(--dur-1) var(--ease);
+  /* A screen of this app, not a page to look at beforehand or to pass on. */
+  -webkit-touch-callout: none;
 }
 
 .tabs__item[aria-current='page'] {

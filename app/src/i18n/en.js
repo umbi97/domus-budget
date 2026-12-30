@@ -388,7 +388,7 @@ export default {
   },
   'export.xlsx': 'Excel (.xlsx)',
   'export.csv': 'CSV',
-  'export.saved': { one: '{count} entry saved in {file}', other: '{count} entries saved in {file}' },
+  'export.ready': { one: '{file} is ready, with {count} entry', other: '{file} is ready, with {count} entries' },
   'export.file.transaction': 'ledger',
   'export.file.invoice': 'invoices',
   'export.file.contract': 'contracts',

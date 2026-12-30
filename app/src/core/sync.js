@@ -177,6 +177,12 @@ export const requestSync = debounce(syncNow, 800);
 export function startSyncLoop() {
   window.addEventListener('online', syncNow);
   window.addEventListener('offline', () => emitState('offline'));
+  // A phone stops the ticks below while the app is out of sight, and whoever
+  // opens it again is looking at the figures now. A request cut off by leaving
+  // may still be waiting to fail: this one goes after it.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) Promise.resolve(inFlight).then(syncNow);
+  });
   loopTimer = setInterval(() => {
     // A tick has nothing new to send: no reason to queue behind a slow sync.
     if (!inFlight) syncNow();

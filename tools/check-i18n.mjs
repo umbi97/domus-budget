@@ -89,6 +89,7 @@ const NOT_TEXT = new Set([
   'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Delete',
   'End', 'Enter', 'Escape', 'Home', 'Alt', 'Digit',
   'Authorization', 'Bearer', 'Content-Type', 'Retry-After', 'VersionError',
+  'AbortError', 'InvalidStateError',
   'IntersectionObserver', 'Relationship', 'Target', 'English', 'Italiano',
 ]);
 

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const {
   buildFlows, flowsBetween, sumBy, byCategory, breakdown, chartWindow, bucketize,
 } = await import('../../app/src/core/flows.js');
-const { axisTicks } = await import('../../app/src/core/axis.js');
+const { axisTicks, nameEvery } = await import('../../app/src/core/axis.js');
 
 const TODAY = '2026-12-29';
 const LAST_30_DAYS = { from: '2026-11-30', to: TODAY };
@@ -257,4 +257,34 @@ test('every value has a place on the axis, whatever the size', () => {
     assert.ok(ticks.includes(0), `${values}: ${ticks}`);
   }
   assert.deepEqual(axisTicks([0, 0]), [0, 1]);
+});
+
+// --- the names under it -----------------------------------------------------
+
+test('no two names under a chart touch, the shortened ends included', () => {
+  // As charts.tsx lays them out under a line: the first and the last name stay
+  // inside the drawing, the others stand in the middle of their point.
+  const laidOut = (count, plot, wide) => Array.from({ length: count }, (_, i) => {
+    const at = (i / (count - 1)) * plot;
+    const from = i === 0 ? at : i === count - 1 ? at - wide : at - wide / 2;
+    return { from, to: from + wide };
+  });
+  for (let count = 2; count <= 40; count += 1) {
+    for (let plot = 200; plot <= 900; plot += 7) {
+      const names = laidOut(count, plot, 66);   // "Jan–Apr 26"
+      const step = nameEvery(names, 12);
+      const shown = names.filter((_, i) => (count - 1 - i) % step === 0);
+      assert.ok(shown.length >= 2 || plot < 2 * 66 + 12 || step === count,
+        `${count} names in ${plot}`);
+      for (let i = 1; i < shown.length; i += 1) {
+        assert.ok(shown[i].from - shown[i - 1].to >= 12, `${count} names in ${plot}`);
+      }
+      assert.equal(shown.at(-1), names.at(-1));
+    }
+  }
+  // Seven thirds of a year on a phone: every other name used to be written, and
+  // the last one over its neighbour.
+  assert.equal(nameEvery(laidOut(7, 270, 66), 12), 3);
+  assert.equal(nameEvery([], 12), 1);
+  assert.equal(nameEvery([{ from: 0, to: 66 }], 12), 1);
 });

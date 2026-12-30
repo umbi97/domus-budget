@@ -293,14 +293,17 @@ button.ranked__row[aria-expanded='true'] > svg {
   min-width: 0;
 }
 
+/* With large type the amount goes under the name, not in its place. */
 .ranked__top {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--s-3);
+  gap: 0 var(--s-3);
 }
 
 .ranked__name {
+  flex: 1 1 6rem;
   min-width: 0;
   font-weight: 550;
   overflow-wrap: anywhere;
