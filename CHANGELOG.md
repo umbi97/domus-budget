@@ -7,7 +7,7 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
-## 1.3.0 (not released yet)
+## 1.3.0 (2026-12-30)
 
 Syncing no longer slows down as the years add up.
 
