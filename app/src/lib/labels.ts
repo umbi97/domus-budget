@@ -79,5 +79,8 @@ export const signed = (cents: number) => (
   cents > 0 ? `+${formatMoney(cents)}` : cents < 0 ? `−${formatMoney(-cents)}` : formatMoney(0))
 
 /** A movement: the sign says which way, so that no colour has to. */
-export const signedPercent = (ratio: number) => (
-  `${ratio > 0 ? '+' : ratio < 0 ? '−' : ''}${formatPercent(Math.abs(ratio))}`)
+export const signedPercent = (ratio: number) => {
+  // As it will be written, to a tenth: what reads as 0% has no direction.
+  const tenths = Math.round(ratio * 1000)
+  return `${tenths > 0 ? '+' : tenths < 0 ? '−' : ''}${formatPercent(Math.abs(ratio))}`
+}

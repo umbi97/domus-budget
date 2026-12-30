@@ -5,13 +5,14 @@ import { allocationByClass, buildPositions, portfolioTotals } from '../core/port
 import { DISABLED, fetchQuotes, QuotesError } from '../core/quotes.js'
 import { formatQuantity, formatUnitPrice } from '../core/units.js'
 import { formatMoney, formatPercent } from '../core/util.js'
+import { yearlyReturn } from '../core/yearly.js'
 import { ChartPanel, RankedBars } from '../components/charts'
 import { RowLine } from '../components/RowLine'
 import { Button, Dialog, EmptyState, Glyph, MemberStack, Panel, ReadOnlyNote, Stamp } from '../components/ui'
 import { AssetSheet } from '../forms/Asset'
 import { PeopleField } from '../forms/fields'
 import { OperationForm } from '../forms/Operation'
-import { assetClassLabel, signed } from '../lib/labels'
+import { assetClassLabel, signed, signedPercent } from '../lib/labels'
 import { useCanEdit } from '../state/budget'
 import { useReplica } from '../state/replica'
 import { toast } from '../state/toast'
@@ -44,6 +45,10 @@ export function InvestScreen() {
   // Every position, whatever the list is showing: what a closed fund earned was
   // earned, and a total must not change because something was hidden.
   const totals = useMemo(() => portfolioTotals(positions), [positions])
+  const yearly = useMemo(() => ({
+    all: yearlyReturn(positions, valuations).rate,
+    of: new Map(positions.map((one) => [one.asset.id, yearlyReturn([one], valuations).rate])),
+  }), [positions, valuations])
   const allocation = useMemo(() => allocationByClass(positions) as {
     assetClass: AssetClass; valueCents: number; share: number; count: number
   }[], [positions])
@@ -129,10 +134,13 @@ export function InvestScreen() {
           label={t('investments.gain')}
           value={signed(totals.totalReturnCents)}
           green={totals.totalReturnCents > 0}
-          // With the amount it is a percentage of, or nobody could check it.
-          note={totals.returnRatio === null ? undefined : t('investments.gainRatio', {
-            percent: formatPercent(totals.returnRatio), amount: formatMoney(totals.peakContributedCents),
-          })}
+          notes={[
+            // With the amount it is a percentage of, or nobody could check it.
+            totals.returnRatio === null ? null : t('investments.gainRatio', {
+              percent: formatPercent(totals.returnRatio), amount: formatMoney(totals.peakContributedCents),
+            }),
+            aYear(yearly.all),
+          ]}
         />
         <Cell label={t('investments.income')} value={formatMoney(totals.incomeCents)} green={totals.incomeCents > 0} />
       </div>
@@ -155,7 +163,11 @@ export function InvestScreen() {
             <ul>
               {shown.map((position) => (
                 <li key={position.asset.id}>
-                  <PositionRow position={position} onOpen={() => setOpen(position.asset.id)} />
+                  <PositionRow
+                    position={position}
+                    yearly={yearly.of.get(position.asset.id) ?? null}
+                    onOpen={() => setOpen(position.asset.id)}
+                  />
                 </li>
               ))}
             </ul>
@@ -209,24 +221,31 @@ export function InvestScreen() {
   )
 }
 
-function Cell({ label, value, green, note }: {
+const aYear = (rate: number | null) => (
+  rate === null ? null : t('investments.aYear', { percent: signedPercent(rate) }))
+
+function Cell({ label, value, green, notes = [] }: {
   label: string
   value: string
   green?: boolean
-  note?: string
+  notes?: (string | null)[]
 }) {
   return (
     <div className="total-cell">
       <span className="legend">{label}</span>
       <span className="total-cell__fig">
         <span className="total-cell__value" data-income={green || undefined}>{value}</span>
-        {note ? <span className="total-cell__note">{note}</span> : null}
+        {notes.map((note) => (note ? <span key={note} className="total-cell__note">{note}</span> : null))}
       </span>
     </div>
   )
 }
 
-function PositionRow({ position, onOpen }: { position: Position; onOpen: () => void }) {
+function PositionRow({ position, yearly, onOpen }: {
+  position: Position
+  yearly: number | null
+  onOpen: () => void
+}) {
   const { asset } = position
   // The gain there is in the summary, so that the list adds up to it. Without a
   // price there is none to speak of, unless a sale or a dividend brought one.
@@ -266,6 +285,7 @@ function PositionRow({ position, onOpen }: { position: Position; onOpen: () => v
               {signed(position.totalReturnCents)}
             </span>
           ) : null}
+          {yearly === null ? null : <span className="row__gain">{aYear(yearly)}</span>}
         </>
       )}
       onOpen={onOpen}

@@ -203,6 +203,8 @@ export default [
         'Invested: what the holdings you still have cost you, commissions included.',
         'Gain/loss: the whole result — the difference between value and cost, plus what you made on what you sold, plus dividends, interest and rent, less fees. It is the same figure everywhere, closed assets included.',
         'The percentage under it compares that result with the most you had paid in at any one time. Selling part of a fund, or moving the money to another one, does not change what it is measured against.',
+        'The yearly return says how fast instead of how much: it is the interest rate of a savings account that, with the same money going in and out on the same days, would have ended at the same value. So it can be compared with what a bank or a fund offers, which is usually quoted before tax. It is measured up to the last price of each holding, so an old price does not lower it, and holdings never valued are left out.',
+        'It appears once the money has been in for a year, and for at least half a year on average. Before that a few good weeks would turn into an enormous figure.',
         'The chart shows value against the money paid in. The gap between the two lines is the gain, apart from dividends, rent and fees, which never pass through the value; the table includes them.',
       ] },
       { type: 'note', text: 'The cost of a holding is the average of what you paid for it. When you sell part of a position, the cost that leaves is that average — not the price of the oldest units. It is the honest figure for keeping track at home; a tax return may want the other one.' },

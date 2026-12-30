@@ -4,8 +4,9 @@ import './setup.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { splitEqually, addDays, addMonths, daysInMonth } =
-  await import('../../app/src/core/util.js');
+const {
+  splitEqually, addDays, addMonths, daysBetween, daysInMonth, formatMoney, formatPercent,
+} = await import('../../app/src/core/util.js');
 
 const sum = (shares) => shares.reduce((a, s) => a + s.share_cents, 0);
 
@@ -63,4 +64,20 @@ test('February knows about leap years', () => {
   assert.equal(daysInMonth(2024, 2), 29);
   assert.equal(daysInMonth(2000, 2), 29); // divisible by 400
   assert.equal(daysInMonth(1900, 2), 28); // divisible by 100 but not 400
+});
+
+test('days are counted across the changes of the clock', () => {
+  assert.equal(daysBetween('2026-01-01', '2026-01-01'), 0);
+  assert.equal(daysBetween('2025-01-01', '2026-01-01'), 365);
+  assert.equal(daysBetween('2024-01-01', '2025-01-01'), 366);
+  // Spring and autumn, when a day has 23 hours or 25.
+  assert.equal(daysBetween('2026-03-28', '2026-03-30'), 2);
+  assert.equal(daysBetween('2026-10-24', '2026-10-26'), 2);
+  assert.equal(daysBetween('2026-01-02', '2026-01-01'), -1);
+});
+
+test('a percentage below zero has the minus sign amounts have', () => {
+  assert.equal(formatPercent(-0.125), `−${formatPercent(0.125)}`);
+  assert.ok(formatMoney(-100).includes('−'));
+  assert.equal(formatPercent(NaN), formatPercent(0));
 });
