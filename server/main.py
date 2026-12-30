@@ -14,6 +14,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -38,6 +39,13 @@ APP_NAME = "DOMUS"
 app = FastAPI(title=APP_NAME, docs_url=None, redoc_url=None)
 
 registry.init_registry()
+
+# A budget of many years is several megabytes the first time a phone asks for it,
+# and about one compressed: the difference counts away from the home Wi-Fi. The
+# scripts of the app shrink to a third. A short reply, like that of nearly every
+# sync, is sent as it is. Level 6 takes a third of the time of 9, the default, and
+# comes out a few per cent larger.
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
 
 # The PWA is installed from one server but may be paired with budgets on
 # others, so those requests are cross-origin. Allowing any origin is safe
