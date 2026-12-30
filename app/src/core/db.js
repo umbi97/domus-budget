@@ -345,6 +345,44 @@ export async function putGenerated(table, row) {
   return true;
 }
 
+// Adds many rows at once: all of them, or none if there is no room left. One that
+// got here some other way in the meantime, from another device, stays as it is;
+// one that was deleted comes back, later than the deletion.
+// Returns the ids of those added.
+export async function addRows(table, rows) {
+  const { db, key } = await writableContext();
+  const tx = db.transaction(table, 'readwrite');
+  const s = tx.objectStore(table);
+  const before = await Promise.all(rows.map((row) => requestToPromise(s.get(row.id))));
+  const added = rows.filter((row, i) => {
+    if (before[i] && !before[i].deleted) return false;
+    s.put({
+      ...row, updated_at: stampAfter(before[i]?.updated_at), budget_id: key, _pending: 1,
+    });
+    return true;
+  });
+  await finished(tx);
+  return added.map((row) => row.id);
+}
+
+// Deletes those that are still there, in one go as well. Returns how many.
+export async function deleteRows(table, ids, device_id) {
+  const { db, key } = await writableContext();
+  const tx = db.transaction(table, 'readwrite');
+  const s = tx.objectStore(table);
+  const before = await Promise.all(ids.map((id) => requestToPromise(s.get(id))));
+  const live = before.filter((row) => row && row.budget_id === key && !row.deleted);
+  for (const row of live) {
+    const gone = {
+      ...row, deleted: 1, device_id, updated_at: stampAfter(row.updated_at), _pending: 1,
+    };
+    delete gone._conflict;
+    s.put(gone);
+  }
+  await finished(tx);
+  return live.length;
+}
+
 // How many rows are written in one transaction. One for each row makes a first
 // download take seconds; one for all of them would keep a form that is being
 // saved waiting until the last.

@@ -342,12 +342,33 @@
   letter-spacing: -0.02em;
 }
 
+/* Where a new page starts, for the keyboard. Not something to press. */
+.page-title:focus {
+  outline: none;
+}
+
 .page-head {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--s-3);
+}
+
+/* The name of the page, and what can be done with all of it. */
+.page-head__title {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+}
+
+@media (min-width: 48rem) {
+  .page-head__title {
+    justify-content: flex-start;
+  }
 }
 
 /* Wide data must scroll inside its own container, never the page body. */

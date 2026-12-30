@@ -83,17 +83,18 @@ for (const [lang, ids] of Object.entries(helpIds)) {
 // Text in the code. Labels start with a capital letter followed by small ones,
 // in English and in Italian alike, and nearly nothing else in a string does:
 // class names, keys, selectors and SVG paths are all lower case. What does is
-// listed here: names the browser and HTTP define, fonts, and the languages, which
-// are each called what their own speakers call them.
+// listed here: names the browser, HTTP and Excel's files define, fonts, and the
+// languages, which are each called what their own speakers call them.
 const NOT_TEXT = new Set([
   'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Delete',
   'End', 'Enter', 'Escape', 'Home', 'Alt', 'Digit',
   'Authorization', 'Bearer', 'Content-Type', 'Retry-After', 'VersionError',
-  'IntersectionObserver', 'English', 'Italiano',
+  'IntersectionObserver', 'Relationship', 'Target', 'English', 'Italiano',
 ]);
 
 const looksLikeText = (literal) => literal
-  .replace(/<[^>]*>/g, ' ')              // markup around a value
+  .replace(/<[^>]*(>|$)/g, ' ')          // markup around a value
+  .replace(/[\w:]+="[^"]*("|$)/g, ' ')   // and where a value cuts it in two
   .split(/[\s,;:.()"'+]+/)
   .some((word) => /^\p{Lu}\p{Ll}{2,}/u.test(word) && !NOT_TEXT.has(word));
 

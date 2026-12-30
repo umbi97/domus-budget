@@ -128,6 +128,26 @@ export default [
     ],
   },
   {
+    id: 'bank-file',
+    title: 'From the bank, and to a spreadsheet',
+    blocks: [
+      { type: 'p', text: 'Most banks let you download your transactions as a CSV or Excel file. Import, at the top of Ledger, brings them in, so that you do not have to type them.' },
+      { type: 'steps', items: [
+        'Choose the file. Any bank and any card will do, as long as every line has a date and an amount.',
+        'Check which column is which: the lines below show how the file reads. This device remembers it for the next one.',
+        'Say whose the entries are, and give each name a category. A name you filed before has it already.',
+        'Look at what was left out, then import.',
+      ] },
+      { type: 'p', text: 'Open a name to change what it is called in the ledger, to divide it between other people, to make money that came back a refund, or to file one of its transactions apart from the rest.' },
+      { type: 'h3', text: 'Nothing twice' },
+      { type: 'p', text: 'You can choose the same file again, or another that covers some of the same days, on any device: what was imported before is recognised. A transaction with the same amount as an entry you typed, within five days of it, is left out as well. Tick it if it is another one.' },
+      { type: 'p', text: 'If something went wrong, take the file back: right after importing, or later with Import, where the last file is listed. The entries it brought are deleted, and nothing else is.' },
+      { type: 'note', text: 'The file is read on your device and is not sent anywhere. Only the entries you import go to your own server.' },
+      { type: 'h3', text: 'To a spreadsheet' },
+      { type: 'p', text: 'Export, next to Import, saves the entries listed at that moment, with the filters in force, as an Excel or a CSV file. Money out is below zero, so the column adds up to the balance, and each person\'s part has a column of its own.' },
+    ],
+  },
+  {
     id: 'statistics',
     title: 'Understanding the numbers',
     blocks: [
@@ -237,7 +257,7 @@ export default [
     blocks: [
       { type: 'p', text: 'The backup that matters is made on the machine hosting the budget, by whoever looks after it, with the command python manage.py backup. It writes one file, to be kept on another disk. The installation guide explains how to make one every week by itself.' },
       { type: 'p', text: 'When a backup is put back, open the app once on every device. Each one compares what it has with what came back, and sends what is missing: entries made after the backup are lost only if no device has them.' },
-      { type: 'p', text: 'From Settings, under Budget, you can also export the active budget as a JSON file, to use the numbers in something else. DOMUS cannot read that file back in.' },
+      { type: 'p', text: 'From Settings, under Budget, you can also export the active budget as a JSON file, to use the numbers in something else. DOMUS cannot read that file back in, and what Ledger exports holds the entries only: neither is a backup.' },
       { type: 'note', text: 'Nothing here ever leaves your household. There is no cloud, no account and no third party: the only machine your data reaches is the one you chose to run the server on.' },
     ],
   },

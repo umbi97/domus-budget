@@ -19,6 +19,7 @@ import { EntryEditor } from '../forms/EntryEditor'
 import { AttachCodeSheet } from '../forms/Pair'
 import { isExpiring } from '../forms/Recurrence'
 import { useForm } from '../forms/useForm'
+import { download } from '../lib/download'
 import { recurrenceTitle, recurrenceType } from '../lib/labels'
 import { useBudget, useCanEdit } from '../state/budget'
 import { useConnection } from '../state/connection'
@@ -376,7 +377,7 @@ function BudgetAndSync() {
       <Panel title={t('settings.backup.title')} bodyClassName="panel--pad stack">
         <p className="prose quiet">{t('settings.backup.body')}</p>
         <div className="acts">
-          <Button icon="download" onClick={download}>{t('settings.backup.export')}</Button>
+          <Button icon="download" onClick={exportAll}>{t('settings.backup.export')}</Button>
         </div>
       </Panel>
 
@@ -387,13 +388,9 @@ function BudgetAndSync() {
   )
 }
 
-async function download() {
-  const file = new Blob([JSON.stringify(await exportBudget(), null, 2)], { type: 'application/json' })
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(file)
-  link.download = `${t('settings.backup.filename')}-${todayIso()}.json`
-  link.click()
-  URL.revokeObjectURL(link.href)
+async function exportAll() {
+  download(`${t('settings.backup.filename')}-${todayIso()}.json`,
+    JSON.stringify(await exportBudget(), null, 2), 'application/json')
 }
 
 /* --- about ----------------------------------------------------------------
