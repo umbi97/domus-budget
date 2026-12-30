@@ -26,6 +26,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   block?: boolean
   loading?: boolean
   icon?: IconName
+  ref?: Ref<HTMLButtonElement>
 }
 
 export function Button({

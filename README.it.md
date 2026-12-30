@@ -58,6 +58,10 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
 - **Obiettivi del mese.** Di' quanto spendere in un mese, in tutto o per
   categoria, e vedi quanto resta. La famiglia ha i suoi obiettivi, e ogni persona
   può avere i propri.
+- **Il file della banca, invece di scrivere.** Scegli il file CSV o Excel di
+  qualsiasi banca o carta, dai una categoria a ogni nome una volta sola, e guarda
+  tutto prima di salvare. Quello che c'è già non viene aggiunto due volte. Il file
+  viene letto sul tuo dispositivo: nessun conto bancario collegato.
 - **Inserimento in pochi secondi.** L'importo accetta le formule (`12,5+3,2`),
   soggetto e descrizione si completano da soli sui movimenti passati, e
   categoria e sottocategoria vengono proposte in base all'ultima volta che hai
@@ -78,8 +82,8 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
 - **Niente da compilare, niente lock-in.** L'interfaccia arriva già pronta e non
   scarica nulla da nessun'altra parte, nemmeno i caratteri. Il server è Python
   con FastAPI e SQLite: due dipendenze in tutto. Il backup è un comando e un
-  file, l'esportazione in JSON è a un clic e il database si apre con qualsiasi
-  strumento SQLite.
+  file, i movimenti si esportano in Excel o CSV con un clic e il database si apre
+  con qualsiasi strumento SQLite.
 
 ## In confronto a un'app di budget in cloud
 
@@ -91,7 +95,7 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
 | Uso offline | Completo, inserimento incluso (in HTTPS) | Assente o in sola lettura |
 | Bilancio condiviso in famiglia | Incluso, con quote per persona | Spesso a pagamento |
 | Più bilanci separati | Inclusi, con permessi per bilancio | Spesso a pagamento |
-| Portare via i dati | File SQLite + esportazione JSON | Variabile |
+| Portare via i dati | File SQLite + esportazione Excel, CSV e JSON | Variabile |
 
 Il confronto è volutamente generico: le app commerciali cambiano condizioni di
 continuo, e un servizio citato oggi può chiudere domani.
@@ -103,8 +107,8 @@ Meglio saperlo prima di scaricarlo:
 - **Serve una macchina accesa** perché i dispositivi si sincronizzino fra loro.
   Se è spenta si continua a lavorare offline e tutto si allinea al suo ritorno.
 - **Nessun collegamento automatico a banche o carte**: i movimenti si
-  inseriscono a mano. È anche il motivo per cui non c'è nulla da autorizzare a
-  nessun servizio esterno.
+  inseriscono a mano, o arrivano da un file che scarichi tu. È anche il motivo per
+  cui non c'è nulla da autorizzare a nessun servizio esterno.
 - **Anche i prezzi degli investimenti si inseriscono a mano**, per default. C'è
   un'unica eccezione che puoi attivare: `python manage.py quotes --enable`
   permette al *tuo* server di cercare i prezzi degli asset a cui hai dato un

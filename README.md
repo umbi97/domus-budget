@@ -57,6 +57,10 @@ Available in English and Italian, switchable in Settings.
 - **Monthly targets.** Say how much to spend in a month, in all or by category,
   and see how much is left. The household has its targets, and each person can
   have their own.
+- **The bank's file, instead of typing.** Choose the CSV or Excel file of any bank
+  or card, give each name a category once, and look at everything before it is
+  saved. What the ledger has already is not added twice. The file is read on your
+  device: no bank account is linked.
 - **Entry in seconds.** It starts from the amount, on a keypad that adds up
   (`12.5+3.2`). Subject and description complete themselves from past entries,
   and category and subcategory are proposed from the last time you used the same
@@ -77,8 +81,8 @@ Available in English and Italian, switchable in Settings.
 - **Nothing to build, nothing to lock you in.** The interface comes ready to
   serve and fetches nothing from anywhere else, not even its typefaces. The
   server is Python with FastAPI and SQLite: two dependencies in total.
-  A backup is one command and one file, JSON export is one click, and the
-  database opens in any SQLite tool.
+  A backup is one command and one file, the ledger is exported to Excel or CSV
+  with a click, and the database opens in any SQLite tool.
 
 ## Compared with a cloud budgeting app
 
@@ -90,7 +94,7 @@ Available in English and Italian, switchable in Settings.
 | Offline use | Complete, including entry (over HTTPS) | Absent or read-only |
 | Shared household budget | Included, with per-person shares | Often paid |
 | Several separate budgets | Included, with per-budget permissions | Often paid |
-| Taking your data elsewhere | SQLite file + JSON export | Varies |
+| Taking your data elsewhere | SQLite file + Excel, CSV and JSON export | Varies |
 
 The comparison is deliberately generic: commercial apps change their terms
 constantly, and a service named today may be gone tomorrow.
@@ -101,8 +105,9 @@ Worth knowing before you download it:
 
 - **It needs a machine left running** for devices to sync with each other. If
   it is off you keep working offline and everything lines up when it returns.
-- **No automatic connection to banks or cards**: entries are typed in by hand.
-  That is also why there is nothing to authorise with any outside service.
+- **No automatic connection to banks or cards**: entries are typed in by hand, or
+  come from a file you download yourself. That is also why there is nothing to
+  authorise with any outside service.
 - **Investment prices are typed in too**, by default. There is one exception you
   can switch on: `python manage.py quotes --enable` lets *your own server* look
   up prices for assets you have given a ticker to. Your phone still talks only

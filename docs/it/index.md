@@ -52,12 +52,19 @@ rincorrono.
 ## Dove stanno davvero i miei dati?
 
 In un file SQLite per bilancio, su una macchina tua. Quel file è la copia
-autorevole. Il backup è un comando e un file, l'esportazione in JSON è a un
-clic e il database si apre con qualsiasi strumento SQLite: andarsene è sempre
-possibile.
+autorevole. Il backup è un comando e un file, i movimenti si esportano in Excel o
+CSV con un clic e il database si apre con qualsiasi strumento SQLite: andarsene è
+sempre possibile.
 
 Un registro separato tiene i nomi dei bilanci, i codici di accesso (hashati) e i
 dispositivi collegati. I dati finanziari non ci passano mai.
+
+## Bisogna scrivere tutto a mano?
+
+No. Scegli il file CSV o Excel che qualsiasi banca o carta fa scaricare, controlla
+una volta che cosa c'è in ogni colonna, e dai una categoria a ogni nome. Vedi tutto
+prima di salvare, e quello che c'è già non viene aggiunto due volte. Il file viene
+letto sul tuo dispositivo e non va da nessuna parte.
 
 ## Si può condividere un bilancio in famiglia?
 
@@ -81,7 +88,7 @@ anche su server diversi.
 | Uso offline | Completo, inserimento incluso (in HTTPS) | Assente o in sola lettura |
 | Bilancio condiviso in famiglia | Incluso, con quote per persona | Spesso a pagamento |
 | Più bilanci separati | Inclusi, con permessi per bilancio | Spesso a pagamento |
-| Portare via i dati | File SQLite + esportazione JSON | Variabile |
+| Portare via i dati | File SQLite + esportazione Excel, CSV e JSON | Variabile |
 
 Il confronto è volutamente generico: le app commerciali cambiano condizioni di
 continuo, e un servizio citato oggi può chiudere domani.
@@ -92,9 +99,9 @@ Meglio saperlo prima di installarlo:
 
 - **Serve una macchina accesa** perché i dispositivi si sincronizzino fra loro.
   Se è spenta si continua a lavorare offline e tutto si allinea al suo ritorno.
-- **Nessun collegamento automatico a banche o carte**: i movimenti si
-  inseriscono a mano. È anche il motivo per cui non c'è nulla da autorizzare a
-  nessun servizio esterno.
+- **Nessun collegamento automatico a banche o carte**: i movimenti si inseriscono
+  a mano, o arrivano da un file che scarichi e controlli tu. È anche il motivo per
+  cui non c'è nulla da autorizzare a nessun servizio esterno.
 - **La sola lettura impedisce le modifiche, non nasconde i dati.** Un
   dispositivo collegato tiene una copia completa del bilancio: revocargli il
   codice gli toglie l'accesso da quel momento in poi, ma non cancella nulla a

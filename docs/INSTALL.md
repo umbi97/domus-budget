@@ -487,12 +487,13 @@ python -m uvicorn main:app --port 8322
 Then open `http://localhost:8322` on that machine and enter the code. Close the
 terminal when you are done: the setting goes away with it.
 
-### The JSON file is not a backup
+### An exported file is not a backup
 
 From *Settings → Budget* each device can export the active budget to a JSON file.
-It is for reading the numbers elsewhere: DOMUS cannot read it back in. That file
-too is your whole budget in the clear, so do not leave a copy inside the project
-folder.
+It is for reading the numbers elsewhere: DOMUS cannot read it back in. The Excel
+and CSV files that the ledger exports hold the entries and nothing else: no
+investments, no targets, no repetitions. All of them are your numbers in the
+clear, so do not leave copies inside the project folder.
 
 ### Keeping the data somewhere else
 

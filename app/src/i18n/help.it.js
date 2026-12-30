@@ -128,6 +128,26 @@ export default [
     ],
   },
   {
+    id: 'bank-file',
+    title: 'Dalla banca, e verso un foglio di calcolo',
+    blocks: [
+      { type: 'p', text: 'Quasi tutte le banche fanno scaricare i movimenti in un file CSV o Excel. Importa, in alto in Movimenti, li porta qui, così non devi scriverli a mano.' },
+      { type: 'steps', items: [
+        'Scegli il file. Va bene qualsiasi banca e qualsiasi carta, purché ogni riga abbia una data e un importo.',
+        'Controlla che cosa c’è in ogni colonna: le righe sotto mostrano come si legge il file. Questo dispositivo lo ricorda per il prossimo.',
+        'Indica di chi sono le voci, e dai una categoria a ogni nome. Un nome che hai già classificato ce l’ha già.',
+        'Guarda che cosa è rimasto escluso, poi importa.',
+      ] },
+      { type: 'p', text: 'Apri un nome per cambiare come si chiama nei movimenti, per dividerlo tra altre persone, per segnare come rimborso dei soldi tornati indietro, o per tenere uno dei suoi movimenti a parte dagli altri.' },
+      { type: 'h3', text: 'Niente due volte' },
+      { type: 'p', text: 'Puoi scegliere di nuovo lo stesso file, o un altro che copre in parte gli stessi giorni, su qualsiasi dispositivo: quello che è già stato importato viene riconosciuto. Resta escluso anche un movimento dello stesso importo di una voce scritta a mano, a non più di cinque giorni di distanza. Spuntalo se è un’altra cosa.' },
+      { type: 'p', text: 'Se qualcosa è andato storto, annulla l’importazione: subito dopo, oppure più tardi da Importa, dove c’è l’ultimo file. Si eliminano le voci arrivate da lì, e nient’altro.' },
+      { type: 'note', text: 'Il file viene letto sul tuo dispositivo e non viene mandato da nessuna parte. Solo le voci che importi vanno al tuo server.' },
+      { type: 'h3', text: 'Verso un foglio di calcolo' },
+      { type: 'p', text: 'Esporta, accanto a Importa, salva le voci elencate in quel momento, con i filtri attivi, in un file Excel o CSV. Le uscite sono sotto zero, così la colonna somma al saldo, e la parte di ogni persona ha una colonna sua.' },
+    ],
+  },
+  {
     id: 'statistics',
     title: 'Leggere i numeri',
     blocks: [
@@ -237,7 +257,7 @@ export default [
     blocks: [
       { type: 'p', text: 'Il backup che conta si fa sulla macchina che ospita il bilancio, e lo fa chi se ne occupa, con il comando python manage.py backup. Scrive un solo file, da tenere su un altro disco. La guida all’installazione spiega come farne uno ogni settimana in automatico.' },
       { type: 'p', text: 'Quando si ripristina un backup, apri l’app una volta su ogni dispositivo. Ognuno confronta quello che ha con quello che è tornato, e invia ciò che manca: i movimenti registrati dopo il backup si perdono solo se nessun dispositivo li ha.' },
-      { type: 'p', text: 'Da Impostazioni, in Bilancio, puoi anche esportare il bilancio attivo in un file JSON, per usare i numeri altrove. DOMUS non può rileggere quel file.' },
+      { type: 'p', text: 'Da Impostazioni, in Bilancio, puoi anche esportare il bilancio attivo in un file JSON, per usare i numeri altrove. DOMUS non può rileggere quel file, e quello che esporti da Movimenti contiene solo le voci: nessuno dei due è un backup.' },
       { type: 'note', text: 'Qui dentro non esce mai niente da casa tua. Non c’è cloud, non c’è account, non c’è nessun terzo: l’unica macchina che i tuoi dati raggiungono è quella su cui hai scelto di far girare il server.' },
     ],
   },

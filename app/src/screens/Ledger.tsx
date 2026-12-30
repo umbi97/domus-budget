@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ledgerCsv, ledgerXlsx } from '../core/export.js'
 import { currencySymbol, t } from '../core/i18n.js'
 import { byDay, passes, sorted, totalsOf } from '../core/ledger.js'
 import { addDays, formatDate, formatDateLong, formatMoney, todayIso } from '../core/util.js'
@@ -8,11 +9,14 @@ import {
   Button, Chip, Dialog, EmptyState, Field, IconButton, Input, ReadOnlyNote, Segmented, Select,
 } from '../components/ui'
 import { EntryEditor, type EditableEntry } from '../forms/EntryEditor'
+import { download } from '../lib/download'
 import { signed } from '../lib/labels'
 import { useCanEdit } from '../state/budget'
 import { useReplica } from '../state/replica'
 import { go } from '../state/route'
+import { toast } from '../state/toast'
 import type { Kind, LedgerType, Replica } from '../state/types'
+import { ImportScreen } from './Import'
 
 const TYPES: { value: LedgerType; label: string }[] = [
   { value: 'transaction', label: 'movements.tab.transactions' },
@@ -36,7 +40,13 @@ type Filters = Partial<Record<Key | 'query', string>>
 
 /* What somebody was looking at is still there when they come back to it, for as
    long as the app is open. */
-const kept: { type: LedgerType; filters: Record<LedgerType, Filters>; sort: Record<LedgerType, Sort> } = {
+const kept: {
+  type: LedgerType
+  filters: Record<LedgerType, Filters>
+  sort: Record<LedgerType, Sort>
+  importing: boolean
+} = {
+  importing: false,
   type: 'transaction',
   filters: { transaction: {}, invoice: {}, contract: {} },
   sort: { transaction: 'date-desc', invoice: 'date-desc', contract: 'date-desc' },
@@ -46,18 +56,34 @@ const kept: { type: LedgerType; filters: Record<LedgerType, Filters>; sort: Reco
 export function openLedger(type: LedgerType, filters: Filters) {
   kept.type = type
   kept.filters = { ...kept.filters, [type]: filters }
+  kept.importing = false
   go('movements')
 }
 
 const PAGE = 100
 
+const FILES = {
+  xlsx: { write: ledgerXlsx, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+  csv: { write: ledgerCsv, mime: 'text/csv' },
+}
+
+/** The entries, or in their place a file being added to them. */
 export function LedgerScreen() {
+  const [importing, setImporting] = useState(kept.importing)
+  useEffect(() => { kept.importing = importing })
+  return importing
+    ? <ImportScreen onClose={() => setImporting(false)} />
+    : <Entries onImport={() => setImporting(true)} />
+}
+
+function Entries({ onImport }: { onImport: () => void }) {
   const replica = useReplica()
   const editable = useCanEdit()
   const [type, setType] = useState(kept.type)
   const [allFilters, setAllFilters] = useState(kept.filters)
   const [allSorts, setAllSorts] = useState(kept.sort)
   const [filtering, setFiltering] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [editing, setEditing] = useState<LedgerEntry | null>(null)
   const [room, setRoom] = useState(PAGE)
   useEffect(() => { Object.assign(kept, { type, filters: allFilters, sort: allSorts }) })
@@ -101,10 +127,37 @@ export function LedgerScreen() {
     ? byDay(type, shown) as { day: string; rows: LedgerEntry['row'][] }[]
     : [{ day: '', rows: shown }]
 
+  const exportButton = useRef<HTMLButtonElement>(null)
+  const save = async (as: keyof typeof FILES) => {
+    const file = `${t(`export.file.${type}`)}-${todayIso()}.${as}`
+    const { write, mime } = FILES[as]
+    download(file, await write(type, rows, replica.users), mime)
+    exportButton.current?.focus()
+    setExporting(false)
+    toast(t('export.saved', { count: rows.length, file }))
+  }
+  const importButton = editable && type === 'transaction'
+    ? <Button size="sm" icon="receipt" onClick={onImport}>{t('import.button')}</Button> : null
+
   return (
     <div className="page">
       <div className="page-head">
-        <h1 className="page-title">{t('nav.movements')}</h1>
+        <div className="page-head__title">
+          <h1 className="page-title">{t('nav.movements')}</h1>
+          <div className="acts">
+            {importButton}
+            <Button
+              size="sm"
+              icon="download"
+              ref={exportButton}
+              aria-expanded={exporting}
+              disabled={!rows.length && !exporting}
+              onClick={() => setExporting(!exporting)}
+            >
+              {t('export.button')}
+            </Button>
+          </div>
+        </div>
         <Segmented
           label={t('movements.typeLabel')}
           options={TYPES.map(({ value, label }) => ({ value, label: t(label) }))}
@@ -115,6 +168,16 @@ export function LedgerScreen() {
           }}
         />
       </div>
+
+      {exporting ? (
+        <div className="sheet export">
+          <p>{t('export.what', { count: rows.length })}</p>
+          <div className="acts">
+            <Button size="sm" disabled={!rows.length} onClick={() => save('xlsx')}>{t('export.xlsx')}</Button>
+            <Button size="sm" disabled={!rows.length} onClick={() => save('csv')}>{t('export.csv')}</Button>
+          </div>
+        </div>
+      ) : null}
 
       {editable ? null : <ReadOnlyNote />}
 

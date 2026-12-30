@@ -7,6 +7,47 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
+## 1.7.0 (2026-12-30)
+
+The ledger takes in the file your bank gives you, and goes out as an Excel or a
+CSV file.
+
+### Updating to this version
+
+- The three steps in the [installation guide](docs/INSTALL.md#updating) are
+  enough, and nobody has to enter a code again.
+- Phones and computers can be updated one at a time: 1.0.0 to 1.6.0 sync with the
+  same server as before, and get the imported entries like any others.
+- The budget file does not change, so going back to 1.6.0 only takes putting the
+  earlier files back.
+
+### From the bank to the ledger
+
+- **Import**, in the ledger, reads CSV and Excel files (.xlsx) from any bank or
+  card. The first time you check which column is which, and the lines show at once
+  how they read. The device remembers it for the next file made the same way.
+  An older Excel file (.xls) has to be saved again as .xlsx or CSV.
+- Transactions are gathered by name, and each name gets a category once. A name
+  the ledger already knows comes with the category it had the last time. Those
+  without a category are not imported.
+- Nothing is saved before you press the button, and it can all be undone: at
+  once, or later from the same place.
+- What is there already is not added twice. The same file, or another that covers
+  some of the same days, only brings what is new, whichever device it is chosen
+  on. A transaction that looks like an entry somebody typed, for the same amount
+  and within five days, is left out unless you tick it.
+- Entries are divided equally between the people you choose for the file, and a
+  name can be for somebody only. Money back can be filed as a refund.
+- The file is read on your device and goes nowhere. Only the entries you import
+  are sent, to your own server.
+
+### From the ledger to a spreadsheet
+
+- **Export**, in the ledger, saves the entries listed, with the filters in force,
+  as an Excel or a CSV file. Money out is below zero, so the column adds up to the
+  balance, and each person's part has a column. Invoices and contracts can be
+  exported too, and so can everything from a device that can only look.
+
 ## 1.6.0 (2026-12-30)
 
 You can say how much you mean to spend in a month, and see how much is left.
