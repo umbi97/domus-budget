@@ -10,7 +10,8 @@ import {
 } from './db.js';
 import { requestSync, syncNow } from './sync.js';
 import { nextInvoiceNumber } from './data.js';
-import { nowIso, todayIso, splitEqually, daysInMonth, addDays } from './util.js';
+import { occurrenceShares } from './split.js';
+import { nowIso, todayIso, daysInMonth, addDays } from './util.js';
 import { t } from './i18n.js';
 
 // A function rather than a map: the stored value is the identifier, the
@@ -99,8 +100,8 @@ async function buildOccurrence(rec, date, dev) {
   };
   if (rec.record_type === 'transaction') {
     const alive = new Set((await getLive('users')).map((u) => u.id));
-    const userIds = (t.user_ids || []).filter((id) => alive.has(id));
-    if (!userIds.length) return null; // every member removed: nothing to split
+    const shares = occurrenceShares(t, alive);
+    if (!shares) return null; // every member removed: nobody to divide it between
     return ['transactions', {
       ...meta,
       date,
@@ -112,7 +113,7 @@ async function buildOccurrence(rec, date, dev) {
       category: t.category,
       subcategory_id: t.subcategory_id || '',
       subcategory: t.subcategory,
-      shares: splitEqually(t.amount_cents, userIds),
+      shares,
     }];
   }
   if (rec.record_type === 'invoice') {

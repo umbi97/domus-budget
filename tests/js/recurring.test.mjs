@@ -164,6 +164,22 @@ test('a refund that repeats stays a refund, shared as an expense is', async () =
     { user_id: 'u2', share_cents: -500 }]);
 });
 
+test('an amount in parts that are not equal is divided the same way every month', async () => {
+  const { server, one } = await twoPhones(() => rent({
+    template: {
+      ...rent().template,
+      amount_cents: 1001,
+      user_ids: [],
+      split: [{ user_id: 'u1', weight: 7 }, { user_id: 'u2', weight: 3 }],
+    },
+  }));
+  server.store('users', { id: 'u2', name: 'Robin', ...stamps() });
+  await one.recurring.catchUp();
+  await one.sync.syncNow();
+  assert.deepEqual(server.row('transactions', JANUARY).shares,
+    [{ user_id: 'u1', share_cents: 701 }, { user_id: 'u2', share_cents: 300 }]);
+});
+
 test('two devices numbering the same generated invoice agree in the end', async () => {
   // The number is worked out from the invoices a device knows, so two of them
   // can propose different ones. A refused proposal is not anybody's work: the

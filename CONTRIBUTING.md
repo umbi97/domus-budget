@@ -119,6 +119,9 @@ the code.
   giving the entries a new time, so it never wins over somebody's correction.
   `server/filing.py` and `app/src/core/categories.js` apply the same rule, and
   `tests/filing-cases.json` tests both. Change all three together.
+- **An amount is divided in one way.** `app/src/core/split.js` does it for the
+  forms and the repetitions, and `server/split.py` for entries edited by apps from
+  before 1.5, which know only equal parts. `tests/split-cases.json` tests both.
 - **How it looks is written down** in [DESIGN.md](DESIGN.md), with the reasons.
   Colours, sizes and spaces come from `app/src/styles/tokens.css`, in both themes;
   a value written into a component is one the other theme does not know about.
@@ -137,7 +140,7 @@ All five run in CI, on Linux and on Windows, for every pull request. Run them
 before opening one.
 
 The tests cover the parts where being wrong is expensive and invisible: the
-amount parser, the equal split of a shared expense, the month arithmetic
+amount parser, the split of a shared expense, the month arithmetic
 recurrences ride on, the average cost of a holding, and what `/api/sync`
 accepts. They are not a substitute for opening the app — **anything touching the
 interface still has to be driven in a real browser against a demo budget**, in
