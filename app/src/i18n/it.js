@@ -19,6 +19,8 @@ export default {
   'app.broken.title': 'Impossibile mostrare questa schermata',
   'app.broken.body': 'Ciò che hai registrato è al sicuro su questo dispositivo. Di solito basta ricaricare.',
   'app.broken.reload': 'Ricarica',
+  'app.elsewhere.title': 'DOMUS è ancora aperto in un’altra scheda',
+  'app.elsewhere.body': 'Quella scheda ha la versione precedente all’aggiornamento. Chiudila o ricaricala, e questa si aprirà da sola. Nulla di ciò che hai registrato va perso.',
 
   'role.editor': 'Accesso completo',
   'role.viewer': 'Sola lettura',

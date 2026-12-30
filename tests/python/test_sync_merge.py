@@ -77,6 +77,25 @@ def iso(moment):
     return moment.strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
+# --- what a download carries ----------------------------------------------
+
+def test_each_entry_travels_with_its_own_shares(conn):
+    def split(row_id, **shares):
+        return expense(id=row_id, amount_cents=sum(shares.values()), shares=[
+            {"user_id": who, "share_cents": cents}
+            for who, cents in shares.items()])
+
+    entries = [split("t1", u1=700, u2=300), split("t2", u2=500),
+               split("t3", u1=1, u2=2, u3=3)]
+    push(conn, *entries, split("t4", u1=900))
+    push(conn, expense(id="t4", deleted=1,
+                       updated_at="2026-01-02T10:00:00.000Z"))
+
+    arrived = {c["row"]["id"]: c["row"]["shares"]
+               for c in push(conn)["changes"] if c["table"] == "transactions"}
+    assert arrived == {**{e["id"]: e["shares"] for e in entries}, "t4": []}
+
+
 # --- a device whose edit lost ---------------------------------------------
 
 def test_a_stale_edit_is_answered_with_the_version_that_won(conn):

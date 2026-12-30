@@ -611,18 +611,24 @@ def _apply_category(conn: sqlite3.Connection, shelf: Shelf, row: dict,
 
 def _load(conn: sqlite3.Connection, table: str, where: str, value) -> list:
     """Stored rows as they travel: shares attached, JSON columns parsed."""
+    shares = {}
+    if table == "transactions":
+        # In one query rather than one for each entry: a device's first
+        # download has all of them, which can be many thousands.
+        for share in conn.execute(
+                "SELECT transaction_id, user_id, share_cents"
+                " FROM transactions JOIN transaction_shares"
+                f" ON transaction_id = id WHERE {where}", (value,)):
+            shares.setdefault(share["transaction_id"], []).append(
+                {"user_id": share["user_id"],
+                 "share_cents": share["share_cents"]})
     changes = []
     for db_row in conn.execute(
             f"SELECT * FROM {table} WHERE {where} ORDER BY server_seq",
             (value,)).fetchall():
         row = dict(db_row)
         if table == "transactions":
-            shares = conn.execute(
-                "SELECT user_id, share_cents FROM transaction_shares"
-                " WHERE transaction_id = ?",
-                (row["id"],),
-            ).fetchall()
-            row["shares"] = [dict(s) for s in shares]
+            row["shares"] = shares.get(row["id"], [])
         for field in JSON_FIELDS.get(table, ()):
             if isinstance(row.get(field), str):
                 row[field] = json.loads(row[field])

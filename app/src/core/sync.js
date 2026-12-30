@@ -8,9 +8,9 @@
 // decides which budget it reaches and whether it may write.
 
 import {
-  TABLES, pendingChanges, unsettledCounts, mergeRemote, clearPending,
-  markConflict, getMeta, setMeta, advanceCursor, knownGeneration,
-  meetGeneration, deviceId, activeBudget, updateBudget,
+  TABLES, pendingChanges, unsettledCounts, mergeRemote, settlePending,
+  getMeta, setMeta, advanceCursor, knownGeneration, meetGeneration, deviceId,
+  activeBudget, updateBudget,
 } from './db.js';
 import { debounce } from './util.js';
 
@@ -106,6 +106,7 @@ async function syncOnce() {
     const sentVersion = new Map(
       changes.map(({ table, row }) => [`${table}/${row.id}`, row.updated_at]),
     );
+    const answers = [];
     let hadConflict = false;
     let readOnly = false;
     for (const r of result.results || []) {
@@ -113,16 +114,19 @@ async function syncOnce() {
       if (r.status === 'applied' || r.status === 'stale') {
         // 'stale' means another device's version won. It is among the changes
         // below, so this device ends up showing it.
-        await clearPending(r.table, r.id, version);
+        answers.push({ table: r.table, id: r.id, version });
       } else if (r.reason === 'read_only') {
         // Not a conflict: the row is fine, this device just may not push it.
         // Leaving it pending keeps it intact if the role is widened later.
         readOnly = true;
       } else if (r.status === 'rejected') {
         hadConflict = true;
-        await markConflict(r.table, r.id, version, r.reason || 'rejected');
+        answers.push({
+          table: r.table, id: r.id, version, refused: r.reason || 'rejected',
+        });
       }
     }
+    await settlePending(answers);
 
     // Not the file this device was in step with: the reply is all of it. Before
     // storing any, find what only this device has. (A server from before 1.0
@@ -146,26 +150,15 @@ async function syncOnce() {
       await setMeta('format', format);
     }
 
-    let applied = 0;
-    // Rows skipped below must stay pullable: the cursor may not advance past
-    // the oldest of them, or the server version is lost for good.
-    let minSkippedSeq = Infinity;
-    for (const change of result.changes || []) {
-      // From a server newer than this app. There is nowhere to put it until the
-      // app is updated, and then everything is asked for again: see upgrade in
-      // db.js. Stopping here would keep out all the rest as well.
-      if (!TABLES.includes(change.table)) continue;
-      const outcome = await mergeRemote(change.table, change.row);
-      if (outcome === 'stored') applied += 1;
-      else if (outcome === 'pending') {
-        minSkippedSeq = Math.min(minSkippedSeq, change.row.server_seq);
-      }
-      // 'refused' does not hold the cursor back: it can stay that way for
-      // days, and discarding the entry fetches everything again anyway.
-    }
-    await advanceCursor(cursor, Math.min(result.new_seq, minSkippedSeq - 1));
+    // A table this app does not know comes from a server newer than it. There is
+    // nowhere to put those rows until the app is updated, and then everything is
+    // asked for again: see upgrade in db.js. Stopping here would keep out all the
+    // rest as well.
+    const { stored, firstLetBy } = await mergeRemote(
+      (result.changes || []).filter(({ table }) => TABLES.includes(table)));
+    await advanceCursor(cursor, Math.min(result.new_seq, firstLetBy - 1));
 
-    if (applied > 0 || hadConflict) emitData();
+    if (stored > 0 || hadConflict) emitData();
     emitState(readOnly ? 'read_only' : 'synced');
     return true;
   } catch (err) {

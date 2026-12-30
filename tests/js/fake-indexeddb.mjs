@@ -11,7 +11,8 @@
 //     event loop, and using it after that throws, as it does in a browser.
 //
 // Rows are cloned in and out, so a test cannot pass by sharing an object with
-// the store.
+// the store. How much of that there was is counted, in `work`: what makes a sync
+// slow is the rows it reads and the transactions it takes.
 
 class Request {
   constructor() {
@@ -22,10 +23,33 @@ class Request {
   }
 }
 
+// Keys as the browser orders them: numbers, then text, then lists of keys, and a
+// list comes before a longer one that starts the same. Anything else is not a
+// key, and an index leaves out a row that has none.
+const KINDS = ['number', 'string', 'list'];
+const kind = (key) => KINDS.indexOf(Array.isArray(key) ? 'list' : typeof key);
+const isKey = (key) => (Array.isArray(key) ? key.every(isKey) : kind(key) >= 0);
+
+function compareKeys(a, b) {
+  if (kind(a) !== kind(b)) return kind(a) - kind(b);
+  if (!Array.isArray(a)) return a < b ? -1 : Number(a > b);
+  for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
+    const order = compareKeys(a[i], b[i]);
+    if (order) return order;
+  }
+  return a.length - b.length;
+}
+
 export class FakeKeyRange {
-  constructor(value) { this.value = value; }
-  static only(value) { return new FakeKeyRange(value); }
-  includes(value) { return value === this.value; }
+  constructor(lower, upper) { Object.assign(this, { lower, upper }); }
+  static only(value) { return FakeKeyRange.bound(value, value); }
+  static bound(lower, upper) {
+    if (!isKey(lower) || !isKey(upper)) throw new DOMException('not a key', 'DataError');
+    return new FakeKeyRange(lower, upper);
+  }
+  includes(key) {
+    return compareKeys(this.lower, key) <= 0 && compareKeys(key, this.upper) <= 0;
+  }
 }
 
 const clone = (value) => (value === undefined ? undefined : structuredClone(value));
@@ -122,13 +146,27 @@ class Index {
     this.keyPath = keyPath;
   }
 
+  keyOf(row) {
+    return Array.isArray(this.keyPath)
+      ? this.keyPath.map((field) => row[field]) : row[this.keyPath];
+  }
+
   matching(range) {
-    return this.store.sorted().filter(([, row]) => range.includes(row[this.keyPath]));
+    return this.store.sorted()
+      .map(([id, row]) => ({ id, row, key: this.keyOf(row) }))
+      .filter(({ key }) => isKey(key) && range.includes(key))
+      .sort((a, b) => compareKeys(a.key, b.key))
+      .map(({ id, row }) => [id, row]);
   }
 
   getAll(range) {
-    return this.store.tx.enqueue(() => this.matching(range).map(([, row]) => clone(row)));
+    return this.store.tx.enqueue(() => this.matching(range).map(([, row]) => {
+      this.store.tx.db.work.rowsRead += 1;
+      return clone(row);
+    }));
   }
+
+  count(range) { return this.store.tx.enqueue(() => this.matching(range).length); }
 
   openCursor(range) {
     const { store } = this;
@@ -161,6 +199,7 @@ class Database {
     this.version = 0;
     this.stores = new Map();
     this.live = [];
+    this.work = { rowsRead: 0, writes: 0 };
     this.objectStoreNames = { contains: (name) => this.stores.has(name) };
   }
 
@@ -171,6 +210,7 @@ class Database {
 
   transaction(names, mode = 'readonly') {
     const tx = new Transaction(this, [].concat(names), mode);
+    if (mode === 'readwrite') this.work.writes += 1;
     this.live.push(tx);
     setImmediate(() => this.startReady());
     return tx;
@@ -198,11 +238,26 @@ class Database {
 // One of these is one browser profile. Handing the same one to a second load
 // of the app is what closing and reopening it looks like.
 export class FakeIndexedDB {
-  constructor() { this.database = null; }
+  constructor() {
+    this.database = null;
+    this.otherTab = null;
+  }
+
+  // Another tab keeps the database open, which holds back a page that wants a
+  // later version of it. Returns what closes that tab.
+  openInAnotherTab() {
+    let close;
+    this.otherTab = new Promise((resolve) => { close = resolve; });
+    return close;
+  }
 
   open(name, version) {
     const request = new Request();
-    setImmediate(() => {
+    setImmediate(async () => {
+      if (this.otherTab && this.database.version < version) {
+        request.onblocked?.();
+        await this.otherTab;
+      }
       this.database ??= new Database();
       const db = this.database;
       request.result = db;
@@ -221,8 +276,18 @@ export class FakeIndexedDB {
   }
 
   // The same profile as an earlier version of the app left it.
-  goBackTo(version, { without = [] } = {}) {
+  goBackTo(version, { without = [], withoutIndexes = [] } = {}) {
     this.database.version = version;
     for (const name of without) this.database.stores.delete(name);
+    for (const { indexes } of this.database.stores.values()) {
+      for (const name of withoutIndexes) indexes.delete(name);
+    }
+  }
+
+  // What the device has read and written since this was last asked.
+  workDone() {
+    const { work } = this.database;
+    this.database.work = { rowsRead: 0, writes: 0 };
+    return work;
   }
 }

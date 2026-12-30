@@ -7,6 +7,43 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
+## 1.3.0 (2026-12-30)
+
+Syncing no longer slows down as the years add up.
+
+### Updating to this version
+
+- The three steps in the [installation guide](docs/INSTALL.md#updating) are
+  enough, and nobody has to enter a code again.
+- If DOMUS is open in two browser tabs, one of them may say that it is waiting for
+  the other. Close or reload the other, and it goes on by itself.
+- Phones and computers can be updated one at a time: 1.0.0, 1.1.0 and 1.2.0 sync
+  with the same server.
+- **Going back to an earlier version leaves the app blank** on the devices that
+  had this one, because it cannot open their copy of the budget. On each of them,
+  before going back, wait until it says *Up to date*. Afterwards clear the data of
+  the site in the browser, or remove the app together with its data, and connect
+  again with a code. Budget files on the server are the same as in 1.2.0.
+
+### Faster
+
+These were measured on a computer slowed down to be like a phone, with ten years
+of entries, about 12,700.
+
+- **The first download**, and any other of the whole budget, takes about 2.5
+  seconds instead of 14 over a 10 Mbit/s connection. What travels is compressed,
+  to about a seventh.
+- **The regular look for news**, every half minute, no longer reads the whole
+  budget on the device. It takes about two hundredths of a second, and took more
+  than half a second.
+- The app itself also arrives compressed, the first time and at each update.
+
+### For whoever looks after the server
+
+- Replies longer than 1,000 bytes are compressed for the browsers that accept it,
+  which is all of them. If something in front of DOMUS does this already, nothing
+  needs to change.
+
 ## 1.2.0 (2026-12-30)
 
 A category can be renamed while others are at work, and nothing is lost.

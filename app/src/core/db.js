@@ -24,10 +24,24 @@ export const TABLES = [
 ];
 
 const DB_NAME = APP_ID;
-// v2 added the three investment stores. Purely additive, so upgrade() needs no
-// branch: see the note above it.
-const DB_VERSION = 2;
+// v2 added the three investment stores, v3 the last two indexes below. Purely
+// additive, so upgrade() needs no branch: see the note above it.
+const DB_VERSION = 3;
+
+// An index leaves out the rows that lack one of its fields. The last two hold
+// just the rows there is something to settle about, usually none, so looking for
+// them costs the same however many years the budget has.
 const BUDGET_INDEX = 'budget_id';
+const PENDING_INDEX = 'pending';
+const REFUSED_INDEX = 'refused';
+const INDEXES = {
+  [BUDGET_INDEX]: 'budget_id',
+  [PENDING_INDEX]: ['budget_id', '_pending'],
+  [REFUSED_INDEX]: ['budget_id', '_conflict'],
+};
+
+// All of one budget in either of those two: a list sorts after any mark.
+const marksOf = (key) => IDBKeyRange.bound([key], [key, []]);
 
 let dbPromise = null;
 let contextPromise = null;
@@ -39,12 +53,21 @@ function requestToPromise(request) {
   });
 }
 
+// Ask right after the last request of a transaction, before awaiting anything:
+// once it has ended nobody is told.
+function finished(tx) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 // Everything here runs on plain IndexedDB requests: awaiting anything else
 // inside a versionchange transaction would let it commit underneath us.
 //
 // No branch on `oldVersion`, and none needed while every version only adds:
 // this creates the stores and indexes that are missing and leaves the rest
-// alone, so a fresh install and a v1 device both come out at v2. A version
+// alone, so a fresh install and a v1 device both come out the same. A version
 // that has to *change* an existing store is the one that will need the branch.
 //
 // A database that gains a store may already have been offered rows for it, by a
@@ -52,13 +75,14 @@ function requestToPromise(request) {
 // file each budget was last in step with makes the next sync a complete one,
 // and that brings them.
 function upgrade(db, tx, oldVersion) {
-  if (oldVersion) forgetGenerations(tx.objectStore('meta'));
+  const gainsStore = TABLES.some((table) => !db.objectStoreNames.contains(table));
+  if (oldVersion && gainsStore) forgetGenerations(tx.objectStore('meta'));
   for (const table of TABLES) {
     const s = db.objectStoreNames.contains(table)
       ? tx.objectStore(table)   // existing store: createObjectStore would throw
       : db.createObjectStore(table, { keyPath: 'id' });
-    if (!s.indexNames.contains(BUDGET_INDEX)) {
-      s.createIndex(BUDGET_INDEX, BUDGET_INDEX);
+    for (const [name, fields] of Object.entries(INDEXES)) {
+      if (!s.indexNames.contains(name)) s.createIndex(name, fields);
     }
   }
   if (!db.objectStoreNames.contains('meta')) {
@@ -80,11 +104,21 @@ function forgetGenerations(meta) {
   };
 }
 
+// A new version of the database waits until every page that has the old one open
+// lets go of it. One left open in another tab never does: `tell` is called when
+// that is what the app is waiting for. Not at once, because the installed app
+// loads all its pages again when it updates, and they are gone in a moment.
+let tellBlocked = () => {};
+export function whenBlocked(tell) { tellBlocked = tell; }
+
 function openDb() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
+    let patience;
+    req.onblocked = () => { patience = setTimeout(() => tellBlocked(), 1000); };
     req.onupgradeneeded = (event) => {
+      clearTimeout(patience);
       upgrade(req.result, req.transaction, event.oldVersion);
     };
     req.onsuccess = () => resolve(req.result);
@@ -182,28 +216,25 @@ export async function setActiveBudget(key) {
 // stays open, unless it is the one that goes.
 export async function removeBudget(key) {
   const { db, key: open } = await context();
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction([...TABLES, 'meta', 'budgets'], 'readwrite');
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
-    for (const table of TABLES) {
-      const cursor = tx.objectStore(table).index(BUDGET_INDEX)
-        .openCursor(IDBKeyRange.only(key));
-      cursor.onsuccess = () => {
-        const c = cursor.result;
-        if (!c) return;
-        c.delete();
-        c.continue();
-      };
-    }
-    const meta = tx.objectStore('meta');
-    const prefix = `b:${key}:`;
-    const keys = meta.getAllKeys();
-    keys.onsuccess = () => {
-      for (const k of keys.result) if (k.startsWith(prefix)) meta.delete(k);
+  const tx = db.transaction([...TABLES, 'meta', 'budgets'], 'readwrite');
+  for (const table of TABLES) {
+    const cursor = tx.objectStore(table).index(BUDGET_INDEX)
+      .openCursor(IDBKeyRange.only(key));
+    cursor.onsuccess = () => {
+      const c = cursor.result;
+      if (!c) return;
+      c.delete();
+      c.continue();
     };
-    tx.objectStore('budgets').delete(key);
-  });
+  }
+  const meta = tx.objectStore('meta');
+  const prefix = `b:${key}:`;
+  const keys = meta.getAllKeys();
+  keys.onsuccess = () => {
+    for (const k of keys.result) if (k.startsWith(prefix)) meta.delete(k);
+  };
+  tx.objectStore('budgets').delete(key);
+  await finished(tx);
   const next = key === open ? (await listBudgets())[0]?.key : open;
   await requestToPromise(
     (await store('meta', 'readwrite')).put({ key: 'active_budget', value: next ?? null }),
@@ -314,44 +345,75 @@ export async function putGenerated(table, row) {
   return true;
 }
 
-// Stores a version received from the server, unless this device holds
-// something a person still has to see through:
-//   'pending'  an edit newer than it, not sent yet
-//   'refused'  an edit the server did not take, still waiting for an answer
-// A generated row the server refused is neither: nobody typed it.
-export async function mergeRemote(table, row) {
-  const { key } = await context();
-  const s = await store(table, 'readwrite');
-  const local = await requestToPromise(s.get(row.id));
-  if (local && local.budget_id === key) {
-    if (local._conflict && local.updated_at !== GENERATED_AT) return 'refused';
-    if (local._pending && local.updated_at > row.updated_at) return 'pending';
+// How many rows are written in one transaction. One for each row makes a first
+// download take seconds; one for all of them would keep a form that is being
+// saved waiting until the last.
+const BATCH = 500;
+
+// Runs `write(batch, tx, tables)` over `entries`, each of which names its `table`.
+// Every batch looks at the stored rows again, in its own transaction, because a
+// form may have saved one since the last.
+async function inBatches(entries, write) {
+  const { db } = await context();
+  for (let from = 0; from < entries.length; from += BATCH) {
+    const batch = entries.slice(from, from + BATCH);
+    const tables = [...new Set(batch.map((entry) => entry.table))];
+    const tx = db.transaction(tables, 'readwrite');
+    await write(batch, tx, tables);
+    await finished(tx);
   }
-  const clean = { ...row, budget_id: key };
-  delete clean._pending;
-  delete clean._conflict;
-  await requestToPromise(s.put(clean));
-  return 'stored';
 }
 
-// The server's answer about one version of a row, named by its updated_at. If
-// the row has been edited since that version was sent, the answer is about
-// something else and the edit stays pending.
-async function answerPending(table, id, version, answer) {
-  const s = await store(table, 'readwrite');
-  const row = await requestToPromise(s.get(id));
-  if (!row || !row._pending || row.updated_at !== version) return;
-  delete row._pending;
-  Object.assign(row, answer);
-  await requestToPromise(s.put(row));
+// Stores versions received from the server, `[{ table, row }]`, except where
+// this device holds something a person still has to see through: an edit newer
+// than the version, not sent yet, or one that the server refused and that is
+// waiting for an answer. A generated row it refused is neither: nobody typed it.
+//
+// Returns how many were stored, and the lowest number among those let by for an
+// unsent edit. Those must stay within reach of the cursor, or the version is
+// lost for good. A refusal does not hold it back: it can stay that way for days,
+// and discarding the entry fetches everything again anyway.
+export async function mergeRemote(changes) {
+  const { key } = await context();
+  let stored = 0;
+  let firstLetBy = Infinity;
+  await inBatches(changes, async (batch, tx, tables) => {
+    const unsettled = new Map((await Promise.all(
+      [PENDING_INDEX, REFUSED_INDEX].map((index) => marked(tx, tables, index, key)),
+    )).flat().map(({ table, row }) => [`${table}/${row.id}`, row]));
+    for (const { table, row } of batch) {
+      const local = unsettled.get(`${table}/${row.id}`);
+      if (local?._conflict && local.updated_at !== GENERATED_AT) continue;
+      if (local?._pending && local.updated_at > row.updated_at) {
+        firstLetBy = Math.min(firstLetBy, row.server_seq);
+        continue;
+      }
+      const clean = { ...row, budget_id: key };
+      delete clean._pending;
+      delete clean._conflict;
+      tx.objectStore(table).put(clean);
+      stored += 1;
+    }
+  });
+  return { stored, firstLetBy };
 }
 
-export function clearPending(table, id, version) {
-  return answerPending(table, id, version, {});
-}
-
-export function markConflict(table, id, version, reason) {
-  return answerPending(table, id, version, { _conflict: reason });
+// The server's answers, `[{ table, id, version, refused }]`, where `refused` is
+// the reason if there is one. Each is about one version of a row, named by its
+// updated_at. If the row has been edited since that version was sent, the answer
+// is about something else and the edit stays pending.
+export async function settlePending(answers) {
+  await inBatches(answers, async (batch, tx) => {
+    const rows = await Promise.all(batch.map(({ table, id }) => (
+      requestToPromise(tx.objectStore(table).get(id)))));
+    batch.forEach(({ table, version, refused }, i) => {
+      const row = rows[i];
+      if (!row || !row._pending || row.updated_at !== version) return;
+      delete row._pending;
+      if (refused) row._conflict = refused;
+      tx.objectStore(table).put(row);
+    });
+  });
 }
 
 // Gives up on a refused version. What the server holds under that id, if
@@ -426,60 +488,54 @@ export async function advanceCursor(from, to) {
   if (current === from) await requestToPromise(s.put({ key: id, value: to }));
 }
 
+// The rows of these tables that are in one of the two indexes of what is not
+// settled, as `[{ table, row }]` and in the order of the tables.
+async function marked(tx, tables, index, key) {
+  const found = await Promise.all(tables.map(async (table) => (
+    (await requestToPromise(tx.objectStore(table).index(index).getAll(marksOf(key))))
+      .map((row) => ({ table, row })))));
+  return found.flat();
+}
+
+async function allMarked(index) {
+  const { db, key } = await context();
+  return key ? marked(db.transaction(TABLES), TABLES, index, key) : [];
+}
+
 export async function pendingChanges() {
-  const changes = [];
-  for (const table of TABLES) {
-    for (const row of await getAll(table)) {
-      if (row._pending) {
-        const clean = { ...row };
-        delete clean._pending;
-        delete clean._conflict;
-        delete clean.budget_id;
-        delete clean.server_seq;
-        changes.push({ table, row: clean });
-      }
-    }
-  }
-  return changes;
+  return (await allMarked(PENDING_INDEX)).map(({ table, row }) => {
+    const clean = { ...row };
+    delete clean._pending;
+    delete clean._conflict;
+    delete clean.budget_id;
+    delete clean.server_seq;
+    return { table, row: clean };
+  });
+}
+
+// Entries the server refused, until somebody has seen to them.
+export const conflictRows = () => allMarked(REFUSED_INDEX);
+
+async function countMarked(index, key) {
+  const { db } = await context();
+  const tx = db.transaction(TABLES);
+  const counts = await Promise.all(TABLES.map((table) => (
+    requestToPromise(tx.objectStore(table).index(index).count(marksOf(key))))));
+  return counts.reduce((sum, count) => sum + count, 0);
 }
 
 // What this device still has to settle with the server: entries not sent yet,
 // and entries it refused.
 export async function unsettledCounts() {
-  let pending = 0;
-  let refused = 0;
-  for (const table of TABLES) {
-    for (const row of await getAll(table)) {
-      if (row._pending) pending += 1;
-      else if (row._conflict) refused += 1;
-    }
-  }
+  const { key } = await context();
+  if (!key) return { pending: 0, refused: 0 };
+  const [pending, refused] = await Promise.all(
+    [PENDING_INDEX, REFUSED_INDEX].map((index) => countMarked(index, key)));
   return { pending, refused };
 }
 
 // Pending rows of a budget that is not the active one, for the switcher.
-export async function pendingCountFor(key) {
-  const { db } = await context();
-  let count = 0;
-  for (const table of TABLES) {
-    const rows = await requestToPromise(
-      db.transaction(table).objectStore(table).index(BUDGET_INDEX)
-        .getAll(IDBKeyRange.only(key)),
-    );
-    count += rows.filter((row) => row._pending).length;
-  }
-  return count;
-}
-
-export async function conflictRows() {
-  const out = [];
-  for (const table of TABLES) {
-    for (const row of await getAll(table)) {
-      if (row._conflict) out.push({ table, row });
-    }
-  }
-  return out;
-}
+export const pendingCountFor = (key) => countMarked(PENDING_INDEX, key);
 
 // --- meta ---------------------------------------------------------------
 // Scoped to the active budget by default: last_seq, the recurrence
