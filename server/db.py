@@ -352,7 +352,31 @@ def _categories_by_id(conn: sqlite3.Connection) -> None:
                      (json.dumps(template, ensure_ascii=False), row["id"]))
 
 
-MIGRATIONS = (_first_tables, _add_generation, _categories_by_id)
+def _add_targets(conn: sqlite3.Connection) -> None:
+    """How much to spend in a month, for the household or for one person.
+
+    A row holds from its month on, until the next one for the same person and
+    category. Changing a target therefore leaves the months before as they were
+    judged at the time, and 0 is how one comes to an end.
+    """
+    _run_script(conn, """
+CREATE TABLE targets (
+    id           TEXT PRIMARY KEY,  -- made of the next three: see core/targets.js
+    user_id      TEXT NOT NULL,     -- '' = the household
+    category_id  TEXT NOT NULL,     -- '' = everything spent
+    month        TEXT NOT NULL,     -- yyyy-mm, the first it is for
+    amount_cents INTEGER NOT NULL,
+    device_id    TEXT,
+    created_at   TEXT,
+    updated_at   TEXT NOT NULL,
+    deleted      INTEGER NOT NULL DEFAULT 0,
+    server_seq   INTEGER NOT NULL
+);
+CREATE INDEX idx_targets_seq ON targets(server_seq);
+""")
+
+
+MIGRATIONS = (_first_tables, _add_generation, _categories_by_id, _add_targets)
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

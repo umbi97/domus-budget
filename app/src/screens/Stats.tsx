@@ -10,18 +10,11 @@ import { Button, Chip, Dialog, EmptyState, Field, Glyph, Input, MemberMark, Pane
 import { PeopleField } from '../forms/fields'
 import { signed, signedPercent } from '../lib/labels'
 import { useReplica } from '../state/replica'
-import type { Direction, Replica } from '../state/types'
+import type { Direction, Flow, Replica } from '../state/types'
 import { openLedger } from './Ledger'
+import { Targets } from './Targets'
 
 interface Period { from: string; to: string }
-interface Flow {
-  date: string
-  cents: number
-  kind: Direction
-  source: 'transaction' | 'invoice' | 'contract'
-  category?: string
-  subcategory?: string
-}
 interface Group {
   key: string
   source: Flow['source']
@@ -106,6 +99,7 @@ export function StatsScreen() {
 
       <Totals now={now} before={then} yearly={preset === 'ytd' || preset === 'prev'} />
       <Unpaid person={person} />
+      <Targets person={person} flows={flows} />
 
       <div className="two-up">
         {monthly.length > 1 ? (

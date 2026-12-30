@@ -57,6 +57,14 @@ def valuation(**over):
     return row
 
 
+def target(**over):
+    row = {"id": "target::c1:2026-06", "updated_at": "2026-06-01T00:00:00Z",
+           "deleted": 0, "user_id": "", "category_id": "c1",
+           "month": "2026-06", "amount_cents": 40000}
+    row.update(over)
+    return row
+
+
 # --- the rows a real device sends ---------------------------------------
 
 def test_a_normal_category_is_accepted():
@@ -308,6 +316,40 @@ def test_a_price_declares_where_it_came_from(bad):
     with pytest.raises(ValidationError):
         validate_row("valuations", valuation(source=bad))
     validate_row("valuations", valuation(source="quotes"))
+
+
+# --- targets ------------------------------------------------------------
+
+def test_a_target_for_a_category_or_a_person_or_everything_is_accepted():
+    validate_row("targets", target())
+    validate_row("targets", target(user_id="u1"))
+    validate_row("targets", target(category_id=""))
+    # Taken away, from this month on.
+    validate_row("targets", target(amount_cents=0))
+    validate_row("targets", {"id": "x", "deleted": 1,
+                             "updated_at": "2026-01-01T00:00:00Z"})
+
+
+@pytest.mark.parametrize("over", [
+    {"amount_cents": -1}, {"amount_cents": 10.5}, {"amount_cents": None},
+    {"amount_cents": "40000"}, {"amount_cents": 2 ** 53},
+    {"month": "2026-13"}, {"month": "2026-00"}, {"month": "2026-6"},
+    {"month": "2026-06-01"}, {"month": ""}, {"month": None}, {"month": 202606},
+    {"user_id": None}, {"category_id": None}, {"user_id": 7},
+    {"category_id": "c" * 3000}])
+def test_a_target_that_would_mean_nothing_is_rejected(over):
+    with pytest.raises(ValidationError):
+        validate_row("targets", target(**over))
+
+
+@pytest.mark.parametrize("missing", ["user_id", "category_id", "month",
+                                     "amount_cents"])
+def test_a_target_says_what_it_is_for(missing):
+    # The columns are NOT NULL: one left out would be bound as NULL.
+    row = target()
+    del row[missing]
+    with pytest.raises(ValidationError):
+        validate_row("targets", row)
 
 
 # --- the table allow-list ------------------------------------------------

@@ -288,7 +288,7 @@ def meta(**over):
     return row
 
 
-def test_every_investment_field_survives_a_round_trip(tmp_path):
+def test_every_field_survives_a_round_trip(tmp_path):
     """TABLE_FIELDS is interpolated into SQL column by column.
 
     A name that does not match the schema is not a type error anywhere: it is
@@ -314,10 +314,14 @@ def test_every_investment_field_survives_a_round_trip(tmp_path):
                 "id": "a1:2026-01-31", "asset_id": "a1", "date": "2026-01-31",
                 "unit_price_micro_cents": 10250000000, "source": "manual",
                 **meta()}},
+            {"table": "targets", "row": {
+                "id": "target:u1:c1:2026-01", "user_id": "u1",
+                "category_id": "c1", "month": "2026-01",
+                "amount_cents": 40000, **meta()}},
         ]
         results = sync.apply_changes(conn, changes)
         conn.commit()
-        assert [r["status"] for r in results] == ["applied"] * 3
+        assert [r["status"] for r in results] == ["applied"] * len(changes)
 
         # One row per table here, so keying by table is unambiguous; the
         # seeded categories come back too and are simply not looked at.
@@ -327,6 +331,20 @@ def test_every_investment_field_survives_a_round_trip(tmp_path):
             for field in sync.TABLE_FIELDS[table]:
                 assert back[table][field] == change["row"][field], \
                     f"{table}.{field}"
+    finally:
+        conn.close()
+
+
+def test_what_is_new_is_found_without_reading_everything(tmp_path):
+    """Every sync asks this of every table, and most of the time for nothing."""
+    path = tmp_path / "new.db"
+    db.init_budget_db(path, "en")
+    conn = db.get_connection(path)
+    try:
+        for table in sync.SYNCED_TABLES:
+            plan = conn.execute(f"EXPLAIN QUERY PLAN SELECT * FROM {table}"
+                                " WHERE server_seq > 1").fetchall()
+            assert "USING INDEX" in plan[0]["detail"], table
     finally:
         conn.close()
 

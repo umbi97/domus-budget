@@ -50,6 +50,14 @@ def invoice(**over):
     return {**row, **over}
 
 
+def target(**over):
+    row = {"id": "target::c1:2026-06", "user_id": "", "category_id": "c1",
+           "month": "2026-06", "amount_cents": 40000, "device_id": "a",
+           "created_at": "2026-06-01T10:00:00.000Z",
+           "updated_at": "2026-06-01T10:00:00.000Z", "deleted": 0}
+    return {**row, **over}
+
+
 def push(conn, *rows, table="transactions", last_seq=0, generation=None):
     """From a device that knows this file, unless told which one it knows."""
     return sync.handle_sync(conn, last_seq,
@@ -154,11 +162,37 @@ def test_an_app_from_before_1_0_is_not_sent_what_it_cannot_store(conn):
                 "unit_price_micro_cents": 1, "source": "manual",
                 "updated_at": "2026-01-31T10:00:00.000Z", "deleted": 0},
          table="valuations")
+    push(conn, target(), table="targets")
     old_app = sync.handle_sync(conn, 0, [])
     assert ids(old_app) == ["t1"] and ids(old_app, "valuations") == []
+    assert ids(old_app, "targets") == []
     # Its first exchange once updated: it has never been told a generation.
     updated = push(conn, last_seq=old_app["new_seq"], generation="")
     assert ids(updated, "valuations") == ["a1:2026-01-31"]
+    assert ids(updated, "targets") == ["target::c1:2026-06"]
+
+
+# --- targets ----------------------------------------------------------------
+
+def test_two_devices_setting_the_same_target_leave_one(conn):
+    push(conn, target(), table="targets")
+    later = target(amount_cents=45000, device_id="b",
+                   updated_at="2026-06-01T10:05:00.000Z")
+    assert statuses(push(conn, later, table="targets")) == ["applied"]
+    # The first again, from a device that has not heard: it lost.
+    answer = push(conn, target(), table="targets")
+    assert statuses(answer) == ["stale"]
+    assert conn.execute("SELECT COUNT(*) FROM targets").fetchone()[0] == 1
+    assert stored(conn, "target::c1:2026-06", "targets")["amount_cents"] == 45000
+
+
+def test_a_target_taken_away_is_a_row_like_any_other(conn):
+    """Were it deleted instead, the one before it would count again."""
+    push(conn, target(), target(id="target::c1:2026-09", month="2026-09",
+                                amount_cents=0), table="targets")
+    sent = {c["row"]["month"]: c["row"]["amount_cents"]
+            for c in sync.collect_changes(conn, 0) if c["table"] == "targets"}
+    assert sent == {"2026-06": 40000, "2026-09": 0}
 
 
 # --- invoice numbers -------------------------------------------------------

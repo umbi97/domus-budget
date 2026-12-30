@@ -64,6 +64,15 @@ SALARY = {
     "it": ("Tasse", "Stipendio", "Datore di lavoro"),
 }
 
+# How much to spend in a month, in whole currency units: whose target it is (''
+# for the household), the category ('' for everything), and the amount.
+TARGETS = {
+    "en": [("", "", 3200), ("", "Housing", 2100), ("", "Leisure", 450),
+           ("", "Transport", 350), ("Robin", "Leisure", 250)],
+    "it": [("", "", 3200), ("", "Alloggio", 2100), ("", "Svago", 450),
+           ("", "Trasporti", 350), ("Robin", "Svago", 250)],
+}
+
 # Invented assets: one of each shape the portfolio has to handle. The ETF gets a
 # monthly purchase plan, the share pays a dividend, the savings account is a
 # single-unit asset paid into and earning interest, and one holding is sold at a
@@ -157,6 +166,31 @@ def build_changes(months: int, lang: str, rng: random.Random) -> list:
     changes += build_refund(changes, patterns[-1][1], today)
     changes += build_investments(start, today, users, meta, rng)
     return changes
+
+
+def build_targets(categories, lang, today) -> list:
+    """What the household means to spend, set half a year ago, and Robin's own
+    for going out. They draw nothing from the random numbers either.
+
+    `categories` is the id of each by name: the server made them up when it
+    created the budget. One that has been renamed since is left without.
+    """
+    month = (today - timedelta(days=180)).strftime("%Y-%m")
+    now = iso_now()
+    targets = []
+    for who, name, amount in TARGETS[lang]:
+        if name and name not in categories:
+            continue
+        user_id = det_id("user", who) if who else ""
+        category_id = categories[name] if name else ""
+        targets.append({"table": "targets", "row": {
+            "id": f"target:{user_id}:{category_id}:{month}",
+            "user_id": user_id, "category_id": category_id, "month": month,
+            "amount_cents": amount * 100,
+            "device_id": "demo", "created_at": now, "updated_at": now,
+            "deleted": 0,
+        }})
+    return targets
 
 
 def build_refund(changes, subcategory, today) -> list:
@@ -375,6 +409,9 @@ def main() -> int:
 
     conn = db.get_connection(path)
     try:
+        categories = {row["name"]: row["id"] for row in conn.execute(
+            "SELECT id, name FROM categories WHERE deleted = 0")}
+        changes += build_targets(categories, args.seed_lang, date.today())
         results = sync.apply_changes(conn, changes)
         conn.commit()
     finally:

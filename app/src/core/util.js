@@ -75,6 +75,7 @@ const dateFmt = new Intl.DateTimeFormat(getLocale(), {
 const dateLongFmt = new Intl.DateTimeFormat(getLocale(), {
   weekday: 'short', day: 'numeric', month: 'long', year: 'numeric',
 });
+const monthFmt = new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric' });
 const monthShortFmt = new Intl.DateTimeFormat(getLocale(), { month: 'short' });
 const percentFmt = new Intl.NumberFormat(getLocale(), {
   style: 'percent', maximumFractionDigits: 1,
@@ -88,6 +89,11 @@ export function formatDate(iso) {
 export function formatDateLong(iso) {
   if (!iso) return t('common.emptyValue');
   return dateLongFmt.format(new Date(iso + 'T00:00:00'));
+}
+
+// Of a yyyy-mm.
+export function formatMonth(month) {
+  return monthFmt.format(new Date(`${month}-01T00:00:00`));
 }
 
 // month is 1-12. Any day-of-month formats the same short name.

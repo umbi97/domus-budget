@@ -142,6 +142,29 @@ export interface Valuation extends Row {
   source: 'manual' | 'quotes'
 }
 
+/** How much to spend in a month: see core/targets.js. */
+export interface Target extends Row {
+  /** '' = the household. */
+  user_id: string
+  /** '' = everything spent. */
+  category_id: string
+  /** yyyy-mm, the first it is for. */
+  month: string
+  /** 0 = none from then on. */
+  amount_cents: number
+}
+
+/** One line of income or expenses, whatever it was recorded as: core/flows.js. */
+export interface Flow {
+  date: string
+  cents: number
+  kind: Direction
+  source: 'transaction' | 'invoice' | 'contract'
+  category_id?: string
+  category?: string
+  subcategory?: string
+}
+
 export interface Replica {
   users: Member[]
   categories: Category[]
@@ -152,6 +175,7 @@ export interface Replica {
   assets: Asset[]
   investment_transactions: Operation[]
   valuations: Valuation[]
+  targets: Target[]
 }
 
 export interface Tables {
@@ -164,6 +188,7 @@ export interface Tables {
   assets: Asset
   investment_transactions: Operation
   valuations: Valuation
+  targets: Target
 }
 
 export type TableName = keyof Tables

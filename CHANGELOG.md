@@ -7,6 +7,38 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
+## 1.6.0 (not released yet)
+
+You can say how much you mean to spend in a month, and see how much is left.
+
+### Updating to this version
+
+- The three steps in the [installation guide](docs/INSTALL.md#updating) are
+  enough, and nobody has to enter a code again.
+- Phones and computers can be updated one at a time: 1.0.0 to 1.5.0 sync with the
+  same server as before. They do not show the targets, and get them all once they
+  are updated.
+- **Make the backup first**, as the guide says. The budget file gains a place for
+  the targets, and 1.5.0 refuses a file that has it. To go back, put the earlier
+  files back and restore that backup: what was recorded since then is lost.
+- Going back also **leaves the app blank** on the devices that had this version,
+  because it cannot open their copy of the budget. Clear the data of the site in
+  the browser, or remove the app together with its data, and connect again.
+
+### Monthly targets
+
+- In **Statistics** you can set a target for everything spent in the month, for
+  any category, or for both. Each shows what was spent and how much is left, or
+  how far over it you are, and opens the entries behind it.
+- The household has its targets and each person can have their own, which count
+  only their share of each expense, however it was split.
+- A target holds from the month it is set until you change it. The months before
+  keep the one they had, and you can look back at them.
+- While you set them, the form says what is usually spent in each category: the
+  average of the last three months.
+- Refunds give back room, as they lower what was spent. A device that can only
+  look sees the targets and cannot change them.
+
 ## 1.5.0 (2026-12-30)
 
 A shared expense no longer has to be divided equally.
