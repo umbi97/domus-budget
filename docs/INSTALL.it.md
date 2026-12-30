@@ -500,12 +500,13 @@ python -m uvicorn main:app --port 8322
 Poi apri `http://localhost:8322` su quella macchina e inserisci il codice. Quando hai
 finito chiudi il terminale: l'impostazione sparisce con lui.
 
-### Il file JSON non è un backup
+### Un file esportato non è un backup
 
 Da *Impostazioni → Bilancio* ogni dispositivo può esportare il bilancio attivo in un
-file JSON. Serve a leggere i numeri altrove: DOMUS non può ricaricarlo. Anche quel
-file è tutto il bilancio in chiaro, quindi non lasciarne copie dentro la cartella del
-progetto.
+file JSON. Serve a leggere i numeri altrove: DOMUS non può ricaricarlo. I file Excel
+e CSV esportati da Movimenti contengono le voci e nient'altro: né investimenti, né
+obiettivi, né ripetizioni. In tutti i tuoi numeri sono in chiaro, quindi non
+lasciarne copie dentro la cartella del progetto.
 
 ### Tenere i dati da un'altra parte
 
