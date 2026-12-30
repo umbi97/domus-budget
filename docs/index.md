@@ -59,8 +59,8 @@ devices. Financial data never passes through it.
 ## Can a couple or a family share one budget?
 
 That is what it was built for. An expense can belong to several people: the
-amount is split into shares, and per-person statistics use those. Categories are
-shared by everyone.
+amount is split in equal parts, by amounts or by percentages, and per-person
+statistics use those. Categories are shared by everyone.
 
 One server can also host **separate** budgets — your own, an elderly parent's —
 each with its own codes. A code grants either editing or read-only access, and a

@@ -52,8 +52,8 @@ Available in English and Italian, switchable in Settings.
   [Tailscale](docs/INSTALL.md#access-from-outside-the-house) gives you a real
   certificate in about ten minutes; the install guide walks through it.
 - **Built for a household, not one person.** An expense can belong to several
-  people: the amount is split into shares, and per-person statistics use those.
-  Categories are shared by everyone.
+  people: the amount is split in equal parts, by amounts or by percentages, and
+  per-person statistics use those. Categories are shared by everyone.
 - **Entry in seconds.** It starts from the amount, on a keypad that adds up
   (`12.5+3.2`). Subject and description complete themselves from past entries,
   and category and subcategory are proposed from the last time you used the same
@@ -162,8 +162,8 @@ Then:
   typed by someone in the household — so they are never translated. New budgets are seeded from the language chosen at creation.
 
 ```
-server/    FastAPI + SQLite (main.py, db.py, sync.py, filing.py, registry.py,
-           backup.py, quotes.py, manage.py)
+server/    FastAPI + SQLite (main.py, db.py, sync.py, filing.py, split.py,
+           registry.py, backup.py, quotes.py, manage.py)
 app/       the app: TypeScript and React over an engine in plain JavaScript
 webapp/    the app as the server gives it out, built from app/
 tools/     consistency checks, run with node
