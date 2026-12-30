@@ -50,11 +50,19 @@ no streaks, no notifications chasing you.
 ## Where does my data actually live?
 
 In one SQLite file per budget, on a machine you own. That file is the
-authoritative copy. A backup is one command and one file, JSON export is one
-click, and the database opens in any SQLite tool — so leaving is always possible.
+authoritative copy. A backup is one command and one file, the ledger is exported
+to Excel or CSV with a click, and the database opens in any SQLite tool — so
+leaving is always possible.
 
 A separate registry holds budget names, hashed access codes and connected
 devices. Financial data never passes through it.
+
+## Do I have to type everything?
+
+No. Choose the CSV or Excel file that any bank or card lets you download, check
+once which column is which, and give each name a category. Everything is shown
+before it is saved, and what the ledger has already is not added twice. The file
+is read on your device and goes nowhere.
 
 ## Can a couple or a family share one budget?
 
@@ -77,7 +85,7 @@ single phone can follow several budgets, even on different servers.
 | Offline use | Complete, including entry (over HTTPS) | Absent or read-only |
 | Shared household budget | Included, with per-person shares | Often paid |
 | Several separate budgets | Included, with per-budget permissions | Often paid |
-| Taking your data elsewhere | SQLite file + JSON export | Varies |
+| Taking your data elsewhere | SQLite file + Excel, CSV and JSON export | Varies |
 
 The comparison is deliberately generic: commercial apps change their terms
 constantly, and a service named today may be gone tomorrow.
@@ -88,8 +96,9 @@ Worth knowing before you install it:
 
 - **It needs a machine left running** for devices to sync with each other. If it
   is off you keep working offline and everything lines up when it returns.
-- **No automatic connection to banks or cards** — entries are typed in by hand.
-  That is also why there is nothing to authorise with any outside service.
+- **No automatic connection to banks or cards** — entries are typed in by hand, or
+  come from a file you download and check yourself. That is also why there is
+  nothing to authorise with any outside service.
 - **Read-only prevents changes, it does not hide data.** A connected device
   holds a complete copy of the budget; revoking its code stops its access from
   that moment on but erases nothing remotely.

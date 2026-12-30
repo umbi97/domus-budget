@@ -109,6 +109,11 @@ current access role at all times. No navigation pattern is prescribed by the bri
   range, person, category, amount, payment status and free text, each individually
   removable; sort by date or amount; a running total reflecting the active filter;
   grouped by day, loading progressively; tap to edit or inspect; delete with easy undo.
+- **Import and export** — a bank's or a card's CSV or Excel file, with columns matched
+  once per kind of file; transactions gathered by name and filed name by name; duplicates
+  recognised across files, devices and entries typed by hand; nothing written before a
+  final confirmation, and the whole file undoable. The ledger as listed goes out as an
+  Excel or CSV file.
 - **Statistics** — period presets and custom ranges, optional single-member filter;
   income/expense/balance top line with prior-period comparison; category and subcategory
   breakdown with share-of-total and trend; multi-category trend comparison at monthly,
@@ -123,7 +128,7 @@ current access role at all times. No navigation pattern is prescribed by the bri
   history.
 - **Settings** — members; a fully editable, reorderable, icon-based category taxonomy
   shared household-wide; recurring items with status and pause/adjust/end; language and
-  currency display preferences; sync status with manual trigger; one-click backup
+  currency display preferences; sync status with manual trigger; one-click JSON
   export; help.
 - **Access & sync** — shareable access codes granting **edit** or **view-only**,
   revocable by the server operator; one device pairs to and switches between multiple
@@ -131,7 +136,8 @@ current access role at all times. No navigation pattern is prescribed by the bri
 
 ### Constraints and non-goals
 
-- **No bank linking or transaction aggregation.** All entry is manual and deliberate.
+- **No bank linking or transaction aggregation.** Entries are typed, or come from a file
+  somebody downloaded, chose and checked: always deliberate.
 - **No gamification, no engagement-driving notifications.** The tone is calm and
   utilitarian.
 - **Effectively single-currency per household.** Plain values plus a display-currency
