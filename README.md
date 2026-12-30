@@ -25,7 +25,7 @@ Available in English and Italian, switchable in Settings.
 <p align="center">
   <img src="docs/screenshots/add.png" alt="The entry screen — recording a household expense offline" width="240">
   <img src="docs/screenshots/movements.png" alt="The ledger — income and expenses, day by day, with their totals" width="240">
-  <img src="docs/screenshots/stats.png" alt="Statistics — household income and spending, by month and per person" width="240">
+  <img src="docs/screenshots/stats.png" alt="Statistics — monthly targets, and household income and spending by month" width="240">
 </p>
 <p align="center">
   <img src="docs/screenshots/settings.png" alt="Settings — the household's categories, on this device and on the others" width="240">
@@ -54,6 +54,9 @@ Available in English and Italian, switchable in Settings.
 - **Built for a household, not one person.** An expense can belong to several
   people: the amount is split in equal parts, by amounts or by percentages, and
   per-person statistics use those. Categories are shared by everyone.
+- **Monthly targets.** Say how much to spend in a month, in all or by category,
+  and see how much is left. The household has its targets, and each person can
+  have their own.
 - **Entry in seconds.** It starts from the amount, on a keypad that adds up
   (`12.5+3.2`). Subject and description complete themselves from past entries,
   and category and subcategory are proposed from the last time you used the same

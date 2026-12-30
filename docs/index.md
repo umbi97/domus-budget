@@ -19,7 +19,7 @@ household, with per-person shares. Available in English and Italian.
 <p align="center">
   <img src="{{ '/screenshots/add.png' | relative_url }}" alt="Recording a household expense offline in DOMUS" width="230">
   <img src="{{ '/screenshots/movements.png' | relative_url }}" alt="The ledger — income and expenses, day by day, with their totals" width="230">
-  <img src="{{ '/screenshots/stats.png' | relative_url }}" alt="Household income and spending, by month and per person" width="230">
+  <img src="{{ '/screenshots/stats.png' | relative_url }}" alt="Monthly targets, and household income and spending by month" width="230">
 </p>
 
 [Install it]({{ '/install/' | relative_url }}) ·
@@ -60,7 +60,8 @@ devices. Financial data never passes through it.
 
 That is what it was built for. An expense can belong to several people: the
 amount is split in equal parts, by amounts or by percentages, and per-person
-statistics use those. Categories are shared by everyone.
+statistics use those. Categories are shared by everyone. Monthly spending targets
+can be for the household or for one person.
 
 One server can also host **separate** budgets — your own, an elderly parent's —
 each with its own codes. A code grants either editing or read-only access, and a

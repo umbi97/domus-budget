@@ -25,7 +25,7 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
 <p align="center">
   <img src="docs/screenshots/add.png" alt="La schermata di inserimento — registrare una spesa anche offline" width="240">
   <img src="docs/screenshots/movements.png" alt="I movimenti — entrate e uscite, giorno per giorno, con i totali" width="240">
-  <img src="docs/screenshots/stats.png" alt="Statistiche — entrate e uscite di casa, per mese e per persona" width="240">
+  <img src="docs/screenshots/stats.png" alt="Statistiche — obiettivi del mese, ed entrate e uscite di casa per mese" width="240">
 </p>
 <p align="center">
   <img src="docs/screenshots/settings.png" alt="Impostazioni — le categorie della famiglia, uguali su ogni dispositivo" width="240">
@@ -55,6 +55,9 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
   persone: l'importo si divide in parti uguali, per importi o in percentuale, e
   le statistiche per persona usano quelle parti. Le categorie sono condivise da
   tutti.
+- **Obiettivi del mese.** Di' quanto spendere in un mese, in tutto o per
+  categoria, e vedi quanto resta. La famiglia ha i suoi obiettivi, e ogni persona
+  può avere i propri.
 - **Inserimento in pochi secondi.** L'importo accetta le formule (`12,5+3,2`),
   soggetto e descrizione si completano da soli sui movimenti passati, e
   categoria e sottocategoria vengono proposte in base all'ultima volta che hai
