@@ -20,13 +20,13 @@ import { t } from './i18n.js';
 // point at it for the same reason.
 export const TABLES = [
   'users', 'categories', 'assets', 'transactions', 'invoices', 'contracts',
-  'investment_transactions', 'valuations', 'recurrences',
+  'investment_transactions', 'valuations', 'recurrences', 'targets',
 ];
 
 const DB_NAME = APP_ID;
-// v2 added the three investment stores, v3 the last two indexes below. Purely
-// additive, so upgrade() needs no branch: see the note above it.
-const DB_VERSION = 3;
+// v2 added the three investment stores, v3 the last two indexes below, v4 the
+// targets. Purely additive, so upgrade() needs no branch: see the note above it.
+const DB_VERSION = 4;
 
 // An index leaves out the rows that lack one of its fields. The last two hold
 // just the rows there is something to settle about, usually none, so looking for

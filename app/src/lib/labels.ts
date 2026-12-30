@@ -1,8 +1,10 @@
 import { isTracked } from '../core/operations.js'
 import { t } from '../core/i18n.js'
 import { kindOf, sizeOf } from '../core/kinds.js'
-import { formatDate, formatMoney, formatPercent } from '../core/util.js'
-import type { Asset, AssetClass, OperationKind, Recurrence, Replica, TableName, Tables } from '../state/types'
+import { formatDate, formatMoney, formatMonth, formatPercent } from '../core/util.js'
+import type {
+  Asset, AssetClass, OperationKind, Recurrence, Replica, TableName, Tables, Target,
+} from '../state/types'
 
 export const assetClassLabel = (assetClass: AssetClass) => t(`assetClass.${assetClass || 'other'}`)
 
@@ -39,6 +41,11 @@ export type Entry = { [T in TableName]: { table: T; row: Tables[T] } }[TableName
 
 const joined = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ')
 
+const targetName = ({ category_id }: Target, { categories }: Replica) => (
+  category_id
+    ? categories.find((one) => one.id === category_id)?.name ?? '?'
+    : t('targets.everything'))
+
 /** Which entry this is, in one line, wherever it has to be named out of place. */
 export function describe({ table, row }: Entry, replica: Replica): string {
   switch (table) {
@@ -57,6 +64,9 @@ export function describe({ table, row }: Entry, replica: Replica): string {
     case 'valuations':
       return joined(t('valuation.title', { name: nameIn(replica.assets, row.asset_id) ?? '?' }),
         formatDate(row.date))
+    case 'targets':
+      return joined(t('targets.one'), targetName(row, replica), nameIn(replica.users, row.user_id),
+        row.amount_cents ? formatMoney(row.amount_cents) : t('targets.noTarget'), formatMonth(row.month))
     case 'recurrences':
       return joined(t('recurrence.sheetTitle'), recurrenceTitle(row, replica))
     default:

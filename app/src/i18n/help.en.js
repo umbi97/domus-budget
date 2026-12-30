@@ -144,6 +144,15 @@ export default [
       { type: 'p', text: 'The totals and the breakdown count exactly the days you chose. The charts always show whole months, so that one can be compared with another: a period that starts on 30 November shows all of November, and says so above the chart. The month in progress is drawn paler.' },
       { type: 'p', text: 'A paid invoice and a contract are income too. They have no category, so the breakdown of income gives each of them a row of its own, and the rows always add up to the total.' },
       { type: 'p', text: 'A refund is taken off the expenses of its category, on the day it arrived. When more came back than was spent, the category shows an amount below zero and has no share.' },
+      { type: 'h3', text: 'Monthly targets' },
+      { type: 'p', text: 'In Statistics you can say how much you mean to spend in a month: in all, by category, or both. Each target then shows what was spent and how much is left, or how far over it you are. Tap one to see the entries behind it.' },
+      { type: 'ul', items: [
+        'With Everyone chosen they are the targets of the household. Choose a person to set and see their own: those count only their share of each expense.',
+        'A target holds from this month on, until you change it. The months before keep the one they had: use the arrows to look back at them.',
+        'While you set them you can see what is usually spent, which is the average of the last three months.',
+        'To take one away, leave its field empty.',
+      ] },
+      { type: 'p', text: 'A target always counts a whole month, from the first day to the last, whatever period you chose above. It never stops you from recording an expense.' },
     ],
   },
   {

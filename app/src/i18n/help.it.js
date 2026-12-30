@@ -144,6 +144,15 @@ export default [
       { type: 'p', text: 'I totali e la ripartizione contano esattamente i giorni che hai scelto. I grafici mostrano sempre mesi interi, così si possono confrontare tra loro: un periodo che comincia il 30 novembre mostra tutto novembre, e lo dice sopra il grafico. Il mese in corso è disegnato più chiaro.' },
       { type: 'p', text: 'Anche una fattura pagata e un contratto sono entrate. Non hanno una categoria, quindi nella ripartizione delle entrate hanno una riga ciascuno, e la somma delle righe è sempre il totale.' },
       { type: 'p', text: 'Un rimborso è tolto dalle uscite della sua categoria, il giorno in cui è arrivato. Quando è tornato più di quanto si è speso, la categoria mostra un importo sotto zero e non ha un peso.' },
+      { type: 'h3', text: 'Obiettivi del mese' },
+      { type: 'p', text: 'In Statistiche puoi dire quanto intendi spendere in un mese: in tutto, per categoria, o entrambe le cose. Ogni obiettivo mostra poi quanto si è speso e quanto resta, o di quanto lo hai superato. Toccane uno per vedere le voci che lo compongono.' },
+      { type: 'ul', items: [
+        'Con Tutti sono gli obiettivi della famiglia. Scegli una persona per impostare e vedere i suoi: contano solo la sua parte di ogni spesa.',
+        'Un obiettivo vale da questo mese in poi, finché non lo cambi. I mesi prima tengono quello che avevano: usa le frecce per rivederli.',
+        'Mentre li imposti vedi quanto si spende di solito, cioè la media degli ultimi tre mesi.',
+        'Per toglierne uno, lascia vuoto il suo campo.',
+      ] },
+      { type: 'p', text: 'Un obiettivo conta sempre un mese intero, dal primo giorno all’ultimo, qualunque periodo tu abbia scelto sopra. Non ti impedisce mai di registrare una spesa.' },
     ],
   },
   {

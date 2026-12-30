@@ -113,7 +113,8 @@ current access role at all times. No navigation pattern is prescribed by the bri
   income/expense/balance top line with prior-period comparison; category and subcategory
   breakdown with share-of-total and trend; multi-category trend comparison at monthly,
   four-monthly and yearly granularity; a callout when unpaid invoices fall inside the
-  period.
+  period. Monthly targets, for the household or one member, on categories and on
+  everything spent: how much is left, month by month, and back in time.
 - **Investments** — mixed asset types (fund, ETF, share, bond, crypto, savings account,
   property), owned by the household or one member; total value, contributed, gain/loss;
   allocation by type; value-over-time against contributions; per-holding detail with

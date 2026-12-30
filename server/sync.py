@@ -47,12 +47,13 @@ KNOWS_PARTS = 3
 
 SYNCED_TABLES = ("users", "categories", "transactions", "invoices",
                  "contracts", "assets", "investment_transactions",
-                 "valuations", "recurrences")
+                 "valuations", "recurrences", "targets")
 
 # What an app from before version 1.0 may not know. One of these rows would stop
 # everything after it from arriving, so such an app is not sent any. It gets
 # them all once it is updated: its first exchange is then a complete one.
-NEW_IN_1_0 = ("assets", "investment_transactions", "valuations")
+UNKNOWN_BEFORE_1_0 = ("assets", "investment_transactions", "valuations",
+                      "targets")
 
 # Investment records: the values the app knows. Kept here rather than as CHECK
 # constraints in the schema, because a CHECK cannot be altered in SQLite
@@ -91,6 +92,7 @@ TABLE_FIELDS = {
         "record_type", "frequency", "start_date", "end_date", "resume_date",
         "active", "template",
     ),
+    "targets": ("user_id", "category_id", "month", "amount_cents"),
 }
 
 # Fields that travel as JSON values in the sync payload but are stored as
@@ -124,6 +126,7 @@ TEXT_FIELDS = {
     "valuations": ("asset_id", "date", "source"),
     "recurrences": ("record_type", "frequency", "start_date", "end_date",
                     "resume_date"),
+    "targets": ("user_id", "category_id", "month"),
 }
 
 # Every TEXT field above that holds a day, as yyyy-mm-dd.
@@ -141,6 +144,7 @@ DATE_FIELDS = {
 MAX_INT = 2 ** 53 - 1
 
 DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+MONTH_RE = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 # What Date.toISOString() and the seeding code write. Timestamps are compared
 # as text, so one in another spelling would compare as nonsense.
 TIMESTAMP_RE = re.compile(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d{1,6})?Z")
@@ -313,6 +317,14 @@ def validate_row(table: str, row: dict) -> None:
         return
 
     _require(_is_int(row.get("amount_cents")), "invalid amount_cents")
+
+    if table == "targets":
+        # 0 is a target taken away. Whether the person or the category exists is
+        # not asked, as for entries: the row may be the first to arrive.
+        _require(row["amount_cents"] >= 0, "negative amount_cents")
+        _require_present_text(table, row, ("user_id", "category_id", "month"))
+        _require(bool(MONTH_RE.fullmatch(row["month"])), "invalid month")
+        return
 
     if table == "transactions":
         # A refund is an expense below zero: see app/src/core/kinds.js. That is
@@ -702,7 +714,8 @@ def handle_sync(conn: sqlite3.Connection, last_seq: int, changes: list,
         _notice_replacement(conn, last_seq, known_generation)
     current = generation(conn)
     if known_generation is None:
-        tables = tuple(t for t in SYNCED_TABLES if t not in NEW_IN_1_0)
+        tables = tuple(t for t in SYNCED_TABLES
+                       if t not in UNKNOWN_BEFORE_1_0)
     else:
         tables = SYNCED_TABLES
         if known_generation != current:
