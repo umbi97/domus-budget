@@ -14,7 +14,7 @@ export const kindLabel = (kind: OperationKind, tracked: boolean) => (
 export const operationLabel = (kind: OperationKind, asset?: Asset) => (
   kindLabel(kind, !asset || isTracked(asset)))
 
-const nameIn = (rows: { id: string; name: string }[], id?: string) => (
+export const nameIn = (rows: { id: string; name: string }[], id?: string) => (
   rows.find((row) => row.id === id)?.name)
 
 export function recurrenceTitle({ record_type, template }: Recurrence, replica: Replica): string {

@@ -52,8 +52,9 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
   [Tailscale](docs/INSTALL.it.md#accesso-da-fuori-casa) ti dà un certificato
   vero in una decina di minuti; la guida all'installazione ti accompagna.
 - **Fatto per una famiglia, non per una persona.** Una spesa può essere di più
-  persone: l'importo si divide in quote e le statistiche per persona usano
-  quelle. Le categorie sono condivise da tutti.
+  persone: l'importo si divide in parti uguali, per importi o in percentuale, e
+  le statistiche per persona usano quelle parti. Le categorie sono condivise da
+  tutti.
 - **Inserimento in pochi secondi.** L'importo accetta le formule (`12,5+3,2`),
   soggetto e descrizione si completano da soli sui movimenti passati, e
   categoria e sottocategoria vengono proposte in base all'ultima volta che hai
@@ -167,8 +168,8 @@ Poi:
   nuovi partono dalla lingua scelta al momento della creazione.
 
 ```
-server/    FastAPI + SQLite (main.py, db.py, sync.py, filing.py, registry.py,
-           backup.py, quotes.py, manage.py)
+server/    FastAPI + SQLite (main.py, db.py, sync.py, filing.py, split.py,
+           registry.py, backup.py, quotes.py, manage.py)
 app/       l'app: TypeScript e React sopra un motore in JavaScript puro
 webapp/    l'app come la distribuisce il server, costruita da app/
 tools/     controlli di coerenza, si lanciano con node

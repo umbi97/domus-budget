@@ -6,10 +6,11 @@ import {
   frequencyLabel, lastOccurrence, materializeDue, needsRenewalReview, nextOccurrence,
 } from '../core/recurring.js'
 import { RENEWAL_ADVANCE_DAYS } from '../core/renewals.js'
-import { addMonths, formatDate, todayIso } from '../core/util.js'
+import { occurrenceShares } from '../core/split.js'
+import { addMonths, formatDate, formatMoney, todayIso } from '../core/util.js'
 import { Button, Dialog, Field } from '../components/ui'
-import { recurrenceType } from '../lib/labels'
-import { put, refresh } from '../state/replica'
+import { nameIn, recurrenceType } from '../lib/labels'
+import { put, refresh, useReplica } from '../state/replica'
 import { toast } from '../state/toast'
 import type { Recurrence } from '../state/types'
 import { AmountInput, DateInput, Pick } from './fields'
@@ -24,9 +25,17 @@ export function RecurrenceSheet({ rec, onClose, onSaved }: {
   onClose: () => void
   onSaved?: () => void
 }) {
+  const { users } = useReplica()
   const { root, errors, passes, saving, once } = useForm()
   const [amount, setAmount] = useState(formatAmountInput(sizeOf(rec.template)))
   const [end, setEnd] = useState(rec.end_date ?? '')
+
+  // Only the amount can be changed here, and the parts go with it.
+  const typed = parseAmount(amount)
+  const parts = rec.template.split && typed && occurrenceShares(
+    { ...rec.template, amount_cents: typed },
+    new Set(users.map((user) => user.id)),
+  )?.map((share) => `${nameIn(users, share.user_id)} ${formatMoney(share.share_cents)}`).join(', ')
 
   const today = todayIso()
   const expiring = isExpiring(rec)
@@ -99,7 +108,12 @@ export function RecurrenceSheet({ rec, onClose, onSaved }: {
             date: formatDate(rec.start_date),
           })}
         </p>
-        <Field label={t('recurrence.amountLabel')} name="amount" error={errors.amount}>
+        <Field
+          label={t('recurrence.amountLabel')}
+          name="amount"
+          error={errors.amount}
+          hint={parts ? t('recurrence.parts', { parts }) : undefined}
+        >
           {(control) => <AmountInput control={control} value={amount} onChange={setAmount} />}
         </Field>
         <Field label={t('recurrence.endLabel')} name="end" error={errors.end} hint={t('recurrence.endHint')}>

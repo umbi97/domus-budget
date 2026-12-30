@@ -40,7 +40,7 @@ export default [
         'Apri Inserisci e scegli di che cosa si tratta: un’uscita, un’entrata, un rimborso, una fattura, un contratto o un investimento.',
         'Scrivi l’importo, con i tasti sullo schermo o dalla tastiera, e premi Avanti.',
         'Scegli categoria e sottocategoria. Se hai già registrato lo stesso soggetto con la stessa descrizione, trovi già scelta la categoria usata allora.',
-        'Scegli chi riguarda. Con più persone l’importo viene diviso in parti uguali.',
+        'Scegli chi riguarda. Con più persone l’importo viene diviso, in parti uguali se non dici altro.',
         'Controlla la data: è oggi se non la cambi, e Ieri è a un tocco.',
         'Salva.',
       ] },
@@ -63,6 +63,14 @@ export default [
       ] },
       { type: 'h3', text: 'Dividere fra più persone' },
       { type: 'p', text: 'Seleziona più di una persona e l’importo viene diviso in parti uguali. I centesimi dispari vanno alle prime persone dell’elenco, così le parti sommano sempre esattamente al totale — mai un centesimo in più o in meno.' },
+      { type: 'p', text: 'Quando le parti non sono uguali, scegli Importi o Percentuali sotto i nomi. Ogni persona ha un campo con la sua parte.' },
+      { type: 'ul', items: [
+        'Cambia solo le parti che conosci. Le altre si dividono quello che resta: fra due persone ne basta una.',
+        'Per ridare a qualcuno quello che resta, svuota il suo campo.',
+        'Se le parti non fanno il totale, il modulo dice quanto manca o quanto c’è di troppo, e non salva finché non tornano.',
+        'Chi non paga nulla non va scelto fra le persone.',
+      ] },
+      { type: 'p', text: 'Se poi cambi l’importo, le parti mantengono le proporzioni, a meno che tu non cambi anche quelle. Una ricorrenza funziona allo stesso modo: ogni volta viene divisa nelle proporzioni con cui è iniziata.' },
     ],
   },
   {

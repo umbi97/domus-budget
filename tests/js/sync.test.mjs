@@ -619,6 +619,19 @@ test('a newer version from elsewhere waits behind an unsent edit', async () => {
   assert.equal(await phone.db.getMeta('last_seq'), 0);
 });
 
+test('a device says that it can divide in any parts, and gets no more rows for it', async () => {
+  // The server undoes the equal parts of an app that does not say so. Its answer
+  // is still 2: another number would mean everything has to be fetched again.
+  const server = newServer();
+  server.store('transactions', expense('t1', 1000));
+  const phone = await newDevice(server, 'phone');
+  await phone.sync.syncNow();
+  await phone.db.setMeta('format', 2); // what 1.2 to 1.4 had noted
+  server.requests.length = 0;
+  await phone.sync.syncNow();
+  assert.deepEqual(server.requests.map((r) => [r.format, r.last_seq]), [[3, 1]]);
+});
+
 test('a read-only device cannot write', async () => {
   const phone = await newDevice(newServer(), 'viewer', { role: 'viewer' });
   await assert.rejects(save(phone, 't1', 1000));

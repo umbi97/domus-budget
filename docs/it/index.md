@@ -62,8 +62,8 @@ dispositivi collegati. I dati finanziari non ci passano mai.
 ## Si può condividere un bilancio in famiglia?
 
 È il motivo per cui esiste. Una spesa può essere di più persone: l'importo si
-divide in quote e le statistiche per persona usano quelle. Le categorie sono
-condivise da tutti.
+divide in parti uguali, per importi o in percentuale, e le statistiche per
+persona usano quelle parti. Le categorie sono condivise da tutti.
 
 Un server può anche ospitare bilanci **separati** — quello di casa, quello dei
 genitori — ognuno con i suoi codici. Un codice dà il permesso di modificare

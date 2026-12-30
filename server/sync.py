@@ -14,9 +14,13 @@ the one the device knew, and its last_seq counts for nothing here. `changes` is
 then the whole budget, and the device sends back what it has that is missing or
 newer. An app from before version 1.0 sends no generation and gets neither.
 
-`format` is 2 for an app that files entries by the id of their category. One
-from before version 1.2 sends none, and goes by the names: it is given no ids,
-and any that come from it are ignored. See filing.py.
+`format` in a request says what the app knows. One from before version 1.2
+sends none, and goes by the names of the categories: it is given no ids, and any
+that come from it are ignored. See filing.py. One from before version 1.5 sends
+2, and divides every entry it edits into equal parts: see split.py. In a
+response it says how the rows of this server are written, which has not changed
+since they have ids: an app that sees another number than last time downloads
+everything again.
 
 Merge rule: a change is applied when the row does not exist yet or when its
 (updated_at, device_id) tuple is strictly greater than the stored one —
@@ -34,9 +38,12 @@ from datetime import date, datetime, timedelta, timezone
 
 from db import current_seq, generation, new_generation, next_seq
 from filing import Shelf, file_entry, refile, settle_parts, without_ids
+from split import keep_parts
 
-# The current way to write a row, and the first one with ids for categories.
-FORMAT = 2
+# What an app knows, as it says in `format`: the first with ids for categories,
+# and the first that can divide an amount into parts that are not equal.
+KNOWS_IDS = 2
+KNOWS_PARTS = 3
 
 SYNCED_TABLES = ("users", "categories", "transactions", "invoices",
                  "contracts", "assets", "investment_transactions",
@@ -519,23 +526,27 @@ NUMBER_TAKEN = "invoice_number_conflict"
 
 
 def apply_changes(conn: sqlite3.Connection, changes: list,
-                  row_format: int = FORMAT) -> list:
+                  row_format: int = KNOWS_PARTS) -> list:
     # Takes the write lock before reading anything. Otherwise two devices
     # syncing at the same instant could both look, both find their version to
     # be the newer one, and leave whichever wrote last.
     if changes and not conn.in_transaction:
         conn.execute("BEGIN IMMEDIATE")
-    if row_format < FORMAT:
+    if row_format < KNOWS_IDS:
         changes = [_from_names_only(change) for change in changes]
     shelf = Shelf(conn)
-    results = [_attempt(conn, shelf, change) for change in changes]
+
+    def attempt(change):
+        return _attempt(conn, shelf, change, row_format)
+
+    results = [attempt(change) for change in changes]
     # An invoice number may be freed by a change further on: the invoice that
     # had it was deleted or renumbered, and changes come in no useful order.
     waiting = [i for i, r in enumerate(results)
                if r.get("reason") == NUMBER_TAKEN]
     while waiting:
         for i in waiting:
-            results[i] = _attempt(conn, shelf, changes[i])
+            results[i] = attempt(changes[i])
         still = [i for i in waiting if results[i].get("reason") == NUMBER_TAKEN]
         if len(still) == len(waiting):
             break
@@ -550,13 +561,14 @@ def _from_names_only(change):
     return {"table": table, "row": without_ids(table, row)}
 
 
-def _attempt(conn: sqlite3.Connection, shelf: Shelf, change) -> dict:
+def _attempt(conn: sqlite3.Connection, shelf: Shelf, change,
+             row_format: int) -> dict:
     """Store one change, or say why not and leave no trace of it."""
     table, row = _split(change)
     result = _identity(table, row)
     conn.execute("SAVEPOINT change")
     try:
-        result["status"] = _apply(conn, shelf, table, row)
+        result["status"] = _apply(conn, shelf, table, row, row_format)
     except ValidationError as exc:
         result.update(status="rejected", reason=str(exc))
     except UNSTORABLE as exc:
@@ -569,7 +581,8 @@ def _attempt(conn: sqlite3.Connection, shelf: Shelf, change) -> dict:
     return result
 
 
-def _apply(conn: sqlite3.Connection, shelf: Shelf, table, row) -> str:
+def _apply(conn: sqlite3.Connection, shelf: Shelf, table, row,
+           row_format: int) -> str:
     _require(table in SYNCED_TABLES, "unknown table")
     _require(row is not None, "missing row")
     validate_row(table, row)
@@ -589,8 +602,11 @@ def _apply(conn: sqlite3.Connection, shelf: Shelf, table, row) -> str:
     else:
         if table in FILED_TABLES:
             stored = existing and _load(conn, table, "id = ?", row["id"])
-            row = file_entry(shelf, table, row,
-                             stored[0]["row"] if stored else None)
+            stored = stored[0]["row"] if stored else None
+            row = file_entry(shelf, table, row, stored)
+            if (table == "transactions" and stored and stored["shares"]
+                    and row_format < KNOWS_PARTS):
+                row = keep_parts(row, stored)
         _upsert(conn, table, row, next_seq(conn))
     return "applied"
 
@@ -707,12 +723,12 @@ def handle_sync(conn: sqlite3.Connection, last_seq: int, changes: list,
     new_seq = current_seq(conn)
     fresh = collect_changes(conn, last_seq, tables)
     fresh = _winners(conn, results, fresh) + fresh
-    if row_format < FORMAT:
+    if row_format < KNOWS_IDS:
         fresh = [_from_names_only(change) for change in fresh]
     return {
         "new_seq": new_seq,
         "generation": current,
-        "format": FORMAT,
+        "format": KNOWS_IDS,
         "results": results,
         "changes": fresh,
     }

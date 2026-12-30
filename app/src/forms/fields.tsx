@@ -290,8 +290,11 @@ export function CategoryFields({ category, subcategory, saved: before, errors, h
   )
 }
 
-/** Whose it is. With `cents`, each part of the split is printed beside the name. */
-export function PeopleField({ label, name, error, hint, value, onChange, single, household, cents }: {
+/** Whose it is. With `cents`, divided equally, each part is printed beside the
+    name. */
+export function PeopleField({
+  label, name, error, hint, value, onChange, single, household, cents, children,
+}: {
   label: string
   name: string
   error?: string
@@ -302,6 +305,8 @@ export function PeopleField({ label, name, error, hint, value, onChange, single,
   /** Offers the household as a whole, stored as ''. */
   household?: string
   cents?: number | null
+  /** What more there is to say about the people chosen. */
+  children?: ReactNode
 }) {
   const { users } = useReplica()
   const place = (id: string) => users.findIndex((user) => user.id === id)
@@ -345,6 +350,7 @@ export function PeopleField({ label, name, error, hint, value, onChange, single,
           </button>
         ))}
       </div>
+      {children}
     </Field>
   )
 }

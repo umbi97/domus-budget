@@ -342,6 +342,76 @@
   font-weight: 600;
 }
 
+/* One line for each person: who, their part, and the same in the other unit.
+   It breaks before the field when large text leaves no room for the name. */
+.parts {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.part {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+}
+
+.part__who {
+  display: flex;
+  flex: 1 1 6rem;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  font-size: var(--t-small);
+  font-weight: 500;
+}
+
+.part__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.part__field {
+  position: relative;
+  flex: 0 1 8rem;
+}
+
+.part__field > .input {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* What is left for them, which nobody typed. */
+.part__field > .input[data-rest] {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+.part__field[data-unit] > .input {
+  padding-right: 1.75rem;
+}
+
+.part__field[data-unit]::after {
+  content: attr(data-unit);
+  position: absolute;
+  right: var(--s-3);
+  top: 50%;
+  color: var(--ink-3);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.part__other {
+  flex: 0 0 5.5rem;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 /* --- category picker ------------------------------------------------------ */
 
 .cat-grid {

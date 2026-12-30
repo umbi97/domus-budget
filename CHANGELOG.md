@@ -7,6 +7,41 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
+## 1.5.0 (2026-12-30)
+
+A shared expense no longer has to be divided equally.
+
+### Updating to this version
+
+- The three steps in the [installation guide](docs/INSTALL.md#updating) are
+  enough, and nobody has to enter a code again.
+- Phones and computers can be updated one at a time: 1.0.0 to 1.4.0 sync with the
+  same server, and count everybody's part correctly. An expense that is corrected
+  on one of them keeps its proportions, unless the people are changed there: then
+  it is divided equally.
+- A repetition in parts that are not equal is recorded only by devices with this
+  version. The others receive what it records, as they do any entry.
+- To go back to 1.4.0, put the earlier files back. Nothing in the budget changes
+  form. Entries keep the parts they have until somebody edits them there, which
+  divides them equally. Repetitions in parts that are not equal record nothing
+  more until you update again: none of it is lost, and what was missed is recorded
+  then.
+
+### Parts that are not equal
+
+- With two or more people chosen, an entry can be split in **equal parts**, by
+  **amounts** or by **percentages**. Change only the parts you know: the others
+  share what is left, so between two people one is enough.
+- Parts that do not make the total are pointed out as you type, with how much is
+  missing or too much, and are not saved.
+- An entry that is opened again shows the parts it has. If you change its amount,
+  they keep their proportions.
+- It works for expenses, income and refunds, and for those that repeat. A
+  repetition keeps the proportions, and so does a change of its amount. The page
+  of the repetition says what each person pays.
+- Nothing changes for entries in equal parts, which is what every new one starts
+  as.
+
 ## 1.4.0 (2026-12-30)
 
 A refund lowers what you spent, instead of counting as income.

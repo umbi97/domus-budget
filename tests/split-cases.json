@@ -1,0 +1,19 @@
+{
+  "about": "How an amount is divided. app/src/core/split.js and server/split.py are both held to these.",
+  "cases": [
+    {"it": "divides in proportion", "cents": 10000, "weights": [70, 30], "shares": [7000, 3000]},
+    {"it": "reads only the proportion of the weights", "cents": 10000, "weights": [7, 3], "shares": [7000, 3000]},
+    {"it": "gives odd cents to the first of equals", "cents": 1001, "weights": [1, 1], "shares": [501, 500]},
+    {"it": "gives two odd cents to two of three equals", "cents": 1001, "weights": [5, 5, 5], "shares": [334, 334, 333]},
+    {"it": "gives the odd cent to whoever lost most of one", "cents": 100, "weights": [1, 2], "shares": [33, 67]},
+    {"it": "gives the odd cent to the last, when it lost most", "cents": 1000, "weights": [333, 333, 334], "shares": [333, 333, 334]},
+    {"it": "leaves parts that already add up as they are", "cents": 1000, "weights": [701, 200, 99], "shares": [701, 200, 99]},
+    {"it": "divides a refund as the expense it is for", "cents": -100, "weights": [1, 2], "shares": [-33, -67]},
+    {"it": "gives the odd cents of a refund to the first of equals", "cents": -1001, "weights": [1, 1], "shares": [-501, -500]},
+    {"it": "leaves somebody with nothing when there is too little", "cents": 1, "weights": [1, 1, 1], "shares": [1, 0, 0]},
+    {"it": "leaves nothing below zero in a refund too small", "cents": -1, "weights": [1, 9], "shares": [0, -1]},
+    {"it": "is exact with the largest amounts", "cents": 999999999999, "weights": [999999999998, 1], "shares": [999999999998, 1]},
+    {"it": "is exact where a floating point number is not", "cents": 900000000001, "weights": [700000000001, 299999999998], "shares": [630000000002, 269999999999]},
+    {"it": "gives all of it to one person", "cents": 1234, "weights": [3], "shares": [1234]}
+  ]
+}

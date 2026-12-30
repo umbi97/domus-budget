@@ -14,10 +14,12 @@ import {
 } from './db.js';
 import { debounce } from './util.js';
 
-// How this app writes a row, and which of the ways the server knows it wants an
-// answer in: 2 files entries by the id of their category. A server from before
+// What this app knows, for the server to answer in a way it understands and to
+// make up for what it does not: 2 files entries by the id of their category, 3
+// can divide an amount into parts that are not equal. The server answers with
+// how its rows are written, which is 2 since they have ids. One from before
 // version 1.2 says nothing about it, and that is 1. See server/sync.py.
-const FORMAT = 2;
+const FORMAT = 3;
 
 export const syncEvents = new EventTarget();
 

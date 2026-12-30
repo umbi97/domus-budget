@@ -4,12 +4,14 @@ import { descriptionsForSubject, lastCategoryForPair, transactionSubjects } from
 import { formatAmountInput, parseAmount } from '../core/formula.js'
 import { t } from '../core/i18n.js'
 import { kindOf, sizeOf, stored } from '../core/kinds.js'
-import { formatMoney, splitEqually, todayIso } from '../core/util.js'
+import { divide, EQUALLY, peopleIn, peopleOf, splitBy, splitOf } from '../core/split.js'
+import { formatMoney, todayIso } from '../core/util.js'
 import { Button, Field, Segmented } from '../components/ui'
 import { save, useReplica } from '../state/replica'
 import type { Kind, Transaction } from '../state/types'
 import { AmountInput, CategoryFields, DateInput, PeopleField, Suggested, useFiling } from './fields'
 import { endsAfter, ONCE, RepeatFields, startRepeating } from './Repeat'
+import { PartsField, SplitChoice, whatIsWrong } from './Split'
 import type { FormProps } from './types'
 import { useForm } from './useForm'
 
@@ -27,11 +29,13 @@ FormProps<Transaction> & { kind?: Kind }) {
   const [suggested, setSuggested] = useState(false)
   // The whole household is the common case.
   const [people, setPeople] = useState(
-    () => existing?.shares.map((share) => share.user_id) ?? users.map((user) => user.id))
+    () => (existing ? peopleIn(existing.shares, users) : users.map((user) => user.id)))
+  const [split, setSplit] = useState(() => (existing ? splitOf(existing.shares) : EQUALLY))
   const [repeat, setRepeat] = useState(ONCE)
 
   const kind = chosen ?? ownKind
   const cents = typed === undefined ? parseAmount(amount) : typed
+  const between = people.length > 1 ? split : EQUALLY
 
   // A pair of subject and description used before brings back the category it
   // was filed under. Only when somebody settles on the pair: opening an entry to
@@ -55,11 +59,13 @@ FormProps<Transaction> & { kind?: Kind }) {
   }
 
   const submit = () => once(async () => {
+    const { parts, problem } = divide(between, people, cents)
     if (!passes([
       ['amount', cents !== null && cents > 0, t('add.error.amount')],
       ['category', !!category, t('add.error.category')],
       ['subcategory', !category || !!subcategory, t('add.error.subcategory')],
       ['people', people.length > 0, t('add.error.people')],
+      ['split', !problem, whatIsWrong(problem, between.how, users)],
       ['date', !!date, t('add.error.date')],
       ['end', endsAfter(repeat, date), t('add.error.endAfterDate')],
     ])) return
@@ -71,10 +77,11 @@ FormProps<Transaction> & { kind?: Kind }) {
       subcategory,
     }
     if (repeat.frequency !== 'none') {
-      await startRepeating('transaction', repeat, date, { ...values, user_ids: people })
+      await startRepeating('transaction', repeat, date, { ...values, ...peopleOf(parts!) })
       return onSaved(t('add.recurrenceCreated'))
     }
-    await save('transactions', { ...values, date, shares: splitEqually(values.amount_cents, people) }, existing)
+    const shares = splitBy(values.amount_cents, parts!)
+    await save('transactions', { ...values, date, shares }, existing)
     onSaved(existing ? t('movements.saved') : t('add.savedAmount', { amount: formatMoney(cents) }))
   })
 
@@ -134,11 +141,23 @@ FormProps<Transaction> & { kind?: Kind }) {
         label={t('add.person')}
         name="people"
         error={errors.people}
-        hint={users.length > 1 ? t('add.peopleHint') : undefined}
+        hint={users.length > 1 && people.length === 1 ? t('add.peopleHint') : undefined}
         value={people}
         onChange={setPeople}
-        cents={cents}
-      />
+        cents={between.how === 'equal' ? cents : null}
+      >
+        {people.length > 1
+          ? <SplitChoice people={people} cents={cents} value={split} onChange={setSplit} /> : null}
+      </PeopleField>
+      {between.how === 'equal' ? null : (
+        <PartsField
+          people={people}
+          cents={cents}
+          value={split}
+          onChange={setSplit}
+          failed={!!errors.split}
+        />
+      )}
       <Field label={t('add.date')} name="date" error={errors.date}>
         {(control) => <DateInput control={control} value={date} onChange={setDate} quick />}
       </Field>
