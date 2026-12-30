@@ -74,10 +74,11 @@ Available in English and Italian, switchable in Settings.
   occasional freelance income.
 - **What the household owns, not only what it spends.** Funds, ETFs, shares, a
   savings account, a property: quantities, what they cost, what they are worth
-  now, gains realised and not, and how it is all split by type. Buying a fund
-  is not treated as an expense — the money moved from one place you keep it to
-  another — so it never distorts the spending figures, and a ledger entry
-  is recorded alongside only if you ask for one.
+  now, gains realised and not, what each of them earns per year, and how it is
+  all split by type. Buying a fund is not treated as an expense — the money
+  moved from one place you keep it to another — so it never distorts the
+  spending figures, and a ledger entry is recorded alongside only if you ask for
+  one.
 - **Nothing to build, nothing to lock you in.** The interface comes ready to
   serve and fetches nothing from anywhere else, not even its typefaces. The
   server is Python with FastAPI and SQLite: two dependencies in total.
