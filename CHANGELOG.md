@@ -7,6 +7,37 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
+## 1.4.0 (2026-12-30)
+
+A refund lowers what you spent, instead of counting as income.
+
+### Updating to this version
+
+- The three steps in the [installation guide](docs/INSTALL.md#updating) are
+  enough, and nobody has to enter a code again.
+- Phones and computers can be updated one at a time: 1.0.0 to 1.3.0 sync with the
+  same server, and count refunds correctly. They have no name for them, though:
+  they show a refund as an expense with a second minus sign, and cannot save a
+  change to it.
+- To go back to 1.3.0, put the earlier files back. Nothing in the budget changes
+  form.
+
+### Refunds
+
+- **Refund** is a third choice next to Expense and Income, for money that comes
+  back: something returned to a shop, or somebody paying their part. File it under
+  the category of the expense. It is taken off what was spent there, on the day it
+  arrives.
+- In the ledger a refund has its own label and a plus sign. The filter for
+  expenses includes refunds, as the totals do, and another shows only them.
+- In the statistics by category, one with more refunded than spent stays in the
+  list, with an amount below zero and no share. The shares of the others still
+  make 100%.
+- **Refunds already recorded as income stay as they are.** To correct one, open it
+  in the ledger, choose Refund and then the category of the expense.
+- The list of repetitions now says whether each one is an expense, an income or a
+  refund.
+
 ## 1.3.0 (2026-12-30)
 
 Syncing no longer slows down as the years add up.

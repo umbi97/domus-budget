@@ -12,7 +12,7 @@ import { signed } from '../lib/labels'
 import { useCanEdit } from '../state/budget'
 import { useReplica } from '../state/replica'
 import { go } from '../state/route'
-import type { LedgerType, Replica } from '../state/types'
+import type { Kind, LedgerType, Replica } from '../state/types'
 
 const TYPES: { value: LedgerType; label: string }[] = [
   { value: 'transaction', label: 'movements.tab.transactions' },
@@ -278,11 +278,15 @@ function Total({ label, value, income, due }: {
 
 /* --- filters -------------------------------------------------------------- */
 
+const DIRECTIONS: Record<Kind, string> = {
+  income: 'stats.income', expense: 'stats.expenses', refund: 'movements.filter.refunds',
+}
+
 function chipLabel(key: Key, value: string, { users }: Replica): string {
   switch (key) {
     case 'from': return t('movements.chip.from', { date: formatDate(value) })
     case 'to': return t('movements.chip.to', { date: formatDate(value) })
-    case 'direction': return t(value === 'income' ? 'stats.income' : 'stats.expenses')
+    case 'direction': return t(DIRECTIONS[value as Kind])
     case 'invoice_type': return t(`movements.invoiceType.${value}`)
     case 'person': return users.find((user) => user.id === value)?.name ?? '?'
     case 'paid': return t(value === 'paid' ? 'movements.filter.paid' : 'movements.filter.unpaid')
@@ -364,7 +368,7 @@ function FilterSheet({ type, filters, onApply, onClose }: {
         {type === 'transaction' ? (
           <>
             {select('direction', t('movements.filter.kind'), [
-              ['income', t('stats.income')], ['expense', t('stats.expenses')],
+              ['income', t(DIRECTIONS.income)], ['expense', t(DIRECTIONS.expense)], ['refund', t(DIRECTIONS.refund)],
             ])}
             {select('category', t('movements.filter.category'), categories.map((one) => [one.name, one.name]))}
             {subcategories.length

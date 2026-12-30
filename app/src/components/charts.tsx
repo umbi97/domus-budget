@@ -341,10 +341,12 @@ export function InAndOut({ months, format, says }: {
     >
       {({ x, y, band }) => {
         const wide = Math.min(24, Math.max(3, band * 0.36))
+        // Up from zero, or down where refunds were more than what was spent.
         const bar = (from: number, cents: number) => {
-          const height = y(0) - y(cents)
+          const height = Math.abs(y(0) - y(cents))
           const round = Math.min(4, height, wide / 2)
-          return `M${from},${y(0)}v${-(height - round)}q0,${-round} ${round},${-round}h${wide - 2 * round}q${round},0 ${round},${round}v${height - round}Z`
+          const up = cents < 0 ? -1 : 1
+          return `M${from},${y(0)}v${-up * (height - round)}q0,${-up * round} ${round},${-up * round}h${wide - 2 * round}q${round},0 ${round},${up * round}v${up * (height - round)}Z`
         }
         return (
           <>
@@ -382,7 +384,8 @@ export interface Ranked {
   id: string
   name: string
   cents: number
-  share: number
+  /** Null for what is no part of the whole: it has no bar and no percentage. */
+  share: number | null
   icon?: ReactNode
   /** Beside the share: how it moved, or how many there are. */
   also?: string
@@ -446,10 +449,12 @@ function Bar({ item, format }: { item: Ranked; format: (cents: number) => string
         <span className="ranked__value">{format(item.cents)}</span>
       </span>
       <span className="ranked__track" aria-hidden>
-        <span className="ranked__fill" style={{ width: `${Math.max(0.5, item.share * 100)}%` }} />
+        {item.share === null ? null : (
+          <span className="ranked__fill" style={{ width: `${Math.max(0.5, item.share * 100)}%` }} />
+        )}
       </span>
       <span className="ranked__meta">
-        <span>{formatPercent(item.share)}</span>
+        {item.share === null ? null : <span>{formatPercent(item.share)}</span>}
         {item.also ? <span>{item.also}</span> : null}
       </span>
     </span>

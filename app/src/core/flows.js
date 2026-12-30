@@ -9,10 +9,13 @@
 //   an invoice    is income on the day it is paid. Until then it is in the
 //                 unpaid list and nowhere else.
 //   a contract    is income on its payment date.
+//   a refund      comes off the expenses, on the day it is received. The entry it
+//                 pays back stays as it was: that money was spent that day.
 //   one person    counts their share of an entry; their own invoices and
 //                 contracts, whole.
 
 import { todayIso } from './util.js';
+import { change } from './periods.js';
 import {
   bucketKey, bucketLabel, bucketKeysBetween, bucketStartDate, bucketEndDate,
 } from './buckets.js';
@@ -82,6 +85,44 @@ export function byCategory(flows, kind) {
     }
   }
   return groups;
+}
+
+// The largest first, each with its part of `whole`; what came to nothing is left
+// out. More refunded than spent is an amount below zero: it stays, or the amounts
+// would no longer add up to the total, but it is no part of what was spent. The
+// others are measured between them, so that none is over 100% and together they
+// always make it.
+function divided(list, whole) {
+  const spent = list.reduce((sum, { cents }) => sum + Math.max(0, cents), 0);
+  return list
+    .filter(({ cents }) => cents !== 0)
+    .sort((a, b) => b.cents - a.cents)
+    .map((one) => ({
+      ...one,
+      share: one.cents > 0 && whole !== null ? (one.cents / spent) * whole : null,
+    }));
+}
+
+/**
+ * The groups of byCategory as they are shown: in order, with the part each one
+ * is of the whole (`share`), how much it `moved` since the period before, and its
+ * subcategories in `inside`.
+ *
+ * `share` is null where there is none, and `moved` where there is nothing to
+ * compare with: no percentage says how far it is from 20 given back to 100 spent.
+ */
+export function breakdown(now, before, kind) {
+  const were = byCategory(before, kind);
+  return divided([...byCategory(now, kind).values()], 1).map((group) => {
+    const { subcategories, ...rest } = group;
+    const past = were.get(group.key)?.cents ?? 0;
+    return {
+      ...rest,
+      moved: group.cents > 0 && past > 0 ? change(group.cents, past) : null,
+      inside: divided(
+        [...subcategories].map(([name, cents]) => ({ name, cents })), group.share),
+    };
+  });
 }
 
 /**

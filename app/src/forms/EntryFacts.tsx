@@ -1,4 +1,5 @@
 import { t } from '../core/i18n.js'
+import { kindOf, sizeOf } from '../core/kinds.js'
 import { formatQuantity } from '../core/units.js'
 import { formatDateLong, formatMoney } from '../core/util.js'
 import { Dialog } from '../components/ui'
@@ -14,14 +15,14 @@ function factsOf(entry: Entry, { users, assets }: Replica): Fact[] {
     case 'transactions': {
       const { row } = entry
       return [
-        [t(row.direction === 'income' ? 'add.income' : 'add.expense'), formatMoney(row.amount_cents)],
+        [t(`add.${kindOf(row)}`), formatMoney(sizeOf(row))],
         [t('add.date'), formatDateLong(row.date)],
         [t('add.subject'), row.subject],
         [t('add.description'), row.description],
         [t('add.category'), row.category],
         [t('add.subcategory'), row.subcategory],
         [t('add.person'), row.shares.length > 1
-          ? row.shares.map((share) => `${name(share.user_id)} ${formatMoney(share.share_cents)}`).join(', ')
+          ? row.shares.map((share) => `${name(share.user_id)} ${formatMoney(Math.abs(share.share_cents))}`).join(', ')
           : row.shares.map((share) => name(share.user_id)).join()],
       ]
     }

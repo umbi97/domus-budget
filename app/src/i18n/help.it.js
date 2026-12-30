@@ -37,7 +37,7 @@ export default [
     blocks: [
       { type: 'p', text: 'Inserisci è la porta d’ingresso ed è fatta per essere veloce: prima l’importo, poi la categoria, chi riguarda e la data. Da chi hai comprato e cosa sono facoltativi.' },
       { type: 'steps', items: [
-        'Apri Inserisci e scegli di che cosa si tratta: un’uscita, un’entrata, una fattura, un contratto o un investimento.',
+        'Apri Inserisci e scegli di che cosa si tratta: un’uscita, un’entrata, un rimborso, una fattura, un contratto o un investimento.',
         'Scrivi l’importo, con i tasti sullo schermo o dalla tastiera, e premi Avanti.',
         'Scegli categoria e sottocategoria. Se hai già registrato lo stesso soggetto con la stessa descrizione, trovi già scelta la categoria usata allora.',
         'Scegli chi riguarda. Con più persone l’importo viene diviso in parti uguali.',
@@ -46,6 +46,8 @@ export default [
       ] },
       { type: 'p', text: 'Puoi tornare a cambiare l’importo in qualsiasi momento: quello che hai compilato resta. Sotto, o di fianco su uno schermo largo, c’è quello che è stato registrato oggi, così vedi subito se qualcuno ha già inserito quello scontrino.' },
       { type: 'p', text: 'Il movimento è salvato subito sul tuo dispositivo, che il server sia raggiungibile o no. Arriva agli altri alla sincronizzazione successiva.' },
+      { type: 'h3', text: 'Rimborsi' },
+      { type: 'p', text: 'Quando ti tornano dei soldi per qualcosa che hai pagato, perché l’hai restituito o perché qualcuno ti ha dato la sua parte, scegli Rimborso e la categoria in cui avevi registrato la spesa. Viene tolto da quanto hai speso lì, il giorno in cui arriva, e non conta come entrata. La spesa resta com’è.' },
     ],
   },
   {
@@ -110,7 +112,7 @@ export default [
       { type: 'p', text: 'Movimenti mostra tutto, giorno per giorno e dal più recente, con il totale di quello che stai guardando. Entrate e uscite, fatture e contratti hanno ciascuno il proprio elenco.' },
       { type: 'ul', items: [
         'Cerca una parola, ovunque sia stata scritta: soggetto, descrizione, categoria.',
-        'Filtra per periodo, categoria, persona, entrata/uscita o fascia di importo.',
+        'Filtra per periodo, categoria, persona, tipo o fascia di importo. I rimborsi sono elencati con le uscite, e si possono mostrare da soli.',
         'Ordina per data o per importo.',
         'I filtri attivi sono elencati sopra le voci, e si tolgono uno alla volta.',
       ] },
@@ -133,6 +135,7 @@ export default [
       { type: 'p', text: 'Ogni numero viene dalle stesse voci che vedi in Movimenti. Niente è stimato o proiettato.' },
       { type: 'p', text: 'I totali e la ripartizione contano esattamente i giorni che hai scelto. I grafici mostrano sempre mesi interi, così si possono confrontare tra loro: un periodo che comincia il 30 novembre mostra tutto novembre, e lo dice sopra il grafico. Il mese in corso è disegnato più chiaro.' },
       { type: 'p', text: 'Anche una fattura pagata e un contratto sono entrate. Non hanno una categoria, quindi nella ripartizione delle entrate hanno una riga ciascuno, e la somma delle righe è sempre il totale.' },
+      { type: 'p', text: 'Un rimborso è tolto dalle uscite della sua categoria, il giorno in cui è arrivato. Quando è tornato più di quanto si è speso, la categoria mostra un importo sotto zero e non ha un peso.' },
     ],
   },
   {

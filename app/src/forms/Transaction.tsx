@@ -3,22 +3,23 @@ import { placer } from '../core/categories.js'
 import { descriptionsForSubject, lastCategoryForPair, transactionSubjects } from '../core/data.js'
 import { formatAmountInput, parseAmount } from '../core/formula.js'
 import { t } from '../core/i18n.js'
+import { kindOf, sizeOf, stored } from '../core/kinds.js'
 import { formatMoney, splitEqually, todayIso } from '../core/util.js'
 import { Button, Field, Segmented } from '../components/ui'
 import { save, useReplica } from '../state/replica'
-import type { Direction, Transaction } from '../state/types'
+import type { Kind, Transaction } from '../state/types'
 import { AmountInput, CategoryFields, DateInput, PeopleField, Suggested, useFiling } from './fields'
 import { endsAfter, ONCE, RepeatFields, startRepeating } from './Repeat'
 import type { FormProps } from './types'
 import { useForm } from './useForm'
 
-export function TransactionForm({ existing, cents: typed, direction: chosen, onSaved, aside }:
-FormProps<Transaction> & { direction?: Direction }) {
+export function TransactionForm({ existing, cents: typed, kind: chosen, onSaved, aside }:
+FormProps<Transaction> & { kind?: Kind }) {
   const { users, categories } = useReplica()
   const { root, errors, passes, saving, once } = useForm()
 
-  const [ownDirection, setDirection] = useState<Direction>(existing?.direction ?? 'expense')
-  const [amount, setAmount] = useState(existing ? formatAmountInput(existing.amount_cents) : '')
+  const [ownKind, setKind] = useState<Kind>(existing ? kindOf(existing) : 'expense')
+  const [amount, setAmount] = useState(existing ? formatAmountInput(sizeOf(existing)) : '')
   const [date, setDate] = useState(existing?.date ?? todayIso())
   const [subject, setSubject] = useState(existing?.subject ?? '')
   const [description, setDescription] = useState(existing?.description ?? '')
@@ -29,7 +30,7 @@ FormProps<Transaction> & { direction?: Direction }) {
     () => existing?.shares.map((share) => share.user_id) ?? users.map((user) => user.id))
   const [repeat, setRepeat] = useState(ONCE)
 
-  const direction = chosen ?? ownDirection
+  const kind = chosen ?? ownKind
   const cents = typed === undefined ? parseAmount(amount) : typed
 
   // A pair of subject and description used before brings back the category it
@@ -63,8 +64,7 @@ FormProps<Transaction> & { direction?: Direction }) {
       ['end', endsAfter(repeat, date), t('add.error.endAfterDate')],
     ])) return
     const values = {
-      amount_cents: cents!,
-      direction,
+      ...stored(kind, cents!),
       subject: subject.trim(),
       description: description.trim(),
       category,
@@ -74,7 +74,7 @@ FormProps<Transaction> & { direction?: Direction }) {
       await startRepeating('transaction', repeat, date, { ...values, user_ids: people })
       return onSaved(t('add.recurrenceCreated'))
     }
-    await save('transactions', { ...values, date, shares: splitEqually(cents!, people) }, existing)
+    await save('transactions', { ...values, date, shares: splitEqually(values.amount_cents, people) }, existing)
     onSaved(existing ? t('movements.saved') : t('add.savedAmount', { amount: formatMoney(cents) }))
   })
 
@@ -86,9 +86,10 @@ FormProps<Transaction> & { direction?: Direction }) {
             options={[
               { value: 'expense', label: t('add.expense'), icon: 'arrow-up' },
               { value: 'income', label: t('add.income'), icon: 'arrow-down' },
+              { value: 'refund', label: t('add.refund'), icon: 'refund' },
             ]}
-            value={direction}
-            onChange={setDirection}
+            value={kind}
+            onChange={setKind}
           />
         </Field>
       )}
@@ -126,7 +127,7 @@ FormProps<Transaction> & { direction?: Direction }) {
         subcategory={subcategory}
         saved={existing}
         errors={errors}
-        hint={suggested ? t('add.suggested') : undefined}
+        hint={suggested ? t('add.suggested') : kind === 'refund' ? t('add.refund.hint') : undefined}
         onChange={choose}
       />
       <PeopleField

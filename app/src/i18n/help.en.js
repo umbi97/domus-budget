@@ -37,7 +37,7 @@ export default [
     blocks: [
       { type: 'p', text: 'Entry is the front door and is built to be quick: first the amount, then a category, who it was for and the date. Who you paid and what it was are optional.' },
       { type: 'steps', items: [
-        'Open Entry and choose what it is: an expense, an income, an invoice, a contract or an investment.',
+        'Open Entry and choose what it is: an expense, an income, a refund, an invoice, a contract or an investment.',
         'Enter the amount, with the keys on the screen or from the keyboard, and press Next.',
         'Choose a category and a subcategory. If you recorded the same subject and description before, the category used then is already chosen.',
         'Choose who it concerns. With more than one person the amount is split into equal parts.',
@@ -46,6 +46,8 @@ export default [
       ] },
       { type: 'p', text: 'You can go back and change the amount at any point: what you have filled in stays. Below, or beside it on a wide screen, is what was recorded today, so you can see at once whether somebody has already entered that receipt.' },
       { type: 'p', text: 'The entry is saved on your device immediately, whether or not the server is reachable. It reaches everyone else at the next sync.' },
+      { type: 'h3', text: 'Refunds' },
+      { type: 'p', text: 'When money comes back for something you paid, because you returned it or somebody paid their part, choose Refund and the category the expense was filed under. It is taken off what was spent there, on the day it arrives, and is not counted as income. The expense itself stays as it is.' },
     ],
   },
   {
@@ -110,7 +112,7 @@ export default [
       { type: 'p', text: 'Ledger shows everything, a day at a time and the most recent first, with a total for whatever you are looking at. Income and expenses, invoices and contracts each have a list of their own.' },
       { type: 'ul', items: [
         'Search for a word, wherever it was written: subject, description, category.',
-        'Filter by period, category, person, direction or amount range.',
+        'Filter by period, category, person, kind or amount range. Refunds are listed with the expenses, and can be shown by themselves.',
         'Sort by date or by amount.',
         'The filters in force are listed above the entries, and can be removed one at a time.',
       ] },
@@ -133,6 +135,7 @@ export default [
       { type: 'p', text: 'Every figure comes from the same entries you see in Ledger. Nothing is estimated or projected.' },
       { type: 'p', text: 'The totals and the breakdown count exactly the days you chose. The charts always show whole months, so that one can be compared with another: a period that starts on 30 November shows all of November, and says so above the chart. The month in progress is drawn paler.' },
       { type: 'p', text: 'A paid invoice and a contract are income too. They have no category, so the breakdown of income gives each of them a row of its own, and the rows always add up to the total.' },
+      { type: 'p', text: 'A refund is taken off the expenses of its category, on the day it arrived. When more came back than was spent, the category shows an amount below zero and has no share.' },
     ],
   },
   {

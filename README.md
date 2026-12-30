@@ -61,9 +61,10 @@ Available in English and Italian, switchable in Settings.
 - **Fixed costs record themselves.** Rent, subscriptions, insurance: weekly,
   monthly or yearly repetition, catching up on days the app was closed, with a
   notice when a repetition is about to end.
-- **Not only income and expenses.** It also handles invoices — sequential
-  numbering per person and year, payment status — and contracts, which is
-  useful to anyone with occasional freelance income.
+- **Not only income and expenses.** A refund comes off what you spent, instead
+  of passing for income. Invoices have sequential numbering per person and year
+  and a payment status, and with contracts they are useful to anyone with
+  occasional freelance income.
 - **What the household owns, not only what it spends.** Funds, ETFs, shares, a
   savings account, a property: quantities, what they cost, what they are worth
   now, gains realised and not, and how it is all split by type. Buying a fund
