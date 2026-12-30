@@ -3,6 +3,7 @@
 
 import { normalize } from './data.js';
 import { parseAmount } from './formula.js';
+import { kindOf, sizeOf } from './kinds.js';
 
 /** The day an entry belongs to, and where its texts are. */
 const DATE = { transaction: 'date', invoice: 'issue_date', contract: 'payment_date' };
@@ -35,7 +36,11 @@ export function passes(type, row, filters) {
       ? row.shares.map((share) => share.user_id) : [row.user_id];
     if (!people.includes(filters.person)) return false;
   }
-  for (const key of ['direction', 'category', 'subcategory', 'invoice_type']) {
+  // Refunds are among the expenses, as they are in every total of them, and can
+  // also be asked for by themselves.
+  if (on('direction') && filters.direction !== row.direction
+    && filters.direction !== kindOf(row)) return false;
+  for (const key of ['category', 'subcategory', 'invoice_type']) {
     if (on(key) && row[key] !== filters[key]) return false;
   }
   for (const key of ['year', 'number']) {
@@ -45,8 +50,7 @@ export function passes(type, row, filters) {
   // One that is not an amount is not a limit either.
   const min = on('min') ? parseAmount(filters.min) : null;
   const max = on('max') ? parseAmount(filters.max) : null;
-  return (min === null || row.amount_cents >= min)
-    && (max === null || row.amount_cents <= max);
+  return (min === null || sizeOf(row) >= min) && (max === null || sizeOf(row) <= max);
 }
 
 /** `sort` is `date-desc`, `date-asc`, `amount-desc` or `amount-asc`. */
@@ -55,14 +59,15 @@ export function sorted(type, rows, sort) {
   const sign = direction === 'desc' ? -1 : 1;
   const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   return rows.slice().sort((a, b) => sign * (
-    (key === 'amount' ? a.amount_cents - b.amount_cents : 0)
+    (key === 'amount' ? sizeOf(a) - sizeOf(b) : 0)
     || compare(dayOf(type, a), dayOf(type, b))
     // Within one day, in the order they were entered.
     || compare(a.created_at || '', b.created_at || '')
     || compare(a.id, b.id)));
 }
 
-/** Whole cents. An invoice nobody has paid is owed, and counts all the same. */
+/** Whole cents. An invoice nobody has paid is owed, and counts all the same; a
+    refund is below zero, and comes off the expenses by itself. */
 export function totalsOf(type, rows) {
   const totals = { count: rows.length, income: 0, expense: 0, balance: 0, unpaid: 0 };
   for (const row of rows) {

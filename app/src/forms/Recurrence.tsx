@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { formatAmountInput, parseAmount } from '../core/formula.js'
 import { t } from '../core/i18n.js'
+import { kindOf, sizeOf } from '../core/kinds.js'
 import {
   frequencyLabel, lastOccurrence, materializeDue, needsRenewalReview, nextOccurrence,
 } from '../core/recurring.js'
 import { RENEWAL_ADVANCE_DAYS } from '../core/renewals.js'
 import { addMonths, formatDate, todayIso } from '../core/util.js'
 import { Button, Dialog, Field } from '../components/ui'
+import { recurrenceType } from '../lib/labels'
 import { put, refresh } from '../state/replica'
 import { toast } from '../state/toast'
 import type { Recurrence } from '../state/types'
@@ -23,7 +25,7 @@ export function RecurrenceSheet({ rec, onClose, onSaved }: {
   onSaved?: () => void
 }) {
   const { root, errors, passes, saving, once } = useForm()
-  const [amount, setAmount] = useState(formatAmountInput(rec.template.amount_cents))
+  const [amount, setAmount] = useState(formatAmountInput(sizeOf(rec.template)))
   const [end, setEnd] = useState(rec.end_date ?? '')
 
   const today = todayIso()
@@ -48,8 +50,10 @@ export function RecurrenceSheet({ rec, onClose, onSaved }: {
       ['amount', cents !== null && cents > 0, t('recurrence.amountPositive')],
       ['end', !end || end >= rec.start_date, t('recurrence.endAfterStart')],
     ])) return
+    // A refund is typed as any amount is, and goes on being one.
+    const amount_cents = kindOf(rec.template) === 'refund' ? -cents! : cents!
     await finish({
-      ...rec, end_date: end || null, template: { ...rec.template, amount_cents: cents! },
+      ...rec, end_date: end || null, template: { ...rec.template, amount_cents },
     }, t('recurrence.updated'))
   })
 
@@ -90,7 +94,7 @@ export function RecurrenceSheet({ rec, onClose, onSaved }: {
         ) : null}
         <p className="prose quiet">
           {t('recurrence.summary', {
-            type: t(`recordType.${rec.record_type}`),
+            type: recurrenceType(rec),
             frequency: frequencyLabel(rec.frequency),
             date: formatDate(rec.start_date),
           })}

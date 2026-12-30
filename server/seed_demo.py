@@ -154,8 +154,35 @@ def build_changes(months: int, lang: str, rng: random.Random) -> list:
             }})
         day += timedelta(days=1)
 
+    changes += build_refund(changes, patterns[-1][1], today)
     changes += build_investments(start, today, users, meta, rng)
     return changes
+
+
+def build_refund(changes, subcategory, today) -> list:
+    """The last present that was bought, taken back to the shop a week later.
+
+    A refund is an expense below zero. This one draws nothing from the random
+    numbers, so that everything else in the demo stays as it was.
+    """
+    week = timedelta(days=7)
+    bought = [c["row"] for c in changes
+              if c["table"] == "transactions"
+              and c["row"]["subcategory"] == subcategory
+              and c["row"]["date"] <= (today - week).isoformat()]
+    if not bought:
+        return []
+    present = bought[-1]
+    back = (date.fromisoformat(present["date"]) + week).isoformat()
+    return [{"table": "transactions", "row": {
+        **present,
+        "id": det_id("refund", present["id"]),
+        "date": back,
+        "created_at": f"{back}T06:00:00Z",
+        "amount_cents": -present["amount_cents"],
+        "shares": [{**share, "share_cents": -share["share_cents"]}
+                   for share in present["shares"]],
+    }}]
 
 
 def build_investments(start, today, users, meta, rng) -> list:

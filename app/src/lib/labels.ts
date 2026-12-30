@@ -1,5 +1,6 @@
 import { isTracked } from '../core/operations.js'
 import { t } from '../core/i18n.js'
+import { kindOf, sizeOf } from '../core/kinds.js'
 import { formatDate, formatMoney, formatPercent } from '../core/util.js'
 import type { Asset, AssetClass, OperationKind, Recurrence, Replica, TableName, Tables } from '../state/types'
 
@@ -29,6 +30,11 @@ export function recurrenceTitle({ record_type, template }: Recurrence, replica: 
   return template.contractor || t('recordType.contract')
 }
 
+/** What it records each time: an expense, an income and a refund are three
+    different things to be told is coming. */
+export const recurrenceType = ({ record_type, template }: Recurrence): string => (
+  t(record_type === 'transaction' ? `add.${kindOf(template)}` : `recordType.${record_type}`))
+
 export type Entry = { [T in TableName]: { table: T; row: Tables[T] } }[TableName]
 
 const joined = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ')
@@ -37,7 +43,8 @@ const joined = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(
 export function describe({ table, row }: Entry, replica: Replica): string {
   switch (table) {
     case 'transactions':
-      return joined(row.subject || row.subcategory, formatMoney(row.amount_cents), formatDate(row.date))
+      return joined(row.subject || row.subcategory, kindOf(row) === 'refund' ? t('add.refund') : undefined,
+        formatMoney(sizeOf(row)), formatDate(row.date))
     case 'invoices':
       return joined(t('movements.invoiceTitle', { number: row.number, year: row.year }),
         row.subject, formatMoney(row.amount_cents))

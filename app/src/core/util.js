@@ -63,8 +63,10 @@ const moneyFmt = new Intl.NumberFormat(getLocale(), {
   useGrouping: 'always',
 });
 
+// With the minus sign the rest of the screen uses, where most languages would
+// write a hyphen: expenses can be below zero too, next to a balance that is.
 export function formatMoney(cents) {
-  return moneyFmt.format((cents || 0) / 100);
+  return moneyFmt.format((cents || 0) / 100).replace('-', '−');
 }
 
 const dateFmt = new Intl.DateTimeFormat(getLocale(), {

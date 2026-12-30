@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const {
-  buildFlows, flowsBetween, sumBy, byCategory, chartWindow, bucketize,
+  buildFlows, flowsBetween, sumBy, byCategory, breakdown, chartWindow, bucketize,
 } = await import('../../app/src/core/flows.js');
 const { axisTicks } = await import('../../app/src/core/axis.js');
 
@@ -76,6 +76,99 @@ test('subcategories add up to their category', () => {
   assert.equal(food.cents, 1750);
   assert.deepEqual([...food.subcategories], [['Groceries', 1500],
     ['Restaurants', 250]]);
+});
+
+// --- refunds ----------------------------------------------------------------
+
+const refund = (date, cents, over = {}) => entry(date, -cents, over);
+
+test('a refund lowers what was spent, and is not income', () => {
+  // 100.00 spent in November, 30.00 given back in December: December is the
+  // month it counts in, and ends up with 50.00 - 30.00.
+  const flows = buildFlows([entry('2026-11-20', 10000),
+    entry('2026-12-02', 5000), refund('2026-12-05', 3000)], [], []);
+  assert.equal(sumBy(flows, 'expense'), 12000);
+  assert.equal(sumBy(flows, 'income'), 0);
+  const window = chartWindow(LAST_30_DAYS, 'month', { today: TODAY });
+  assert.deepEqual(bucketize(flows, window, 'month', { today: TODAY })
+    .map(({ income: came, expense }) => [came, expense]), [[0, 10000], [0, 2000]]);
+});
+
+test('one person gets back their share of a refund', () => {
+  // 30.01 back between two: 15.00 to Anna and 15.01 to Bruno.
+  const row = refund('2026-12-05', 3001);
+  const spent = (person) => sumBy(buildFlows([row], [], [], person), 'expense');
+  assert.deepEqual([spent('anna'), spent('bruno')], [-1500, -1501]);
+});
+
+// --- the breakdown ----------------------------------------------------------
+
+const inFood = (cents, over) => entry('2026-12-01', cents, over);
+const inHome = (cents, over = {}) => entry('2026-12-01', cents,
+  { category: 'Home', subcategory: 'Rent', ...over });
+const parts = (rows, before = [], kind = 'expense') => breakdown(
+  buildFlows(rows, [], []), buildFlows(before, [], []), kind);
+const total = (list) => list.reduce((sum, { share }) => sum + (share ?? 0), 0);
+
+test('the breakdown goes from the largest, with the part of each', () => {
+  const [home, food] = parts([inFood(1500), inFood(1000, { subcategory: 'Out' }), inHome(7500)]);
+  assert.deepEqual([home.category, home.cents, home.share], ['Home', 7500, 0.75]);
+  assert.deepEqual([food.category, food.cents, food.share], ['Food', 2500, 0.25]);
+  assert.deepEqual(food.inside.map(({ name, cents, share }) => [name, cents, share.toFixed(4)]),
+    [['Groceries', 1500, '0.1500'], ['Out', 1000, '0.1000']]);
+});
+
+test('a category with more refunded than spent keeps the total right', () => {
+  // Food 10.00 - 40.00, Home 75.00, Health 25.00: 70.00 in all.
+  const rows = [inFood(1000), inFood(-4000), inHome(7500),
+    inHome(2500, { category: 'Health' })];
+  const list = parts(rows);
+  assert.deepEqual(list.map(({ category, cents, share }) => [category, cents, share]),
+    [['Home', 7500, 0.75], ['Health', 2500, 0.25], ['Food', -3000, null]]);
+  assert.equal(list.reduce((sum, { cents }) => sum + cents, 0),
+    sumBy(buildFlows(rows, [], []), 'expense'));
+});
+
+test('the parts always make the whole, also inside a category', () => {
+  // Groceries 100.00, Out 20.00 - 80.00: Food is 40.00 of the 100.00 there are.
+  const list = parts([inFood(10000), inFood(2000, { subcategory: 'Out' }),
+    inFood(-8000, { subcategory: 'Out' }), inHome(6000)]);
+  const food = list.find(({ category }) => category === 'Food');
+  assert.equal(food.share, 0.4);
+  assert.equal(total(list), 1);
+  assert.deepEqual(food.inside.map(({ name, cents, share }) => [name, cents, share]),
+    [['Groceries', 10000, 0.4], ['Out', -6000, null]]);
+});
+
+test('inside a category that is below zero nothing is a part of the whole', () => {
+  const [, food] = parts([inFood(1000), inFood(-4000, { subcategory: 'Out' }), inHome(500)]);
+  assert.deepEqual(food.inside.map(({ cents, share }) => [cents, share]),
+    [[1000, null], [-4000, null]]);
+});
+
+test('what was refunded in full is not listed', () => {
+  assert.deepEqual(parts([inFood(4000), inFood(-4000)]), []);
+  const [food] = parts([inFood(4000), inFood(500, { subcategory: 'Out' }),
+    inFood(-500, { subcategory: 'Out' })]);
+  assert.deepEqual(food.inside.map(({ name }) => name), ['Groceries']);
+});
+
+test('a category is compared only between two periods it cost something in', () => {
+  const moved = (cents, before) => parts([inFood(cents)], before ? [inFood(before)] : [])[0].moved;
+  assert.equal(moved(15000, 10000), 0.5);
+  assert.equal(moved(5000, 10000), -0.5);
+  assert.equal(moved(5000, 0), null);
+  // "120% less" and "six times more than minus 20.00" say nothing to anybody.
+  assert.equal(moved(-2000, 10000), null);
+  assert.equal(moved(10000, -2000), null);
+});
+
+test('the breakdown of income has its invoices, by their own source', () => {
+  const list = breakdown(buildFlows([income('2026-12-01', 300000)],
+    [invoice('2026-12-05', 100000)], []), [], 'income');
+  assert.deepEqual(list.map(({ source, share }) => [source, share]),
+    [['transaction', 0.75], ['invoice', 0.25]]);
+  assert.deepEqual(list[1].inside, []);
 });
 
 // --- whole months -----------------------------------------------------------

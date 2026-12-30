@@ -308,6 +308,8 @@ def validate_row(table: str, row: dict) -> None:
     _require(_is_int(row.get("amount_cents")), "invalid amount_cents")
 
     if table == "transactions":
+        # A refund is an expense below zero: see app/src/core/kinds.js. That is
+        # why the amount above may have either sign.
         _require(row.get("direction") in ("income", "expense"),
                  "invalid direction")
         _require(bool(row.get("date")), "missing date")

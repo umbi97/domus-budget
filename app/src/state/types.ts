@@ -29,6 +29,9 @@ export interface Category extends Omit<Row, 'id'> {
 }
 
 export type Direction = 'income' | 'expense'
+/** What an entry is called on screen. A refund is stored as an expense below
+    zero: see core/kinds.js. */
+export type Kind = Direction | 'refund'
 
 export interface Share {
   user_id: string
