@@ -75,10 +75,11 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
   compensi occasionali o partita IVA.
 - **Quello che la famiglia possiede, non solo quello che spende.** Fondi, ETF,
   azioni, un conto deposito, un immobile: quantità, quanto sono costati, quanto
-  valgono oggi, plus e minus realizzate e non, e come è composto il tutto per
-  tipo. Comprare un fondo non è trattato come una spesa — il denaro si è
-  spostato da un posto dove lo tieni a un altro — così non falsa mai le cifre
-  delle uscite, e un movimento viene registrato accanto solo se lo chiedi.
+  valgono oggi, plus e minus realizzate e non, quanto rende ciascuno all'anno, e
+  come è composto il tutto per tipo. Comprare un fondo non è trattato come una
+  spesa — il denaro si è spostato da un posto dove lo tieni a un altro — così non
+  falsa mai le cifre delle uscite, e un movimento viene registrato accanto solo
+  se lo chiedi.
 - **Niente da compilare, niente lock-in.** L'interfaccia arriva già pronta e non
   scarica nulla da nessun'altra parte, nemmeno i caratteri. Il server è Python
   con FastAPI e SQLite: due dipendenze in tutto. Il backup è un comando e un

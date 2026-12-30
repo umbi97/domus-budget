@@ -4,13 +4,14 @@ import { isTracked } from '../core/operations.js'
 import { buildPositions } from '../core/portfolio.js'
 import { formatQuantity, formatUnitPrice } from '../core/units.js'
 import { formatDate, formatMoney } from '../core/util.js'
+import { yearlyReturn } from '../core/yearly.js'
 import { RowLine } from '../components/RowLine'
 import type { IconName } from '../components/Icon'
 import { Button, Dialog, Glyph, Panel, RowStatus, Stamp } from '../components/ui'
 import { AssetSheet, PriceSheet } from '../forms/Asset'
 import { EntryEditor } from '../forms/EntryEditor'
 import { OperationForm } from '../forms/Operation'
-import { assetClassLabel, kindLabel, signed } from '../lib/labels'
+import { assetClassLabel, kindLabel, signed, signedPercent } from '../lib/labels'
 import { useCanEdit } from '../state/budget'
 import { closeAsset, reopenAsset } from '../state/portfolio'
 import { put, useReplica } from '../state/replica'
@@ -74,6 +75,15 @@ export function PositionSheet({ assetId, onClose }: { assetId: string; onClose: 
   const fees = position.tradeFeesCents + position.chargesCents
   if (fees) facts.push([t('investments.fees'), formatMoney(fees)])
   facts.push([t('investments.gain'), <strong>{signed(position.totalReturnCents)}</strong>])
+  const { rate, missing } = yearlyReturn([position], valuations)
+  if (rate !== null) facts.push([t('investments.yearly'), signedPercent(rate)])
+  else if (missing) {
+    facts.push([t('investments.yearly'), (
+      <span className="quiet">
+        {t(missing === 'price' ? 'investments.yearly.needsPrice' : 'investments.yearly.tooSoon')}
+      </span>
+    )])
+  }
 
   return (
     <Dialog title={asset.name} onClose={onClose}>

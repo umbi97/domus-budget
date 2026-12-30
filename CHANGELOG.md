@@ -7,6 +7,39 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
+## 1.8.0 (2026-12-30)
+
+Investments say how much they earn per year, not only how much in all.
+
+### Updating to this version
+
+- The three steps in the [installation guide](docs/INSTALL.md#updating) are
+  enough, and nobody has to enter a code again.
+- Phones and computers can be updated one at a time: 1.0.0 to 1.7.0 sync with the
+  same server as before.
+- Neither the server nor the budget file changes, so going back to 1.7.0 only
+  takes putting the earlier files back.
+
+### The yearly return
+
+- **A percentage a year**, for each investment and for all of them together, in
+  the list, in the summary and in the page of each one. 10% in one year and 10%
+  in five no longer look the same.
+- It is the interest rate of a savings account that, with the same money going in
+  and out on the same days, would have ended at the same value: the figure Excel
+  and other spreadsheets call XIRR. Dividends, interest, rent and fees are in it.
+- It stops at the last price of each investment. A fund nobody has priced for a
+  year is not shown earning half as much, and one never valued is left out.
+- It appears once the money has been in for a year, and for half a year on
+  average. Before that a few good weeks would turn into an enormous figure. The
+  page of the investment says when there has been too little time, or when what
+  is missing is a recent price.
+
+### Fixed
+
+- A percentage below zero has the same minus sign as an amount below zero.
+- A change too small to be written, in the statistics, no longer reads as +0%.
+
 ## 1.7.0 (2026-12-30)
 
 The ledger takes in the file your bank gives you, and goes out as an Excel or a

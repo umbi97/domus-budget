@@ -42,6 +42,12 @@ export function addDays(iso, days) {
   ].join('-');
 }
 
+// A bare date is read as UTC, where every day has 24 hours: in local time the one
+// the clocks change on does not, and the count would come out a fraction short.
+export function daysBetween(from, to) {
+  return (Date.parse(to) - Date.parse(from)) / 86400000;
+}
+
 // Calendar-month step, clamped to the target month's length so the day never
 // overflows (31 Jan + 1 month → 28 Feb, not 3 Mar).
 export function addMonths(iso, months) {
@@ -101,9 +107,10 @@ export function formatMonthShort(month) {
   return monthShortFmt.format(new Date(2000, month - 1, 1));
 }
 
-// `ratio` is a fraction, not an already-multiplied percentage.
+// `ratio` is a fraction, not an already-multiplied percentage. The minus sign is
+// the one amounts have.
 export function formatPercent(ratio) {
-  return percentFmt.format(Number.isFinite(ratio) ? ratio : 0);
+  return percentFmt.format(Number.isFinite(ratio) ? ratio : 0).replace('-', '−');
 }
 
 // Equal split in integer cents; remainder cents go to the first users.
