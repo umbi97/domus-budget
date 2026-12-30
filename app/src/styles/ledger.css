@@ -79,6 +79,7 @@
    ruled across the foot of a paying-in slip: label and figure share a baseline,
    hairlines divide them, one cyan rule caps the band. */
 .total-strip {
+  container: totals / inline-size;
   display: flex;
   flex-wrap: wrap;
   gap: 1px;
@@ -103,12 +104,12 @@
   background: var(--stock-raised);
 }
 
-@media (min-width: 48rem) {
+@container totals (min-width: 60rem) {
   .total-strip:not(.total-strip--noted) > .total-cell {
-    flex-direction: row;
+    flex-flow: row wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: var(--s-4);
+    gap: 0 var(--s-4);
   }
 }
 

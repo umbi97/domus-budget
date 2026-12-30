@@ -43,6 +43,9 @@ Screen. This release fixes what that found.
 - With large type, long names, amounts and choices go to a new line instead of
   being cut off.
 - On an iPhone the date fields are as tall as the others, and easier to touch.
+- With the phone on its side, the menu and the amounts keep clear of the notch.
+- The totals above the ledger are no longer cut on a tablet, in a narrow window
+  or on a phone on its side.
 
 ## 1.8.0 (2026-12-30)
 
