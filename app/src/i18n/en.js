@@ -713,6 +713,10 @@ export default {
   'investments.gain': 'Gain/loss',
   // The amount is the most that was ever paid in at one time.
   'investments.gainRatio': '{percent} of {amount} paid in',
+  'investments.aYear': '{percent} a year',
+  'investments.yearly': 'Yearly return',
+  'investments.yearly.tooSoon': 'too little time to say',
+  'investments.yearly.needsPrice': 'needs a recent price',
   'investments.unrealized': 'Unrealised',
   'investments.realized': 'Realised',
   'investments.income': 'Dividends & interest',

@@ -709,6 +709,10 @@ export default {
   'investments.gain': 'Guadagno/perdita',
   // L’importo è il massimo versato in un solo momento.
   'investments.gainRatio': '{percent} su {amount} versati',
+  'investments.aYear': '{percent} l’anno',
+  'investments.yearly': 'Rendimento annuo',
+  'investments.yearly.tooSoon': 'troppo poco tempo per dirlo',
+  'investments.yearly.needsPrice': 'serve un prezzo recente',
   'investments.unrealized': 'Non realizzato',
   'investments.realized': 'Realizzato',
   'investments.income': 'Dividendi e interessi',

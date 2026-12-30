@@ -54,7 +54,7 @@ function byOperationOrder(a, b) {
 // the interest to the balance and takes its fee out of it, so the next valuation
 // already contains both. The rent of a house and its service charges do not
 // touch what the house is worth: that money moves through the current account.
-function settlesInside(asset) {
+export function settlesInside(asset) {
   return asset.quantity_tracked === 0 && asset.asset_class !== 'property';
 }
 
@@ -332,8 +332,8 @@ export function portfolioTotals(positions) {
     chargesCents: sum(positions, 'chargesCents'),
     totalReturnCents,
     peakContributedCents,
-    // Not annualised: that is a different figure, and showing this one as if it
-    // were would be a lie. Null when nothing was ever paid in.
+    // Not annualised: that is a different figure, in yearly.js, and showing this
+    // one as if it were would be a lie. Null when nothing was ever paid in.
     returnRatio: peakContributedCents > 0
       ? totalReturnCents / peakContributedCents : null,
     openCount: open.length,

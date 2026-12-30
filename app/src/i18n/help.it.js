@@ -203,6 +203,8 @@ export default [
         'Investito: quanto ti è costato quello che possiedi ancora, commissioni comprese.',
         'Guadagno/perdita: il risultato completo — la differenza tra valore e costo, più quello che hai realizzato su ciò che hai venduto, più dividendi, interessi e affitti, meno le spese. È la stessa cifra dappertutto, asset chiusi compresi.',
         'La percentuale sotto confronta quel risultato con il massimo che avevi versato in un solo momento. Vendere una parte di un fondo, o spostare il denaro in un altro, non cambia il termine di paragone.',
+        'Il rendimento annuo dice quanto in fretta, invece di quanto: è il tasso di un conto deposito che, con lo stesso denaro versato e prelevato negli stessi giorni, sarebbe arrivato allo stesso valore. Così si può confrontare con quello che offre una banca o un fondo, che di solito è indicato al lordo delle tasse. Si ferma all’ultimo prezzo di ogni posizione, quindi un prezzo vecchio non lo abbassa, e le posizioni mai valutate restano fuori.',
+        'Compare quando il denaro è investito da un anno, e in media da almeno sei mesi. Prima, poche settimane buone diventerebbero una cifra enorme.',
         'Il grafico mostra il valore contro il denaro versato. La distanza tra le due linee è il guadagno, tranne dividendi, affitti e spese, che non passano mai dal valore; la tabella li comprende.',
       ] },
       { type: 'note', text: 'Il costo di una posizione è la media di quello che hai pagato. Quando vendi una parte, il costo che esce è quella media, non il prezzo delle quote più vecchie. È la cifra onesta per tenere i conti in casa; una dichiarazione dei redditi potrebbe volere l’altra.' },

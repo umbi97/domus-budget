@@ -122,7 +122,8 @@ current access role at all times. No navigation pattern is prescribed by the bri
   everything spent: how much is left, month by month, and back in time.
 - **Investments** — mixed asset types (fund, ETF, share, bond, crypto, savings account,
   property), owned by the household or one member; total value, contributed, gain/loss;
-  allocation by type; value-over-time against contributions; per-holding detail with
+  yearly return for each holding and for all of them, once the money has been in for a
+  year; allocation by type; value-over-time against contributions; per-holding detail with
   unrealized and realized gains, income, fees and full activity history; manual prices
   with optional ticker lookup if the household enables it; closable holdings that retain
   history.
