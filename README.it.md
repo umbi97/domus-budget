@@ -61,9 +61,10 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
 - **Le spese fisse si registrano da sole.** Affitto, abbonamenti, assicurazioni:
   ripetizione settimanale, mensile o annuale, con recupero dei giorni in cui
   l'app è rimasta chiusa e un avviso quando la ripetizione sta per finire.
-- **Non solo entrate e uscite.** Gestisce anche fatture — numerazione
-  progressiva per persona e anno, stato di pagamento — e contratti: utile a chi
-  ha compensi occasionali o partita IVA.
+- **Non solo entrate e uscite.** Un rimborso si toglie da quanto hai speso,
+  invece di passare per un'entrata. Le fatture hanno numerazione progressiva per
+  persona e anno e stato di pagamento, e insieme ai contratti sono utili a chi ha
+  compensi occasionali o partita IVA.
 - **Quello che la famiglia possiede, non solo quello che spende.** Fondi, ETF,
   azioni, un conto deposito, un immobile: quantità, quanto sono costati, quanto
   valgono oggi, plus e minus realizzate e non, e come è composto il tutto per
