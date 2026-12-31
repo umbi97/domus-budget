@@ -6,6 +6,11 @@
 // step away and the window is asked to close. Closed in any other way, its step
 // is taken back too, or the next time somebody went back nothing would happen.
 //
+// Safari walks past the steps a page adds while nobody is touching it, and past
+// the page they belong to. So a step is added right after a touch or a key, and
+// if going back still lands on another page, the page is put back before anybody
+// draws the other one: it would take the window away, with what is typed in it.
+//
 // The state of a step says how many windows are open there, so the history can
 // always be put in agreement with the screen, whatever happened in between.
 
@@ -18,6 +23,8 @@ const SETTLES = 60;
 const LOST = 1000;
 /** But it may only be late, on a phone with a great deal else to do. */
 const LATE = 10000;
+/** Safari counts ten seconds from the last touch. */
+const RECENT = 5000;
 
 /** @param {Window} page */
 export function windowsOf(page) {
@@ -27,6 +34,9 @@ export function windowsOf(page) {
   let travelling = 0;
   /** How many windows there are where the step given up as lost was going. */
   let late = -1;
+  let touched = -Infinity;
+  /** The page the windows are over. */
+  let under = '';
   const here = () => page.history.state?.[DEPTH] ?? 0;
 
   function settle() {
@@ -45,6 +55,7 @@ export function windowsOf(page) {
       page.history.go(-extra);
       return;
     }
+    if (Date.now() - touched > RECENT) return; // added at the next touch
     try {
       for (let depth = here() + 1; depth <= open.length; depth += 1) {
         page.history.pushState({ [DEPTH]: depth }, '');
@@ -55,7 +66,19 @@ export function windowsOf(page) {
     if (!due) due = page.setTimeout(settle, SETTLES);
   }
 
+  for (const name of ['click', 'keydown']) {
+    page.addEventListener(name, () => {
+      touched = Date.now();
+      if (here() < open.length) soon();
+    }, { capture: true });
+  }
+
   page.addEventListener('popstate', () => {
+    if (open.length && page.location.href !== under) {
+      try {
+        page.history.pushState({ [DEPTH]: 0 }, '', under);
+      } catch { /* as above */ }
+    }
     const ours = travelling;
     if (ours) {
       page.clearTimeout(ours);
@@ -72,6 +95,7 @@ export function windowsOf(page) {
      * @param {() => void} close asks it to close: it may well not
      */
     opened(close) {
+      if (!open.length) under = page.location.href;
       open.push(close);
       soon();
       return () => {
@@ -81,6 +105,7 @@ export function windowsOf(page) {
     },
     /** To another page of the app. A step nobody needs any more becomes it. */
     go(hash) {
+      under = new URL(hash, page.location.href).href;
       if (here() > 0 && !open.length) page.location.replace(hash);
       else page.location.hash = hash;
     },

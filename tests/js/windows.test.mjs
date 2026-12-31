@@ -8,21 +8,28 @@ import assert from 'node:assert/strict';
 
 const { windowsOf } = await import('../../app/src/core/windows.js');
 
-beforeEach(() => { mock.timers.enable({ apis: ['setTimeout'] }); });
+beforeEach(() => { mock.timers.enable({ apis: ['setTimeout', 'Date'] }); });
 afterEach(() => { mock.timers.reset(); });
+
+// Somebody touching the page of the last browser made.
+let touch;
 
 function browser(steps = [{ hash: '#/movements', state: null }], takes = 5) {
   const listeners = [];
+  const tell = (name) => listeners.forEach(([wanted, listener]) => {
+    if (wanted === name) listener();
+  });
   let at = steps.length - 1;
-  const arrive = () => listeners.forEach((listener) => listener());
+  const arrive = () => tell('popstate');
+  touch = () => tell('click');
   const page = {
     setTimeout: (...args) => setTimeout(...args),
     clearTimeout: (timer) => clearTimeout(timer),
-    addEventListener: (_, listener) => listeners.push(listener),
+    addEventListener: (name, listener) => listeners.push([name, listener]),
     history: {
       get state() { return steps[at].state; },
-      pushState(state) {
-        steps.splice(at + 1, Infinity, { hash: steps[at].hash, state });
+      pushState(state, _, href = page.location.href) {
+        steps.splice(at + 1, Infinity, { hash: new URL(href).hash, state });
         at += 1;
       },
       go(count) {
@@ -34,6 +41,7 @@ function browser(steps = [{ hash: '#/movements', state: null }], takes = 5) {
       },
     },
     location: {
+      get href() { return `http://domus/${steps[at].hash}`; },
       set hash(hash) {
         steps.splice(at + 1, Infinity, { hash, state: null });
         at += 1;
@@ -55,7 +63,8 @@ function browser(steps = [{ hash: '#/movements', state: null }], takes = 5) {
 const settled = () => { for (let i = 0; i < 6; i += 1) mock.timers.tick(100); };
 
 /** A window as Dialog has it: asked to close it does, unless told to ask. */
-function open(windows, { asks = false } = {}) {
+function open(windows, { asks = false, touched = true } = {}) {
+  if (touched) touch();
   const one = { open: true, asked: 0 };
   one.close = () => {
     if (!one.open) return;
@@ -226,6 +235,67 @@ test('nor is it taken back twice, which would leave the page', () => {
   one.close();
   for (let i = 0; i < 200; i += 1) mock.timers.tick(100);
   assert.deepEqual(where(), ['#/movements', 0, 1]);
+});
+
+// Safari walks past a step added when nobody had touched the page for ten
+// seconds, and past the page under it as well.
+test('further back than one step is still only the window', () => {
+  const { page, where } = browser(
+    [{ hash: '#/stats', state: null }, { hash: '#/movements', state: null }]);
+  const windows = windowsOf(page);
+  const one = open(windows, { asks: true });
+  const seen = [];
+  page.addEventListener('popstate', () => seen.push(where()[0]));
+  settled();
+  page.history.go(-2);
+  settled();
+  assert.deepEqual([one.open, one.asked], [true, 1]);
+  assert.deepEqual(where().slice(0, 2), ['#/movements', 1]);
+  assert.deepEqual(seen, ['#/movements'], 'and the page never hears of the other one');
+
+  one.close();
+  settled();
+  assert.deepEqual(where().slice(0, 2), ['#/movements', 0]);
+});
+
+test('to another page on purpose with a window open', () => {
+  const { page, where } = browser();
+  const windows = windowsOf(page);
+  const one = open(windows);
+  settled();
+  windows.go('#/stats');
+  settled();
+  assert.equal(one.open, false);
+  assert.equal(where()[0], '#/stats');
+});
+
+test('a step is added only when somebody has just touched the page', () => {
+  const { page, back, where } = browser();
+  const windows = windowsOf(page);
+  const one = open(windows, { asks: true });
+  settled();
+  assert.deepEqual(where(), ['#/movements', 1, 1]);
+
+  mock.timers.tick(12000); // reading, or thinking
+  back();
+  settled();
+  assert.equal(one.asked, 1);
+  assert.deepEqual(where(), ['#/movements', 0, 0], 'not yet: Safari would not count it');
+
+  touch();
+  settled();
+  assert.deepEqual(where(), ['#/movements', 1, 1]);
+});
+
+test('a window that opens long after the touch waits for the next one', () => {
+  const { page, where } = browser();
+  const windows = windowsOf(page);
+  open(windows, { touched: false });
+  settled();
+  assert.deepEqual(where(), ['#/movements', 0, 0]);
+  touch();
+  settled();
+  assert.deepEqual(where(), ['#/movements', 1, 1]);
 });
 
 test('a browser that allows no more steps leaves the window as it was', () => {
