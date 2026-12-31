@@ -7,7 +7,7 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
-## 1.9.0 (not released yet)
+## 1.9.0 (2026-12-31)
 
 What you are typing is no longer thrown away: not by an update, not by going back
 and not by a look at another screen.
