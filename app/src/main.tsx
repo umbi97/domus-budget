@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { whenBlocked } from './core/db.js'
 import { getLanguage } from './core/i18n.js'
+import { keepFieldInSight } from './lib/keyboard'
 import { Onboarding, OpenElsewhere } from './screens/Onboarding'
 import { loadBudget } from './state/budget'
 import { startEngine } from './state/engine'
@@ -21,6 +22,7 @@ async function start() {
   window.__appBooted = true
   document.documentElement.lang = getLanguage()!
   startTheme()
+  keepFieldInSight()
   // Asks the browser not to clear the app, or entries still to be sent, when it
   // runs short of space.
   navigator.storage?.persist?.().catch(() => {})

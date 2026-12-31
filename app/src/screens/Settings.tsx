@@ -389,7 +389,7 @@ function BudgetAndSync() {
 }
 
 async function exportAll() {
-  download(`${t('settings.backup.filename')}-${todayIso()}.json`,
+  await download(`${t('settings.backup.filename')}-${todayIso()}.json`,
     JSON.stringify(await exportBudget(), null, 2), 'application/json')
 }
 

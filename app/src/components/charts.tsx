@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { axisTicks } from '../core/axis.js'
+import { axisTicks, nameEvery } from '../core/axis.js'
 import { getLocale, t } from '../core/i18n.js'
 import { formatPercent } from '../core/util.js'
 import { Icon } from './Icon'
@@ -112,11 +112,17 @@ function Plot({ labels, values, says, bands, reading, children }: {
 }) {
   const frame = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
+  // How wide a letter of the axes is, on average: they grow with the text size
+  // chosen on the device.
+  const [letter, setLetter] = useState(6.5)
   const [at, setAt] = useState<number | null>(null)
   const tipId = useId()
   useLayoutEffect(() => {
     const node = frame.current!
-    const measure = () => setWidth(node.clientWidth)
+    const measure = () => {
+      setWidth(node.clientWidth)
+      setLetter(6.5 * parseFloat(getComputedStyle(document.documentElement).fontSize) / 16)
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(node)
@@ -126,16 +132,22 @@ function Plot({ labels, values, says, bands, reading, children }: {
   const count = labels.length
   const ticks: number[] = axisTicks(values)
   const [low, high] = [ticks[0], ticks[ticks.length - 1]]
-  const left = Math.max(...ticks.map((tick) => onAxis(tick).length)) * 6.5 + 10
+  const left = Math.max(...ticks.map((tick) => onAxis(tick).length)) * letter + 10
   const plotWidth = width - left - 10
   const plotHeight = HEIGHT - TOP - BOTTOM
   const band = plotWidth / count
   const x = (index: number) => left + (bands ? (index + 0.5) * band : (index / Math.max(1, count - 1)) * plotWidth)
   const y = (cents: number) => TOP + ((high - cents) / (high - low)) * plotHeight
 
-  // Counted from the end, so that the latest is always named.
-  const widest = Math.max(...labels.map((label) => label.length)) * 6.5 + 12
-  const step = Math.max(1, Math.ceil(widest / (bands ? band : plotWidth / Math.max(1, count - 1))))
+  // The first and the last name under a line stay inside the drawing, so they
+  // reach further towards their neighbours than the others.
+  const anchor = (index: number) => (
+    bands ? 'middle' : index === count - 1 ? 'end' : index ? 'middle' : 'start')
+  const step: number = nameEvery(labels.map((label, index) => {
+    const wide = label.length * letter
+    const from = x(index) - { start: 0, middle: wide / 2, end: wide }[anchor(index)]
+    return { from, to: from + wide }
+  }), 12)
 
   const point = (clientX: number) => {
     const from = frame.current!.getBoundingClientRect().left + left
@@ -190,7 +202,7 @@ function Plot({ labels, values, says, bands, reading, children }: {
               className="chart__label"
               x={x(index)}
               y={HEIGHT - 8}
-              textAnchor={bands ? 'middle' : index === count - 1 ? 'end' : index ? 'middle' : 'start'}
+              textAnchor={anchor(index)}
             >
               {label}
             </text>

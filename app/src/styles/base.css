@@ -17,6 +17,13 @@ html {
   text-size-adjust: 100%;
 }
 
+/* Pulling the page down must not load it again: what is being typed would be
+   gone. Safari reads this on the page only, other browsers on the body. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
 body {
   min-height: 100dvh;
   background: var(--stock);
@@ -30,7 +37,6 @@ body {
      opts out rather than data opting in. */
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: 'tnum' 1, 'lnum' 1;
-  overscroll-behavior-y: none;
 }
 
 img,

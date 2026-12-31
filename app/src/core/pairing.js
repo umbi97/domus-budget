@@ -8,18 +8,31 @@ import { addBudget, updateBudget, deviceId } from './db.js';
 import { APP_ID, APP_NAME } from './config.js';
 import { t } from './i18n.js';
 
+// How this app itself was reached. A page that came over https may not speak to
+// an http server at all: the browser refuses before anything is sent.
+const overHttps = () => globalThis.location?.protocol === 'https:';
+
 // Accepts what a person types off a note: "192.168.1.50:8321",
 // "pc-casa.tailnet.ts.net", with or without scheme or trailing slash.
 export function normalizeBaseUrl(input) {
   let text = (input || '').trim();
   if (!text) return '';
-  if (!/^https?:\/\//i.test(text)) text = `http://${text}`;
+  if (!/^https?:\/\//i.test(text)) {
+    text = `${overHttps() ? 'https' : 'http'}://${text}`;
+  }
   try {
     const url = new URL(text);
     return url.origin;
   } catch {
     return '';
   }
+}
+
+// The other way round, for a field that already knows the address: the scheme is
+// left out only where normalizeBaseUrl would put the same one back.
+export function shownBaseUrl(baseUrl) {
+  const { host, origin } = new URL(baseUrl);
+  return normalizeBaseUrl(host) === origin ? host : origin;
 }
 
 // Tells "wrong address" from "wrong code" — two different errors, and the

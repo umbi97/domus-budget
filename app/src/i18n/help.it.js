@@ -145,6 +145,7 @@ export default [
       { type: 'note', text: 'Il file viene letto sul tuo dispositivo e non viene mandato da nessuna parte. Solo le voci che importi vanno al tuo server.' },
       { type: 'h3', text: 'Verso un foglio di calcolo' },
       { type: 'p', text: 'Esporta, accanto a Importa, salva le voci elencate in quel momento, con i filtri attivi, in un file Excel o CSV. Le uscite sono sotto zero, così la colonna somma al saldo, e la parte di ogni persona ha una colonna sua.' },
+      { type: 'p', text: 'Su un iPhone con DOMUS nella schermata Home, una finestra chiede che cosa fare del file: Salva su File lo tiene sul telefono, le altre scelte lo mandano a qualcuno o a un’altra app.' },
     ],
   },
   {

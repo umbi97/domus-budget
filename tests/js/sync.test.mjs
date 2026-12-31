@@ -6,7 +6,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newServer, newDevice, setClock } from './household.mjs';
+import { newServer, newDevice, setClock, settle } from './household.mjs';
 
 const { nowIso } = await import('../../app/src/core/util.js');
 
@@ -635,4 +635,73 @@ test('a device says that it can divide in any parts, and gets no more rows for i
 test('a read-only device cannot write', async () => {
   const phone = await newDevice(newServer(), 'viewer', { role: 'viewer' });
   await assert.rejects(save(phone, 't1', 1000));
+});
+
+// --- coming back to the app -----------------------------------------------
+
+// The page of a phone that is put away and taken out again. The ticks of the
+// loop are half a minute apart, so within a test there are none.
+async function loopOn(device) {
+  const page = Object.assign(new EventTarget(), { hidden: false });
+  globalThis.document = page;
+  globalThis.window = new EventTarget();
+  device.sync.startSyncLoop();
+  const show = async (hidden) => {
+    page.hidden = hidden;
+    page.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+  };
+  return {
+    putAway: () => show(true),
+    takeOut: () => show(false),
+    end() {
+      device.sync.stopSyncLoop();
+      delete globalThis.document;
+      delete globalThis.window;
+    },
+  };
+}
+
+test('a phone taken out again asks the server at once', async () => {
+  setClock('2026-12-01T10:00:00Z');
+  const server = newServer();
+  const phone = await newDevice(server, 'phone');
+  await phone.sync.syncNow();
+  const pocket = await loopOn(phone);
+  try {
+    await pocket.putAway();
+    server.store('transactions', expense('t1', 1000));
+    assert.equal(server.requests.length, 1);
+    await pocket.takeOut();
+    assert.equal(server.requests.length, 2);
+    assert.equal(await amount(phone, 't1'), 1000);
+  } finally {
+    pocket.end();
+  }
+});
+
+test('a request cut off by leaving is made again on return', async () => {
+  setClock('2026-12-01T10:00:00Z');
+  const server = newServer();
+  const phone = await newDevice(server, 'phone');
+  const pocket = await loopOn(phone);
+  try {
+    await save(phone, 't1', 1000);
+    // The request that was under way: it fails only once the app is back.
+    let cutOff;
+    server.onRequest = () => new Promise((_, reject) => {
+      server.onRequest = null;
+      cutOff = () => reject(new TypeError('Load failed'));
+    });
+    phone.sync.syncNow();
+    await settle();
+    await pocket.putAway();
+    await pocket.takeOut();
+    assert.equal(server.row('transactions', 't1'), undefined);
+    cutOff();
+    await settle();
+    assert.equal(server.row('transactions', 't1').amount_cents, 1000);
+  } finally {
+    pocket.end();
+  }
 });

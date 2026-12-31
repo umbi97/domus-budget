@@ -7,6 +7,46 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
+## 1.8.1 (2026-12-31)
+
+DOMUS was tested on a real iPhone for the first time, in Safari and from the Home
+Screen. This release fixes what that found.
+
+### Updating to this version
+
+- The three steps in the [installation guide](docs/INSTALL.md#updating) are
+  enough, and nobody has to enter a code again.
+- Phones and computers can be updated one at a time: 1.0.0 to 1.8.0 sync with the
+  same server as before.
+- Neither the server nor the budget file changes, so going back to 1.8.0 only
+  takes putting the earlier files back.
+
+### Fixed
+
+- **Exporting from the Home Screen of an iPhone.** The Excel, CSV or JSON file
+  opened in the place of DOMUS. Now the share window opens over it, with *Save to
+  Files* among the choices.
+- **An address without `https://`** was always answered with "No server
+  reachable" when DOMUS itself was open over HTTPS, as it is with Tailscale. So
+  was the address DOMUS fills in by itself where a new code has to be entered.
+- **Opening DOMUS again** asks the server for news at once. It could take up to
+  half a minute.
+- **Pulling the page down in Safari** loaded it again, and an amount being typed
+  was lost.
+- **An amount touched right after a field of words**, from the Home Screen of an
+  iPhone, could stay hidden behind the keyboard.
+- A finger that rests on a key, a button or an entry presses it. It used to
+  select a word instead, and on the bar at the bottom it opened a preview.
+- After an export DOMUS says that the file is ready, not that it is saved: some
+  browsers still ask whether to download it.
+- The dates under a chart no longer run into each other on a phone.
+- With large type, long names, amounts and choices go to a new line instead of
+  being cut off.
+- On an iPhone the date fields are as tall as the others, and easier to touch.
+- With the phone on its side, the menu and the amounts keep clear of the notch.
+- The totals above the ledger are no longer cut on a tablet, in a narrow window
+  or on a phone on its side.
+
 ## 1.8.0 (2026-12-30)
 
 Investments say how much they earn per year, not only how much in all.
