@@ -22,3 +22,25 @@ export function axisTicks(values) {
   }
   return [min, 0, max];   // not reached: 20 steps always cover five
 }
+
+/**
+ * How many names to skip along the other axis so that no two of them touch: 1
+ * writes all, 2 every other one. Counted from the end, because the latest is
+ * always named.
+ *
+ * `names` says from where to where each would be written, left to right. They
+ * are not all as far apart as the points they belong to: at the edges of the
+ * drawing a name reaches inwards only.
+ */
+export function nameEvery(names, gap) {
+  for (let step = 1; step < names.length; step += 1) {
+    let after = Infinity;
+    let apart = true;
+    for (let i = names.length - 1; apart && i >= 0; i -= step) {
+      apart = names[i].to + gap <= after;
+      after = names[i].from;
+    }
+    if (apart) return step;
+  }
+  return Math.max(1, names.length);
+}

@@ -173,7 +173,9 @@ e.g. `sudo ufw allow from 192.168.0.0/16 to any port 8321`.
 
 3. **Install the app:**
    - **Android / Chrome**: ⋮ menu → *Add to Home screen* (or *Install app*).
-   - **iPhone / Safari**: *Share* button → *Add to Home Screen*.
+   - **iPhone / Safari**: *Share* button → *Add to Home Screen*. Where there is
+     no *Share* button to be seen, it is in the menu at the left end of the
+     address bar.
 
 4. **Connect the budget.** On first open the app asks two things: the server
    address (`192.168.1.50:8321`) and the **access code** from

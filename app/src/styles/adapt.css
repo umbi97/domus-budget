@@ -20,6 +20,15 @@
     width: 2.25rem;
     height: 2.25rem;
   }
+
+  /* One that stays down a moment too long is still pressing. Without this a
+     phone takes it for wanting the words, and selects them instead. */
+  button,
+  .btn,
+  .tabs__item {
+    -webkit-user-select: none;
+    user-select: none;
+  }
 }
 
 /* --- a short phone -------------------------------------------------------- */

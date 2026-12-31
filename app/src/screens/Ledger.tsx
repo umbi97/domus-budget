@@ -131,10 +131,10 @@ function Entries({ onImport }: { onImport: () => void }) {
   const save = async (as: keyof typeof FILES) => {
     const file = `${t(`export.file.${type}`)}-${todayIso()}.${as}`
     const { write, mime } = FILES[as]
-    download(file, await write(type, rows, replica.users), mime)
+    if (!await download(file, await write(type, rows, replica.users), mime)) return
     exportButton.current?.focus()
     setExporting(false)
-    toast(t('export.saved', { count: rows.length, file }))
+    toast(t('export.ready', { count: rows.length, file }))
   }
   const importButton = editable && type === 'transaction'
     ? <Button size="sm" icon="receipt" onClick={onImport}>{t('import.button')}</Button> : null

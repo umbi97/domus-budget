@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { setActiveBudget } from '../core/db.js'
 import { t } from '../core/i18n.js'
 import {
-  addPaired, attachPaired, opensAnother, pairBudget, PairError, requestPairing,
+  addPaired, attachPaired, opensAnother, pairBudget, PairError, requestPairing, shownBaseUrl,
 } from '../core/pairing.js'
 import { Button, Dialog, Field, Input } from '../components/ui'
 import type { Budget } from '../state/types'
@@ -121,7 +121,7 @@ export function AttachCodeSheet({ budget, onClose }: { budget: Budget; onClose: 
       <div className="form">
         <p className="prose">{t(budget.revoked ? 'budgets.revokedIntro' : 'budgets.noCodeIntro')}</p>
         <PairForm
-          address={new URL(budget.base_url).host}
+          address={shownBaseUrl(budget.base_url)}
           connect={async (address, code, device) => {
             const paired = await requestPairing(address, code, device)
             if (opensAnother(budget, paired)) return setOther(paired)

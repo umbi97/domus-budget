@@ -184,7 +184,9 @@ per esempio `sudo ufw allow from 192.168.0.0/16 to any port 8321`.
 3. **Installa l'app:**
    - **Android / Chrome**: menu ⋮ → *Aggiungi a schermata Home* (o *Installa
      app*).
-   - **iPhone / Safari**: pulsante *Condividi* → *Aggiungi a Home*.
+   - **iPhone / Safari**: pulsante *Condividi* → *Aggiungi alla schermata Home*.
+     Se il pulsante *Condividi* non si vede, è nel menu all'estremità sinistra
+     della barra dell'indirizzo.
 
 4. **Collega il bilancio.** Alla prima apertura l'app chiede due cose:
    l'indirizzo del server (`192.168.1.50:8321`) e il **codice di accesso**

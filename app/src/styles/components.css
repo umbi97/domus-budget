@@ -210,6 +210,11 @@ textarea.input {
   line-height: 1.5;
 }
 
+/* An iPhone gives its own least height to a date, over the one above. */
+.input[type='date'] {
+  height: 2.75rem;
+}
+
 .input::placeholder {
   color: var(--ink-3);
   opacity: 1;
@@ -296,6 +301,7 @@ select.input {
 
 .segmented {
   display: inline-flex;
+  flex-wrap: wrap;   /* only with large type: the last choice would be cut off */
   max-width: 100%;
   background: var(--stock-sunken);
   border: var(--hair) solid var(--rule);
@@ -323,6 +329,10 @@ select.input {
     color var(--dur-1) var(--ease);
 }
 
+.segmented__item > svg {
+  flex: none;
+}
+
 .segmented__item:hover:not([aria-checked='true']) {
   color: var(--ink);
   background: var(--state-hover);
@@ -343,7 +353,6 @@ select.input {
    phone, and a silently-clipped tab strip reads as broken. This one wraps. */
 .segmented--wrap {
   display: flex;
-  flex-wrap: wrap;
 }
 
 .segmented--wrap > .segmented__item {
@@ -473,9 +482,10 @@ select.input {
 
 .day-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--s-3);
+  gap: 0 var(--s-3);
   padding: var(--s-2) var(--s-4);
   background: var(--panel);
   border-bottom: var(--hair) solid var(--rule);
@@ -559,6 +569,37 @@ li:last-child > .row {
 
 .row__right {
   text-align: right;
+}
+
+/* Large type on a small screen: the amount goes under the name, which would
+   otherwise be left with a letter or two. */
+li:has(> .row) {
+  container: entry / inline-size;
+}
+
+@container entry (max-width: 15rem) {
+  .row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .row__right {
+    grid-column: 2;
+    text-align: left;
+  }
+
+  .row__title,
+  .row__text {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .row__sub {
+    flex-wrap: wrap;
+  }
+
+  .row__sub > .row__text {
+    flex: 1 1 5rem;
+  }
 }
 
 .amount {
