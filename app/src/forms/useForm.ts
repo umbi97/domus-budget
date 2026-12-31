@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { t } from '../core/i18n.js'
 import { toast } from '../state/toast'
+import { useChanged } from '../state/unsaved'
 
 /** Field name, whether it is fine, and what to say when it is not. */
 export type Check = [name: string, ok: boolean, message: string]
@@ -9,12 +10,25 @@ const CONTROLS = 'input, select, textarea, button'
 
 /** What every form in the app does the same way: marks what is wrong next to
     where it is wrong, says it aloud, takes the reader there; and saves once,
-    however many times the button is tapped. */
-export function useForm() {
+    however many times the button is tapped.
+
+    `values` is what somebody typed or chose in it. Closing the window asks first
+    if it is no longer what it was, and `onDraft` is told each time it changes.
+    A form that draws its own window hands it `changed`. */
+export function useForm<V>(values?: V, onDraft?: (values: V | null) => void) {
   const root = useRef<HTMLDivElement>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const busy = useRef(false)
+
+  const changed = useChanged(values)
+  const now = JSON.stringify(values)
+  const told = useRef(now)
+  useEffect(() => {
+    if (told.current === now) return
+    told.current = now
+    onDraft?.(values!)
+  })
 
   const passes = useCallback((checks: Check[]) => {
     const failed = checks.filter(([, ok]) => !ok)
@@ -43,5 +57,17 @@ export function useForm() {
     }
   }, [])
 
-  return { root, errors, passes, saving, once }
+  /** Around what writes a new entry. The draft goes at the same moment: found
+      again beside the entry it became, it would be recorded twice. */
+  const writing = async <T>(write: () => Promise<T>): Promise<T> => {
+    onDraft?.(null)
+    try {
+      return await write()
+    } catch (error) {
+      onDraft?.(values!)
+      throw error
+    }
+  }
+
+  return { root, errors, passes, saving, once, writing, changed }
 }

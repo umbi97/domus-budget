@@ -7,6 +7,7 @@ import { Button, Dialog } from '../components/ui'
 import { setPrice } from '../state/portfolio'
 import { toast } from '../state/toast'
 import type { Asset } from '../state/types'
+import { useChanged } from '../state/unsaved'
 
 export type Quotes = Record<string, { microCents: number; currency: string | null } | null>
 
@@ -29,6 +30,7 @@ export function FoundPrices({ assets, quotes, onClose }: {
     offers.filter(({ offer }) => offer === 'sure').map(({ asset }) => asset.id),
   ))
   const [saving, setSaving] = useState(false)
+  const changed = useChanged([...chosen].sort())
 
   const submit = async () => {
     setSaving(true)
@@ -43,6 +45,7 @@ export function FoundPrices({ assets, quotes, onClose }: {
     <Dialog
       title={t('investments.fetchPrices.title')}
       onClose={onClose}
+      changed={changed}
       footer={(
         <Button variant="primary" block loading={saving} disabled={!chosen.size} onClick={submit}>
           {t('investments.fetchPrices.save', { count: chosen.size })}

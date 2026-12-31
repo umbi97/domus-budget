@@ -260,6 +260,8 @@ The single exception is `data-end` (4px), and it exists for exactly one element:
 
 Every interactive component ships default, hover, focus-visible, active, disabled, loading and error states. Overlays use the real `<dialog>` element, so they escape every `overflow` ancestor, trap focus and close on Escape without reimplementation.
 
+**A window never throws typing away.** The close button, a press outside, Escape and going back all do the same thing: they close it at once if nothing in it was changed, and ask otherwise (*Keep writing* / *Discard*). Going back closes the window on top and leaves the page where it was. Windows that only choose what is shown, such as the filters, never ask. A new form gets this by passing what it holds to `useForm`; one that draws its own window also hands `changed` to its `Dialog`.
+
 - **Button** — square, 1px rule, 2.75rem tall. `primary` is a solid field of deep cyan; `quiet` is chrome-less; `danger` carries red ink and a red rule but never a red fill.
 - **Input / Select / Textarea** — 1px `hairline-strong` rule, focus adds an inset cyan ring rather than the browser's blue.
 - **Keypad** — a 4×4 grid of keys separated by 1px rules over a hairline ground, with a full-width commit bar. Digits, four operators, backspace.

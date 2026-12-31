@@ -77,6 +77,26 @@
   background: var(--panel-raised);
 }
 
+/* Left from before: which one it is comes before going on with it. */
+.slip__found {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--s-3);
+  padding: 0 var(--s-4);
+  border-bottom: var(--hair) solid var(--rule);
+  background: var(--panel);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+
+/* As tall as the line: there is an amount to lose right below it. */
+.slip__found > .link {
+  min-height: 2.75rem;
+  margin: 0 calc(var(--s-2) * -1) 0 auto;
+}
+
 /* Six kinds, three by two. Each starting from the width of its word, a wide slip
    would leave the last one alone on a row. A word with no room in a third, on a
    very narrow screen or in very large type, still takes what it needs. */

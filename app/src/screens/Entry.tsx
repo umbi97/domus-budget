@@ -4,6 +4,7 @@ import { currencySymbol, decimalSeparator, getCurrency, getLocale, t } from '../
 import { sizeOf } from '../core/kinds.js'
 import { frequencyLabel, lastOccurrence } from '../core/recurring.js'
 import { expiringRecurrences, snoozeRenewal } from '../core/renewals.js'
+import { hold } from '../core/unsaved.js'
 import { formatDate, formatMoney } from '../core/util.js'
 import { Icon, type IconName } from '../components/Icon'
 import { LedgerRow, TABLE, type LedgerEntry } from '../components/LedgerRow'
@@ -16,12 +17,17 @@ import { OperationForm } from '../forms/Operation'
 import { RecurrenceSheet } from '../forms/Recurrence'
 import { TransactionForm } from '../forms/Transaction'
 import { recurrenceTitle } from '../lib/labels'
+import { when } from '../lib/when'
 import { useCanEdit } from '../state/budget'
 import { useConnection } from '../state/connection'
+import {
+  currentDraft, dropDraft, foundSince, keepDraft, type FormName, type Values,
+} from '../state/draft'
 import { useReplica } from '../state/replica'
 import { go, type Route } from '../state/route'
 import { toast } from '../state/toast'
 import type { Recurrence, Replica } from '../state/types'
+import { Around, type Changed } from '../state/unsaved'
 
 export function EntryScreen() {
   const editable = useCanEdit()
@@ -51,17 +57,38 @@ const KIND: Record<Kind, { label: string; icon: IconName }> = {
   investment: { label: 'recordType.investment', icon: 'chart' },
 }
 
+const FORM: Record<Kind, FormName> = {
+  expense: 'transaction',
+  income: 'transaction',
+  refund: 'transaction',
+  invoice: 'invoice',
+  contract: 'contract',
+  investment: 'operation',
+}
+
 // The kind somebody records most is kept for as long as the app is open.
 let lastKind: Kind = 'expense'
 
+/** What is typed here is kept as it is typed, and found again after a look at
+    another screen, an update or a phone that closed the app by itself. It goes
+    when it is saved, or when somebody says so. */
 function Composer() {
-  const [kind, setKind] = useState(lastKind)
-  const [text, setText] = useState('')
-  const [step, setStep] = useState<'amount' | 'details'>('amount')
-  const [opened, setOpened] = useState(false)
+  const [before] = useState(currentDraft)
+  const [kind, setKind] = useState(before?.kind as Kind ?? lastKind)
+  const [text, setText] = useState(before?.text ?? '')
+  const [step, setStep] = useState(before?.step ?? 'amount')
+  const [opened, setOpened] = useState(before?.opened ?? false)
   const [slip, setSlip] = useState(0)
   const [filing, setFiling] = useState(false)
   const amount = useRef<HTMLInputElement>(null)
+  /** What is in each form, also in those not on the screen now. */
+  const forms = useRef(before?.forms ?? {})
+  const keep = () => keepDraft({ kind, text, step, opened, forms: forms.current })
+  useEffect(keep, [kind, text, step, opened])
+  useEffect(() => hold(() => !!currentDraft()), [])
+  // The forms answer to the slip, and not to a window: there is none to close.
+  const [around] = useState(() => new Set<Changed>())
+  const since = foundSince()
 
   const cents = parseAmount(text)
   const ready = cents !== null && cents > 0
@@ -79,6 +106,8 @@ function Composer() {
     setStep('details')
   }
   const startOver = () => {
+    forms.current = {}
+    dropDraft()
     setText('')
     setStep('amount')
     setOpened(false)
@@ -95,10 +124,26 @@ function Composer() {
   }
 
   const aside = <Button onClick={startOver}>{t('add.discard')}</Button>
-  const form = { cents, aside, onSaved: filed }
+  const form = {
+    cents,
+    aside,
+    onSaved: filed,
+    draft: forms.current[FORM[kind]],
+    onDraft: (values: Values | null) => {
+      if (!values) return dropDraft()
+      forms.current = { ...forms.current, [FORM[kind]]: values }
+      keep()
+    },
+  }
 
   return (
     <section className="slip" data-tearing={filing || undefined}>
+      {since ? (
+        <div className="slip__found">
+          <p>{t('draft.found', { when: when(since) })}</p>
+          <button type="button" className="link" onClick={startOver}>{t('draft.startAgain')}</button>
+        </div>
+      ) : null}
       <div className="slip__head">
         <Segmented
           label={t('add.kind')}
@@ -158,7 +203,7 @@ function Composer() {
             <Icon name="chevron-left" size={14} />
             {t('add.changeAmount')}
           </button>
-          <Details key={slip} kind={kind} form={form} />
+          <Around value={around}><Details key={slip} kind={kind} form={form} /></Around>
         </div>
       ) : null}
     </section>
@@ -167,7 +212,13 @@ function Composer() {
 
 function Details({ kind, form }: {
   kind: Kind
-  form: { cents: number | null; aside: ReactNode; onSaved: (message: string) => void }
+  form: {
+    cents: number | null
+    aside: ReactNode
+    onSaved: (message: string) => void
+    draft?: Values
+    onDraft: (values: Values | null) => void
+  }
 }) {
   if (kind === 'invoice') return <InvoiceForm {...form} />
   if (kind === 'contract') return <ContractForm {...form} />

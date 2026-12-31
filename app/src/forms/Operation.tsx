@@ -29,25 +29,29 @@ interface Props extends Omit<FormProps<Operation>, 'onSaved'> {
   onSaved: (message: string, date: string) => void | Promise<void>
 }
 
-export function OperationForm({ existing, cents: typed, assetId: about, closing, onSaved, aside }: Props) {
+export function OperationForm({
+  existing, cents: typed, assetId: about, closing, onSaved, aside, draft, onDraft,
+}: Props) {
   const { assets, users, categories, investment_transactions: operations } = useReplica()
-  const { root, errors, passes, saving, once } = useForm()
   // Nothing new is recorded on a closed asset, but its history stays editable.
   const choosable = assets.filter((asset) => !asset.closed || asset.id === existing?.asset_id)
 
-  const [chosen, setChosen] = useState(existing?.asset_id ?? about ?? choosable[0]?.id ?? '')
-  const [kind, setKind] = useState<OperationKind>(existing?.kind ?? (closing ? 'sell' : 'buy'))
-  const [date, setDate] = useState(existing?.date ?? todayIso())
-  const [quantity, setQuantity] = useState(() => {
+  const [chosen, setChosen] = useState<string>(
+    existing?.asset_id ?? about ?? draft?.asset ?? choosable[0]?.id ?? '')
+  const [kind, setKind] = useState<OperationKind>(
+    existing?.kind ?? draft?.kind ?? (closing ? 'sell' : 'buy'))
+  const [date, setDate] = useState(existing?.date ?? draft?.date ?? todayIso())
+  const [quantity, setQuantity] = useState<string>(() => {
     const micro = closing?.quantityMicro || existing?.quantity_micro
-    return micro ? formatQuantityInput(micro) : ''
+    return micro ? formatQuantityInput(micro) : draft?.quantity ?? ''
   })
   const [amount, setAmount] = useState(() => {
     const cents = closing?.amountCents ?? existing?.amount_cents
     return cents === undefined ? '' : formatAmountInput(cents)
   })
-  const [fees, setFees] = useState(existing?.fees_cents ? formatAmountInput(existing.fees_cents) : '')
-  const [notes, setNotes] = useState(existing?.notes ?? '')
+  const [fees, setFees] = useState<string>(
+    existing?.fees_cents ? formatAmountInput(existing.fees_cents) : draft?.fees ?? '')
+  const [notes, setNotes] = useState(existing?.notes ?? draft?.notes ?? '')
 
   // Buying a fund is money moving from one place it is kept to another, not an
   // expense, so nothing here reaches the ledger by itself. The cash did leave
@@ -56,10 +60,12 @@ export function OperationForm({ existing, cents: typed, assetId: about, closing,
   // The link is one way. Editing the operation later leaves the entry as it is,
   // and one that has an entry is not offered a second: two devices editing the
   // two sides apart would fight, and the loser would be somebody's balance.
-  const [inLedger, setInLedger] = useState(false)
-  const [{ category, subcategory }, file] = useFiling()
-  const [people, setPeople] = useState(() => users.map((user) => user.id))
+  const [inLedger, setInLedger] = useState(!!draft?.inLedger)
+  const [filing, file] = useFiling(draft?.filing)
+  const { category, subcategory } = filing
+  const [people, setPeople] = useState<string[]>(() => draft?.people ?? users.map((user) => user.id))
   useEffect(() => {
+    if (draft?.filing) return
     getMeta(CASH_CATEGORY).then((saved) => {
       const last = saved && placer(categories)(saved)
       const row = categories.find((one) => one.name === last?.category)
@@ -67,6 +73,12 @@ export function OperationForm({ existing, cents: typed, assetId: about, closing,
     })
     // Only what to start from: once, whatever the categories do afterwards.
   }, [])
+
+  const { root, errors, passes, saving, once, writing } = useForm({
+    asset: chosen, kind, date, quantity, amount, fees, notes, inLedger,
+    // Until it goes into the ledger the category is only a proposal.
+    ...(inLedger ? { filing, people } : {}),
+  }, onDraft)
 
   // The one created from here is the only one there is.
   const assetId = chosen || choosable[0]?.id || ''
@@ -126,24 +138,26 @@ export function OperationForm({ existing, cents: typed, assetId: about, closing,
     // An account closed with nothing in it to take out: closing it is all there
     // is to record. Units always need the sale that removes them.
     if (cents! > 0 || countsUnits) {
-      if (inLedger && cents! > 0) {
-        // First, because the operation stores its id.
-        const entry = await save('transactions', {
-          date,
-          amount_cents: cents!,
-          direction: CASH_DIRECTION[kind] as 'income' | 'expense',
-          subject: asset.name,
-          description: t('invTx.movementDescription', { kind: kindLabel(kind, tracked) }),
-          category,
-          subcategory,
-          shares: splitEqually(cents!, people),
-        })
-        values.linked_transaction_id = entry.id
-        await setMeta(CASH_CATEGORY, {
-          category_id: entry.category_id, category, subcategory_id: entry.subcategory_id, subcategory,
-        })
-      }
-      await save('investment_transactions', values, existing)
+      await writing(async () => {
+        if (inLedger && cents! > 0) {
+          // First, because the operation stores its id.
+          const entry = await save('transactions', {
+            date,
+            amount_cents: cents!,
+            direction: CASH_DIRECTION[kind] as 'income' | 'expense',
+            subject: asset.name,
+            description: t('invTx.movementDescription', { kind: kindLabel(kind, tracked) }),
+            category,
+            subcategory,
+            shares: splitEqually(cents!, people),
+          })
+          values.linked_transaction_id = entry.id
+          await setMeta(CASH_CATEGORY, {
+            category_id: entry.category_id, category, subcategory_id: entry.subcategory_id, subcategory,
+          })
+        }
+        await save('investment_transactions', values, existing)
+      })
     }
     await onSaved(t('investments.operationSaved'), date)
   })

@@ -1,0 +1,237 @@
+// Going back closes the window on top, and leaves nothing behind.
+//
+// The history here is a list of steps, as in a browser: going to an address or
+// adding a step forgets the ones ahead, and moving along it is announced later.
+
+import test, { afterEach, beforeEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
+
+const { windowsOf } = await import('../../app/src/core/windows.js');
+
+beforeEach(() => { mock.timers.enable({ apis: ['setTimeout'] }); });
+afterEach(() => { mock.timers.reset(); });
+
+function browser(steps = [{ hash: '#/movements', state: null }], takes = 5) {
+  const listeners = [];
+  let at = steps.length - 1;
+  const arrive = () => listeners.forEach((listener) => listener());
+  const page = {
+    setTimeout: (...args) => setTimeout(...args),
+    clearTimeout: (timer) => clearTimeout(timer),
+    addEventListener: (_, listener) => listeners.push(listener),
+    history: {
+      get state() { return steps[at].state; },
+      pushState(state) {
+        steps.splice(at + 1, Infinity, { hash: steps[at].hash, state });
+        at += 1;
+      },
+      go(count) {
+        setTimeout(() => {
+          if (!steps[at + count]) return;
+          at += count;
+          arrive();
+        }, takes);
+      },
+    },
+    location: {
+      set hash(hash) {
+        steps.splice(at + 1, Infinity, { hash, state: null });
+        at += 1;
+        arrive();
+      },
+      replace(hash) {
+        steps[at] = { hash, state: null };
+        arrive();
+      },
+    },
+  };
+  return {
+    page,
+    back: () => page.history.go(-1),
+    // Which page, how many windows its step says, and how far one can go back.
+    where: () => [steps[at].hash, steps[at].state?.windows ?? 0, at],
+  };
+}
+const settled = () => { for (let i = 0; i < 6; i += 1) mock.timers.tick(100); };
+
+/** A window as Dialog has it: asked to close it does, unless told to ask. */
+function open(windows, { asks = false } = {}) {
+  const one = { open: true, asked: 0 };
+  one.close = () => {
+    if (!one.open) return;
+    one.open = false;
+    one.gone();
+  };
+  one.gone = windows.opened(() => {
+    one.asked += 1;
+    if (!asks) one.close();
+  });
+  return one;
+}
+
+test('back closes the window and stays on the page', () => {
+  const { page, back, where } = browser();
+  const windows = windowsOf(page);
+  const one = open(windows);
+  settled();
+  assert.deepEqual(where(), ['#/movements', 1, 1]);
+  back();
+  settled();
+  assert.equal(one.open, false);
+  assert.deepEqual(where(), ['#/movements', 0, 0]);
+});
+
+test('a window closed by hand takes its step with it', () => {
+  const { page, where } = browser();
+  const windows = windowsOf(page);
+  const one = open(windows);
+  settled();
+  one.close();
+  settled();
+  assert.equal(one.asked, 0, 'nobody went back');
+  assert.deepEqual(where(), ['#/movements', 0, 0]);
+});
+
+test('of two windows back closes the one on top', () => {
+  const { page, back, where } = browser();
+  const windows = windowsOf(page);
+  const under = open(windows);
+  settled();
+  const over = open(windows);
+  settled();
+  back();
+  settled();
+  assert.deepEqual([under.open, over.open], [true, false]);
+  assert.deepEqual(where(), ['#/movements', 1, 1]);
+  back();
+  settled();
+  assert.equal(under.open, false);
+  assert.deepEqual(where(), ['#/movements', 0, 0]);
+});
+
+test('one that would rather stay is still there, and so is its step', () => {
+  const { page, back, where } = browser();
+  const windows = windowsOf(page);
+  const one = open(windows, { asks: true });
+  settled();
+  back();
+  // The question it asks is a window as well.
+  mock.timers.tick(10);
+  const question = open(windows);
+  settled();
+  assert.deepEqual([one.asked, one.open, question.open], [1, true, true]);
+  assert.deepEqual(where(), ['#/movements', 2, 2]);
+  back(); // of the question: no answer is staying
+  settled();
+  assert.deepEqual([one.asked, one.open, question.open], [1, true, false]);
+  assert.deepEqual(where(), ['#/movements', 1, 1]);
+  one.close();
+  settled();
+  assert.deepEqual(where(), ['#/movements', 0, 0]);
+});
+
+test('both closed together take both steps', () => {
+  const { page, where } = browser();
+  const windows = windowsOf(page);
+  const [one, two] = [open(windows), open(windows)];
+  settled();
+  assert.deepEqual(where(), ['#/movements', 2, 2]);
+  two.close();
+  one.close();
+  settled();
+  assert.deepEqual(where(), ['#/movements', 0, 0]);
+});
+
+test('one window giving way to another is one step', () => {
+  const { page, where } = browser();
+  const windows = windowsOf(page);
+  const one = open(windows);
+  settled();
+  one.close();
+  open(windows);
+  settled();
+  assert.deepEqual(where(), ['#/movements', 1, 1]);
+});
+
+test('to another page from a window that has just closed', () => {
+  const { page, back, where } = browser([
+    { hash: '#/stats', state: null }, { hash: '#/movements', state: null }]);
+  const windows = windowsOf(page);
+  const one = open(windows);
+  settled();
+  one.close();
+  windows.go('#/settings');
+  settled();
+  assert.deepEqual(where(), ['#/settings', 0, 2]);
+  back();
+  settled();
+  assert.deepEqual(where(), ['#/movements', 0, 1]);
+});
+
+test('a step left over is walked past', () => {
+  const { page, back, where } = browser();
+  const windows = windowsOf(page);
+  const one = open(windows);
+  settled();
+  one.close();
+  page.location.hash = '#/settings'; // a link, not through go()
+  settled();
+  back();
+  settled();
+  assert.deepEqual(where(), ['#/movements', 0, 0]);
+});
+
+test('loaded again with a window open: it is gone, and its step too', () => {
+  const { page, where } = browser([
+    { hash: '#/movements', state: null }, { hash: '#/movements', state: { windows: 1 } }]);
+  windowsOf(page);
+  settled();
+  assert.deepEqual(where(), ['#/movements', 0, 0]);
+});
+
+test('a step that never arrives does not stop the next window', () => {
+  const { page, where } = browser([{ hash: '#/movements', state: { windows: 1 } }]);
+  const windows = windowsOf(page);
+  mock.timers.tick(100); // it goes back, and there is nothing to go back to
+  open(windows);
+  open(windows);
+  for (let i = 0; i < 15; i += 1) mock.timers.tick(100);
+  assert.deepEqual(where(), ['#/movements', 2, 1]);
+});
+
+const SLOW = 1500; // a phone with a great deal else to do
+
+test('a step that arrives very late does not close the window opened meanwhile', () => {
+  const { page, back, where } = browser(undefined, SLOW);
+  const windows = windowsOf(page);
+  const one = open(windows);
+  mock.timers.tick(100);
+  one.close();
+  mock.timers.tick(100);
+  const two = open(windows);
+  for (let i = 0; i < 40; i += 1) mock.timers.tick(100);
+  assert.deepEqual([two.open, two.asked], [true, 0]);
+  assert.deepEqual(where(), ['#/movements', 1, 1]);
+
+  back();
+  for (let i = 0; i < 20; i += 1) mock.timers.tick(100);
+  assert.equal(two.open, false, 'and somebody going back still does');
+});
+
+test('nor is it taken back twice, which would leave the page', () => {
+  const { page, where } = browser(
+    [{ hash: '#/stats', state: null }, { hash: '#/movements', state: null }], SLOW);
+  const one = open(windowsOf(page));
+  mock.timers.tick(100);
+  one.close();
+  for (let i = 0; i < 200; i += 1) mock.timers.tick(100);
+  assert.deepEqual(where(), ['#/movements', 0, 1]);
+});
+
+test('a browser that allows no more steps leaves the window as it was', () => {
+  const { page } = browser();
+  page.history.pushState = () => { throw new Error('too many'); };
+  const one = open(windowsOf(page));
+  settled();
+  assert.equal(one.open, true);
+});

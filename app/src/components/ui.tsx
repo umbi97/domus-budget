@@ -2,6 +2,7 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type KeyboardEvent,
@@ -10,11 +11,14 @@ import {
   type SelectHTMLAttributes,
 } from 'react'
 import { t } from '../core/i18n.js'
+import { hold } from '../core/unsaved.js'
 import { drawnIcon } from '../lib/icons'
 import { marksOf } from '../lib/members'
 import { useBudget } from '../state/budget'
 import { useReplica } from '../state/replica'
 import type { Row } from '../state/types'
+import { Around, type Changed } from '../state/unsaved'
+import { windows } from '../state/windows'
 import { Icon, type IconName } from './Icon'
 import { ToastDock } from './ToastDock'
 
@@ -361,17 +365,28 @@ export function EmptyState({ title, says, action, rows = 3 }: {
    rendered: whoever opens it renders it, and stops when asked to close.
    -------------------------------------------------------------------------- */
 
-export function Dialog({ title, onClose, children, footer }: {
+export function Dialog({ title, onClose, changed, children, footer }: {
   title: string
+  /** Takes it away. With something changed in it, the reader is asked first. */
   onClose: () => void
+  /** From a form that is around the window. One inside it is heard anyway. */
+  changed?: Changed
   children: ReactNode
   footer?: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const pressedOutside = useRef(false)
   const titleId = useId()
+  const [forms] = useState(() => new Set<Changed>())
+  const isChanged = () => [changed, ...forms].some((one) => one?.())
+  const [asking, setAsking] = useState(false)
+  const close = () => (isChanged() ? setAsking(true) : onClose())
+  const latest = useRef(close)
+  useLayoutEffect(() => { latest.current = close })
 
   useLayoutEffect(() => {
+    const release = hold(() => true, isChanged)
+    const gone = windows.opened(() => latest.current())
     const dialog = ref.current!
     const opener = document.activeElement
     // The dialog itself takes the focus: a field would bring the keyboard up
@@ -379,6 +394,8 @@ export function Dialog({ title, onClose, children, footer }: {
     dialog.showModal()
     dialog.focus()
     return () => {
+      release()
+      gone()
       dialog.close()
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
     }
@@ -394,35 +411,53 @@ export function Dialog({ title, onClose, children, footer }: {
         // From a dialog opened on top of this one, or from the file picker.
         if (event.target !== ref.current) return
         event.preventDefault()
-        onClose()
+        close()
       }}
       // A browser may close it all the same, on a second Escape.
-      onClose={() => { if (ref.current && !ref.current.open) onClose() }}
+      onClose={() => {
+        if (!ref.current || ref.current.open) return
+        if (isChanged()) ref.current.showModal()
+        close()
+      }}
       // Both ends of the click: selecting text in a field and letting go outside
       // would otherwise close the form and lose what is in it.
       onPointerDown={(event) => { pressedOutside.current = event.target === ref.current }}
       onClick={(event) => {
-        if (event.target === ref.current && pressedOutside.current) onClose()
+        if (event.target === ref.current && pressedOutside.current) close()
       }}
     >
       <div className="dialog__panel">
         <header className="dialog__head">
           <h2 id={titleId}>{title}</h2>
-          <IconButton icon="close" label={t('common.close')} onClick={onClose} />
+          <IconButton icon="close" label={t('common.close')} onClick={close} />
         </header>
-        <div className="dialog__body">{children}</div>
-        {footer ? <div className="dialog__foot">{footer}</div> : null}
+        <Around value={forms}>
+          <div className="dialog__body">{children}</div>
+          {footer ? <div className="dialog__foot">{footer}</div> : null}
+        </Around>
       </div>
       <ToastDock />
+      {asking ? (
+        <Confirm
+          title={t('unsaved.title')}
+          says={t('unsaved.says')}
+          stay={t('unsaved.stay')}
+          action={t('unsaved.leave')}
+          onConfirm={onClose}
+          onClose={() => setAsking(false)}
+        />
+      ) : null}
     </dialog>
   )
 }
 
 /** The one question worth stopping somebody for: is it all right to lose this? */
-export function Confirm({ title, says, action, onConfirm, onClose }: {
+export function Confirm({ title, says, action, stay, onConfirm, onClose }: {
   title: string
   says: string
   action: string
+  /** What the way back is called, where "Cancel" could mean either. */
+  stay?: string
   onConfirm: () => void
   onClose: () => void
 }) {
@@ -432,7 +467,7 @@ export function Confirm({ title, says, action, onConfirm, onClose }: {
       onClose={onClose}
       footer={(
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button onClick={onClose}>{stay ?? t('common.cancel')}</Button>
           <Button variant="danger" onClick={onConfirm}>{action}</Button>
         </>
       )}

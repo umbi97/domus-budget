@@ -7,20 +7,21 @@ import { Button, Field } from '../components/ui'
 import { save, useReplica } from '../state/replica'
 import type { Contract } from '../state/types'
 import { AmountInput, DateInput, PeopleField, Suggested } from './fields'
-import { endsAfter, ONCE, RepeatFields, startRepeating } from './Repeat'
+import { endsAfter, ONCE, RepeatFields, startRepeating, type Repeat } from './Repeat'
 import type { FormProps } from './types'
 import { useForm } from './useForm'
 
-export function ContractForm({ existing, cents: typed, onSaved, aside }: FormProps<Contract>) {
+export function ContractForm({ existing, cents: typed, onSaved, aside, draft, onDraft }: FormProps<Contract>) {
   const { users } = useReplica()
-  const { root, errors, passes, saving, once } = useForm()
 
-  const [person, setPerson] = useState(existing?.user_id ?? users[0]?.id ?? '')
-  const [paidOn, setPaidOn] = useState(existing?.payment_date ?? todayIso())
+  const [person, setPerson] = useState<string>(existing?.user_id ?? draft?.person ?? users[0]?.id ?? '')
+  const [paidOn, setPaidOn] = useState(existing?.payment_date ?? draft?.paidOn ?? todayIso())
   const [amount, setAmount] = useState(existing ? formatAmountInput(existing.amount_cents) : '')
-  const [contractor, setContractor] = useState(existing?.contractor ?? '')
-  const [notes, setNotes] = useState(existing?.notes ?? '')
-  const [repeat, setRepeat] = useState(ONCE)
+  const [contractor, setContractor] = useState(existing?.contractor ?? draft?.contractor ?? '')
+  const [notes, setNotes] = useState(existing?.notes ?? draft?.notes ?? '')
+  const [repeat, setRepeat] = useState<Repeat>(draft?.repeat ?? ONCE)
+  const { root, errors, passes, saving, once, writing } = useForm(
+    { person, paidOn, amount, contractor, notes, repeat }, onDraft)
 
   const cents = typed === undefined ? parseAmount(amount) : typed
 
@@ -38,10 +39,10 @@ export function ContractForm({ existing, cents: typed, onSaved, aside }: FormPro
       notes: notes.trim(),
     }
     if (repeat.frequency !== 'none') {
-      await startRepeating('contract', repeat, paidOn, values)
+      await writing(() => startRepeating('contract', repeat, paidOn, values))
       return onSaved(t('add.recurrenceCreated'))
     }
-    await save('contracts', { ...values, payment_date: paidOn }, existing)
+    await writing(() => save('contracts', { ...values, payment_date: paidOn }, existing))
     onSaved(existing ? t('movements.saved') : t('add.savedAmount', { amount: formatMoney(cents) }))
   })
 
