@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { windows } from './windows'
 
 /* Names in the address are identifiers, not labels: they stay as they have
    always been, because phones have this app on the home screen and the service
@@ -13,7 +14,7 @@ function current(): Route {
 
 export function go(route: Route) {
   if (current() === route) window.scrollTo(0, 0)
-  else location.hash = `#/${route}`
+  else windows.go(`#/${route}`)
 }
 
 export function useRoute(): Route {

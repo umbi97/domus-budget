@@ -3,6 +3,7 @@ import { t } from '../core/i18n.js'
 import {
   guessLayout, isComplete, orderOf, readDay, readItems, type How, type Item, type Layout, type Table,
 } from '../core/statement.js'
+import { hold } from '../core/unsaved.js'
 import { formatDate, formatDateLong } from '../core/util.js'
 import { Icon } from '../components/Icon'
 import { Button, Confirm, Field, Panel, Segmented, Select } from '../components/ui'
@@ -17,6 +18,10 @@ import { FileLine, FilePicker, flowsOf, MovementLine, type OnRead, type Work } f
 /* What was chosen is still there after a look at another screen, for as long as
    the app is open: filing a month of names takes a while. */
 const kept: { work: Work | null } = { work: null }
+/** Something was filed, ticked or given to somebody. A file only looked at is
+    nothing to lose, and there is no button to say so. */
+const worked = () => !!kept.work?.worked
+hold(worked, worked)
 
 export function ImportScreen({ onClose }: { onClose: () => void }) {
   const replica = useReplica()
@@ -24,6 +29,7 @@ export function ImportScreen({ onClose }: { onClose: () => void }) {
   const [work, setWork] = useState(kept.work)
   const [columns, setColumns] = useState(false)
   useEffect(() => { kept.work = work })
+  useEffect(() => hold(() => !!kept.work), [])
 
   const step = !work ? 'file' : !work.reading || columns ? 'columns' : 'entries'
   const heading = useRef<HTMLHeadingElement>(null)
@@ -71,7 +77,7 @@ export function ImportScreen({ onClose }: { onClose: () => void }) {
       {step === 'entries' ? (
         <ImportEntries
           work={work as Work & { reading: Reading }}
-          onChange={setWork}
+          onChange={(next) => setWork({ ...next, worked: true })}
           onColumns={() => setColumns(true)}
           onRead={start}
           onDone={() => {

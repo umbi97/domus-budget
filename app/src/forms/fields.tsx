@@ -218,7 +218,12 @@ export function Pick({ on, onClick, children }: {
   )
 }
 
-interface Names { category: string; subcategory: string }
+interface Names {
+  category: string
+  subcategory: string
+  category_id?: string
+  subcategory_id?: string
+}
 
 /** The category chosen in a form, and how to choose another. It is kept by id: a
     form can be open while somebody renames a category on another device, and what
@@ -226,8 +231,15 @@ interface Names { category: string; subcategory: string }
 export function useFiling(saved?: Names | null): [Names, (category: string, subcategory: string) => void] {
   const { categories } = useReplica()
   const [labels, setLabels] = useState<Names>(saved ?? { category: '', subcategory: '' })
+  const placed = placer(categories)(labels) as Names
   return [
-    placer(categories)(labels) as Names,
+    // Of an entry being corrected, only where it is filed.
+    {
+      category: placed.category,
+      subcategory: placed.subcategory,
+      category_id: placed.category_id,
+      subcategory_id: placed.subcategory_id,
+    },
     (category, subcategory) => setLabels(filed('transactions', { category, subcategory }, null, categories) as Names),
   ]
 }

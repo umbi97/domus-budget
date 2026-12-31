@@ -7,25 +7,28 @@ import { Button, Field, Input, Segmented } from '../components/ui'
 import { save, useReplica } from '../state/replica'
 import type { Invoice, InvoiceType } from '../state/types'
 import { AmountInput, DateInput, PeopleField, Suggested } from './fields'
-import { endsAfter, ONCE, RepeatFields, startRepeating } from './Repeat'
+import { endsAfter, ONCE, RepeatFields, startRepeating, type Repeat } from './Repeat'
 import type { FormProps } from './types'
 import { useForm } from './useForm'
 
-export function InvoiceForm({ existing, cents: typed, onSaved, aside }: FormProps<Invoice>) {
+export function InvoiceForm({ existing, cents: typed, onSaved, aside, draft, onDraft }: FormProps<Invoice>) {
   const { users } = useReplica()
-  const { root, errors, passes, saving, once } = useForm()
 
-  const [person, setPerson] = useState(existing?.user_id ?? users[0]?.id ?? '')
-  const [issued, setIssued] = useState(existing?.issue_date ?? todayIso())
-  const [number, setNumber] = useState(existing ? String(existing.number) : '')
-  const [numbered, setNumbered] = useState(!!existing)
-  const [type, setType] = useState<InvoiceType>(existing?.invoice_type ?? 'electronic')
+  const [person, setPerson] = useState<string>(existing?.user_id ?? draft?.person ?? users[0]?.id ?? '')
+  const [issued, setIssued] = useState(existing?.issue_date ?? draft?.issued ?? todayIso())
+  const [number, setNumber] = useState(existing ? String(existing.number) : draft?.number ?? '')
+  const [numbered, setNumbered] = useState(!!existing || !!draft?.number)
+  const [type, setType] = useState<InvoiceType>(existing?.invoice_type ?? draft?.type ?? 'electronic')
   const [amount, setAmount] = useState(existing ? formatAmountInput(existing.amount_cents) : '')
-  const [subject, setSubject] = useState(existing?.subject ?? '')
-  const [paid, setPaid] = useState(!!existing?.payment_date)
-  const [paidOn, setPaidOn] = useState(existing?.payment_date || todayIso())
-  const [notes, setNotes] = useState(existing?.notes ?? '')
-  const [repeat, setRepeat] = useState(ONCE)
+  const [subject, setSubject] = useState(existing?.subject ?? draft?.subject ?? '')
+  const [paid, setPaid] = useState(existing ? !!existing.payment_date : !!draft?.paid)
+  const [paidOn, setPaidOn] = useState(existing?.payment_date || draft?.paidOn || todayIso())
+  const [notes, setNotes] = useState(existing?.notes ?? draft?.notes ?? '')
+  const [repeat, setRepeat] = useState<Repeat>(draft?.repeat ?? ONCE)
+  const { root, errors, passes, saving, once, writing } = useForm({
+    // The number only once it is somebody's: until then it is worked out.
+    person, issued, number: numbered ? number : '', type, amount, subject, paid, paidOn, notes, repeat,
+  }, onDraft)
 
   const cents = typed === undefined ? parseAmount(amount) : typed
 
@@ -59,16 +62,16 @@ export function InvoiceForm({ existing, cents: typed, onSaved, aside }: FormProp
     }
     if (repeats) {
       // Each occurrence takes the next number of its own year, and starts unpaid.
-      await startRepeating('invoice', repeat, issued, values)
+      await writing(() => startRepeating('invoice', repeat, issued, values))
       return onSaved(t('add.recurrenceCreated'))
     }
-    await save('invoices', {
+    await writing(() => save('invoices', {
       ...values,
       year: Number(issued.slice(0, 4)),
       number: chosenNumber,
       issue_date: issued,
       payment_date: paid ? paidOn : null,
-    }, existing)
+    }, existing))
     onSaved(existing ? t('movements.saved') : t('add.savedAmount', { amount: formatMoney(cents) }))
   })
 

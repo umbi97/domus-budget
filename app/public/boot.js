@@ -39,7 +39,12 @@
   navigator.serviceWorker.addEventListener('controllerchange', function () {
     if (!hadController || reloading) return; // one reload, never a loop
     reloading = true;
-    location.reload();
+    var reload = function () { location.reload(); };
+    // Somebody may be in the middle of typing, and the app knows (unsaved.js).
+    // One that never started has nothing to lose, and may be waiting for the
+    // very update that repairs it.
+    if (window.__appBooted && window.__whenFree) window.__whenFree(reload);
+    else reload();
   });
   navigator.serviceWorker.register('/sw.js').catch(function () {});
 

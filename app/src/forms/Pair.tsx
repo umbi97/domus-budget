@@ -4,8 +4,10 @@ import { t } from '../core/i18n.js'
 import {
   addPaired, attachPaired, opensAnother, pairBudget, PairError, requestPairing, shownBaseUrl,
 } from '../core/pairing.js'
+import { reload } from '../core/unsaved.js'
 import { Button, Dialog, Field, Input } from '../components/ui'
 import type { Budget } from '../state/types'
+import { useChanged } from '../state/unsaved'
 import { useForm } from './useForm'
 
 /** Shown to whoever runs the server, in `manage.py devices`. */
@@ -26,6 +28,7 @@ export function PairForm({ address: known = '', connect }: {
   const [code, setCode] = useState('')
   const [wrong, setWrong] = useState<{ field: 'address' | 'code'; message: string } | null>(null)
   const [connecting, setConnecting] = useState(false)
+  useChanged({ address, code })
   const form = useRef<HTMLFormElement>(null)
   const focus = (field: string) => (
     form.current?.querySelector<HTMLInputElement>(`[data-field="${field}"] input`)?.focus())
@@ -126,7 +129,7 @@ export function AttachCodeSheet({ budget, onClose }: { budget: Budget; onClose: 
             const paired = await requestPairing(address, code, device)
             if (opensAnother(budget, paired)) return setOther(paired)
             await attachPaired(budget, paired)
-            location.reload()
+            reload()
           }}
         />
       </div>
@@ -166,7 +169,7 @@ function AnotherBudget({ budget, paired, onClose }: {
             disabled={saving}
             onClick={() => once(async () => {
               await attachPaired(budget, paired)
-              location.reload()
+              reload()
             })}
           >
             {t('budgets.another.fill')}

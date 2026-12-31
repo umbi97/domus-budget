@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { hold } from '../core/unsaved.js'
 
 export interface Toast {
   id: number
@@ -10,6 +11,8 @@ export interface Toast {
 let toasts: Toast[] = []
 let last = 0
 const listeners = new Set<() => void>()
+// The way back is only there for as long as the message is.
+hold(() => toasts.length > 0)
 
 function change(next: Toast[]) {
   toasts = next

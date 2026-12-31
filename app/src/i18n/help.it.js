@@ -45,6 +45,7 @@ export default [
         'Salva.',
       ] },
       { type: 'p', text: 'Puoi tornare a cambiare l’importo in qualsiasi momento: quello che hai compilato resta. Sotto, o di fianco su uno schermo largo, c’è quello che è stato registrato oggi, così vedi subito se qualcuno ha già inserito quello scontrino.' },
+      { type: 'p', text: 'Una voce iniziata resta su questo dispositivo finché non la salvi o la annulli. Guarda un’altra schermata, o chiudi l’app, e la ritrovi come l’avevi lasciata: una riga in alto dice allora quando l’avevi iniziata, con Ricomincia per cancellarla.' },
       { type: 'p', text: 'Il movimento è salvato subito sul tuo dispositivo, che il server sia raggiungibile o no. Arriva agli altri alla sincronizzazione successiva.' },
       { type: 'h3', text: 'Rimborsi' },
       { type: 'p', text: 'Quando ti tornano dei soldi per qualcosa che hai pagato, perché l’hai restituito o perché qualcuno ti ha dato la sua parte, scegli Rimborso e la categoria in cui avevi registrato la spesa. Viene tolto da quanto hai speso lì, il giorno in cui arriva, e non conta come entrata. La spesa resta com’è.' },
@@ -83,6 +84,7 @@ export default [
         'Cambia i campi e salva, oppure eliminala.',
       ] },
       { type: 'p', text: 'Dopo l’eliminazione compare per qualche secondo un pulsante Annulla. Passato quello, la voce sparisce da tutti i dispositivi alla sincronizzazione successiva — ma niente viene mai cancellato del tutto dal file sul server, quindi un backup ce l’ha ancora.' },
+      { type: 'p', text: 'Se chiudi una finestra in cui hai cambiato qualcosa, l’app chiede prima se continuare a scrivere o scartare. Tornare indietro, con il pulsante o scorrendo dal bordo, chiude solo la finestra: resti nella schermata in cui eri.' },
     ],
   },
   {
@@ -241,6 +243,7 @@ export default [
       { type: 'p', text: 'L’etichetta in alto a destra dice a che punto sono le cose: aggiornato, in corso, offline, server assente, e quante modifiche sono ancora in attesa. Toccala per vedere quali, quando questo dispositivo si è allineato l’ultima volta, e per sincronizzare subito.' },
       { type: 'p', text: 'Se la stessa voce viene modificata su due dispositivi nello stesso momento, vince la modifica più recente e alla fine tutti i dispositivi mostrano quella.' },
       { type: 'p', text: 'Se il server rifiuta una voce — per esempio un numero di fattura appena usato da qualcun altro — l’etichetta lo segnala finché non te ne occupi. Toccala per vedere quale voce e perché, poi correggila, inviala di nuovo o scartala.' },
+      { type: 'p', text: 'Una nuova versione dell’app si carica da sola. Se sei nel mezzo di qualcosa, aspetta che tu abbia finito.' },
     ],
   },
   {

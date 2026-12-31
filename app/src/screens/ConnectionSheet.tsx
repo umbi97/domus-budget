@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { getLocale, t } from '../core/i18n.js'
+import { t } from '../core/i18n.js'
 import { syncNow } from '../core/sync.js'
-import { formatDateLong } from '../core/util.js'
 import { Button, Dialog, Stamp } from '../components/ui'
 import { StatusLamp } from '../components/StatusLamp'
 import { AttachCodeSheet } from '../forms/Pair'
 import { describe, type Entry } from '../lib/labels'
+import { when } from '../lib/when'
 import { useBudget } from '../state/budget'
 import { useConnection, type Rung } from '../state/connection'
 import { useReplica } from '../state/replica'
@@ -17,17 +17,6 @@ import { RefusedList } from './Refused'
 const LADDER: Rung[] = ['offline', 'waiting', 'syncing', 'synced']
 const AWAY = new Set<Rung>(['offline', 'unreachable', 'idle', 'code', 'revoked'])
 const SHOWN = 6
-
-const time = new Intl.DateTimeFormat(getLocale(), { hour: '2-digit', minute: '2-digit' })
-
-export function since(iso: string | null): string {
-  if (!iso) return t('sync.never')
-  const at = new Date(iso)
-  const day = [at.getFullYear(), at.getMonth() + 1, at.getDate()]
-    .map((part) => String(part).padStart(2, '0')).join('-')
-  const sameDay = at.toDateString() === new Date().toDateString()
-  return `${sameDay ? t('common.today') : formatDateLong(day)}, ${time.format(at)}`
-}
 
 function waitingEntries(replica: Replica): Entry[] {
   return (Object.keys(replica) as TableName[]).flatMap((table) => (
@@ -75,7 +64,7 @@ export function ConnectionSheet({ onClose }: { onClose: () => void }) {
             <dt className="legend">{t('sync.server')}</dt>
             <dd className="code">{new URL(budget.base_url).host}</dd>
             <dt className="legend">{t('sync.last')}</dt>
-            <dd>{since(syncedAt)}</dd>
+            <dd>{syncedAt ? when(syncedAt) : t('sync.never')}</dd>
           </dl>
         </section>
 

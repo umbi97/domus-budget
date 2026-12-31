@@ -21,6 +21,7 @@ import { isExpiring } from '../forms/Recurrence'
 import { useForm } from '../forms/useForm'
 import { download } from '../lib/download'
 import { recurrenceTitle, recurrenceType } from '../lib/labels'
+import { when } from '../lib/when'
 import { useBudget, useCanEdit } from '../state/budget'
 import { useConnection } from '../state/connection'
 import { put, save, useReplica } from '../state/replica'
@@ -28,7 +29,7 @@ import { setTheme, useTheme, type Theme } from '../state/theme'
 import { toast } from '../state/toast'
 import type { Member, Recurrence, Tables } from '../state/types'
 import { BudgetSwitcher } from './BudgetSwitcher'
-import { ConnectionSheet, since } from './ConnectionSheet'
+import { ConnectionSheet } from './ConnectionSheet'
 
 const SECTIONS = {
   members: { icon: 'people', label: 'settings.section.members', Body: Members },
@@ -117,8 +118,8 @@ function Members() {
 }
 
 function MemberSheet({ member, onClose }: { member?: Member; onClose: () => void }) {
-  const { root, errors, passes, saving, once } = useForm()
   const [name, setName] = useState(member?.name ?? '')
+  const { root, errors, passes, saving, once, changed } = useForm({ name })
   const submit = () => once(async () => {
     const named = name.trim()
     if (!passes([['name', !!named, t('settings.members.nameEmpty')]])) return
@@ -130,6 +131,7 @@ function MemberSheet({ member, onClose }: { member?: Member; onClose: () => void
     <Dialog
       title={t(member ? 'settings.members.edit' : 'settings.members.add')}
       onClose={onClose}
+      changed={changed}
       footer={(
         <Button variant="primary" block icon="check" loading={saving} onClick={submit}>{t('common.save')}</Button>
       )}
@@ -352,7 +354,7 @@ function BudgetAndSync() {
         </div>
         <dl className="facts">
           <dt className="legend">{t('sync.last')}</dt>
-          <dd>{since(syncedAt)}</dd>
+          <dd>{syncedAt ? when(syncedAt) : t('sync.never')}</dd>
           <dt className="legend">{t('settings.sync.device')}</dt>
           <dd className="code">{device.id.slice(0, 8)}</dd>
           <dt className="legend">{t('settings.sync.seq')}</dt>

@@ -7,6 +7,50 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
+## 1.9.0 (2026-12-31)
+
+What you are typing is no longer thrown away: not by an update, not by going back
+and not by a look at another screen.
+
+### Updating to this version
+
+- The three steps in the [installation guide](docs/INSTALL.md#updating) are
+  enough, and nobody has to enter a code again.
+- Phones and computers can be updated one at a time: 1.0.0 to 1.8.1 sync with the
+  same server as before.
+- Neither the server nor the budget file changes, so going back to 1.8.1 only
+  takes putting the earlier files back.
+- This update still loads as soon as it arrives, because it is 1.8.1 that decides.
+  Finish what you are typing before you put the new files in place. From the next
+  one on, DOMUS waits.
+
+### New entries
+
+- **An entry you have begun is still there** after a look at another screen or at
+  another kind of entry, after an update, and after closing DOMUS. A line above
+  it then says when it was started, with *Start again* to clear it.
+- It is kept on the device it is typed on and goes nowhere else. It is deleted
+  when the entry is saved or discarded, and when the budget is removed from the
+  device.
+
+### Windows
+
+- **Closing a window with something changed in it asks first**: *Keep writing* or
+  *Discard*. It used to close at once, also when touched outside by mistake. A
+  window you have only read still closes at once.
+- **Going back closes the window**, with the button or with a swipe, and you stay
+  on the page you were on. It used to leave the page.
+- What is typed in a window is not kept if the phone closes DOMUS in the meantime:
+  only a new entry is.
+
+### Updates
+
+- **A new version waits** until no window is open, nothing is being typed and the
+  last message, with its *Undo*, has gone. Then it loads by itself, as before. So
+  does a change to what the code of a device may do.
+- On a computer, closing the browser tab with changes in a window, or with an
+  import half done, brings up the question of the browser.
+
 ## 1.8.1 (2026-12-31)
 
 DOMUS was tested on a real iPhone for the first time, in Safari and from the Home

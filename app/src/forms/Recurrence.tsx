@@ -26,9 +26,9 @@ export function RecurrenceSheet({ rec, onClose, onSaved }: {
   onSaved?: () => void
 }) {
   const { users } = useReplica()
-  const { root, errors, passes, saving, once } = useForm()
   const [amount, setAmount] = useState(formatAmountInput(sizeOf(rec.template)))
   const [end, setEnd] = useState(rec.end_date ?? '')
+  const { root, errors, passes, saving, once, changed } = useForm({ amount, end })
 
   // Only the amount can be changed here, and the parts go with it.
   const typed = parseAmount(amount)
@@ -82,6 +82,7 @@ export function RecurrenceSheet({ rec, onClose, onSaved }: {
     <Dialog
       title={t('recurrence.sheetTitle')}
       onClose={onClose}
+      changed={changed}
       footer={(
         <>
           <Button onClick={toggle} disabled={saving}>

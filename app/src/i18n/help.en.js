@@ -45,6 +45,7 @@ export default [
         'Save.',
       ] },
       { type: 'p', text: 'You can go back and change the amount at any point: what you have filled in stays. Below, or beside it on a wide screen, is what was recorded today, so you can see at once whether somebody has already entered that receipt.' },
+      { type: 'p', text: 'An entry you have begun is kept on this device until you save it or discard it. Look at another screen, or close the app, and you find it as you left it: a line above it then says when it was started, with Start again to clear it.' },
       { type: 'p', text: 'The entry is saved on your device immediately, whether or not the server is reachable. It reaches everyone else at the next sync.' },
       { type: 'h3', text: 'Refunds' },
       { type: 'p', text: 'When money comes back for something you paid, because you returned it or somebody paid their part, choose Refund and the category the expense was filed under. It is taken off what was spent there, on the day it arrives, and is not counted as income. The expense itself stays as it is.' },
@@ -83,6 +84,7 @@ export default [
         'Edit any field and save, or delete it.',
       ] },
       { type: 'p', text: 'Deleting shows an Undo button for a few seconds. After that the entry is gone from every device at the next sync — though nothing is ever erased from the server\'s file outright, so a backup still has it.' },
+      { type: 'p', text: 'If you close a window with something changed in it, the app asks first whether to keep writing or to discard it. Going back, with the button or with a swipe, closes only the window: you stay on the screen you were on.' },
     ],
   },
   {
@@ -241,6 +243,7 @@ export default [
       { type: 'p', text: 'The label at the top right says where things stand: up to date, syncing, offline, no server, and how many changes are still waiting to go out. Tap it to see which ones, when this device was last in step, and to sync at once.' },
       { type: 'p', text: 'When the same entry is changed on two devices at once, the most recent change wins and every device ends up showing it.' },
       { type: 'p', text: 'If the server refuses an entry — an invoice number somebody else has just used, for instance — the label says so until you deal with it. Tap it to see which entry and why, then correct it, send it again or discard it.' },
+      { type: 'p', text: 'A new version of the app loads by itself. If you are in the middle of something it waits until you have finished.' },
     ],
   },
   {

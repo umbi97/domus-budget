@@ -88,6 +88,12 @@ export default {
   'pairing.serverError': 'The server answered with an error ({status}).',
   'pairing.failed': 'Could not connect. Try again.',
 
+  // A window with something changed in it, about to close.
+  'unsaved.title': 'Close without saving?',
+  'unsaved.says': 'What you have written or changed here will be lost.',
+  'unsaved.stay': 'Keep writing',
+  'unsaved.leave': 'Discard',
+
   // --- shared UI vocabulary --------------------------------------------
   'common.close': 'Close',
   'common.save': 'Save',
@@ -230,6 +236,8 @@ export default {
   'add.next': 'Next',
   'add.changeAmount': 'Change the amount',
   'add.discard': 'Discard',
+  'draft.found': 'Not saved yet. Started: {when}',
+  'draft.startAgain': 'Start again',
   'add.recordToday': { one: 'Recorded today · {count}', other: 'Recorded today · {count}' },
   'add.nothingToday': 'Nothing recorded today yet. What you enter appears here, and waits on this device until the server has it.',
   'add.wholeLedger': 'Whole ledger',

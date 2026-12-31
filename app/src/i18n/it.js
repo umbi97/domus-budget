@@ -84,6 +84,12 @@ export default {
   'pairing.serverError': 'Il server ha risposto con un errore ({status}).',
   'pairing.failed': 'Collegamento non riuscito. Riprova.',
 
+  // Una finestra con qualcosa di cambiato, che sta per chiudersi.
+  'unsaved.title': 'Chiudere senza salvare?',
+  'unsaved.says': 'Ciò che hai scritto o cambiato qui andrà perso.',
+  'unsaved.stay': 'Continua a scrivere',
+  'unsaved.leave': 'Scarta',
+
   // --- vocabolario condiviso -------------------------------------------
   'common.close': 'Chiudi',
   'common.save': 'Salva',
@@ -225,6 +231,8 @@ export default {
   'add.next': 'Avanti',
   'add.changeAmount': 'Cambia l’importo',
   'add.discard': 'Annulla',
+  'draft.found': 'Non ancora salvata. Iniziata: {when}',
+  'draft.startAgain': 'Ricomincia',
   'add.recordToday': { one: 'Registrate oggi · {count}', other: 'Registrate oggi · {count}' },
   'add.nothingToday': 'Oggi non è ancora stato registrato nulla. Ciò che inserisci compare qui e resta su questo dispositivo finché il server non lo riceve.',
   'add.wholeLedger': 'Tutti i movimenti',
