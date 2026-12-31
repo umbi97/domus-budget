@@ -4,34 +4,37 @@ import { descriptionsForSubject, lastCategoryForPair, transactionSubjects } from
 import { formatAmountInput, parseAmount } from '../core/formula.js'
 import { t } from '../core/i18n.js'
 import { kindOf, sizeOf, stored } from '../core/kinds.js'
-import { divide, EQUALLY, peopleIn, peopleOf, splitBy, splitOf } from '../core/split.js'
+import { divide, EQUALLY, peopleIn, peopleOf, splitBy, splitOf, type Split } from '../core/split.js'
 import { formatMoney, todayIso } from '../core/util.js'
 import { Button, Field, Segmented } from '../components/ui'
 import { save, useReplica } from '../state/replica'
 import type { Kind, Transaction } from '../state/types'
 import { AmountInput, CategoryFields, DateInput, PeopleField, Suggested, useFiling } from './fields'
-import { endsAfter, ONCE, RepeatFields, startRepeating } from './Repeat'
+import { endsAfter, ONCE, RepeatFields, startRepeating, type Repeat } from './Repeat'
 import { PartsField, SplitChoice, whatIsWrong } from './Split'
 import type { FormProps } from './types'
 import { useForm } from './useForm'
 
-export function TransactionForm({ existing, cents: typed, kind: chosen, onSaved, aside }:
+export function TransactionForm({ existing, cents: typed, kind: chosen, onSaved, aside, draft, onDraft }:
 FormProps<Transaction> & { kind?: Kind }) {
   const { users, categories } = useReplica()
-  const { root, errors, passes, saving, once } = useForm()
 
   const [ownKind, setKind] = useState<Kind>(existing ? kindOf(existing) : 'expense')
   const [amount, setAmount] = useState(existing ? formatAmountInput(sizeOf(existing)) : '')
-  const [date, setDate] = useState(existing?.date ?? todayIso())
-  const [subject, setSubject] = useState(existing?.subject ?? '')
-  const [description, setDescription] = useState(existing?.description ?? '')
-  const [{ category, subcategory }, file] = useFiling(existing)
+  const [date, setDate] = useState(existing?.date ?? draft?.date ?? todayIso())
+  const [subject, setSubject] = useState(existing?.subject ?? draft?.subject ?? '')
+  const [description, setDescription] = useState(existing?.description ?? draft?.description ?? '')
+  const [filing, file] = useFiling(existing ?? draft?.filing)
+  const { category, subcategory } = filing
   const [suggested, setSuggested] = useState(false)
   // The whole household is the common case.
-  const [people, setPeople] = useState(
-    () => (existing ? peopleIn(existing.shares, users) : users.map((user) => user.id)))
-  const [split, setSplit] = useState(() => (existing ? splitOf(existing.shares) : EQUALLY))
-  const [repeat, setRepeat] = useState(ONCE)
+  const [people, setPeople] = useState<string[]>(() => (
+    existing ? peopleIn(existing.shares, users) : draft?.people ?? users.map((user) => user.id)))
+  const [split, setSplit] = useState<Split>(
+    () => (existing ? splitOf(existing.shares) : draft?.split ?? EQUALLY))
+  const [repeat, setRepeat] = useState<Repeat>(draft?.repeat ?? ONCE)
+  const { root, errors, passes, saving, once, writing } = useForm(
+    { kind: ownKind, amount, date, subject, description, filing, people, split, repeat }, onDraft)
 
   const kind = chosen ?? ownKind
   const cents = typed === undefined ? parseAmount(amount) : typed
@@ -77,11 +80,12 @@ FormProps<Transaction> & { kind?: Kind }) {
       subcategory,
     }
     if (repeat.frequency !== 'none') {
-      await startRepeating('transaction', repeat, date, { ...values, ...peopleOf(parts!) })
+      await writing(() => (
+        startRepeating('transaction', repeat, date, { ...values, ...peopleOf(parts!) })))
       return onSaved(t('add.recurrenceCreated'))
     }
     const shares = splitBy(values.amount_cents, parts!)
-    await save('transactions', { ...values, date, shares }, existing)
+    await writing(() => save('transactions', { ...values, date, shares }, existing))
     onSaved(existing ? t('movements.saved') : t('add.savedAmount', { amount: formatMoney(cents) }))
   })
 

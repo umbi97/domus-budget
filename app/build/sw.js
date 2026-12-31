@@ -10,6 +10,12 @@
 // files. So the only way a file changes here is a new CACHE name, filled
 // atomically by addAll: every page load sees one coherent version.
 //
+// The set before the current one is kept until the next. A page waits to load
+// the new version while somebody is typing in it, and may still ask for a file
+// of its own that it had not needed until then. Only what is under /assets/ is
+// taken from there: those names change with their content, so a file cannot be
+// the wrong one.
+//
 // /api/* is never cached — sync has its own offline handling in the app.
 // That rule matches on the path, so it also covers requests to the servers of
 // other budgets: any new network call must live under /api/ or it lands in
@@ -40,7 +46,8 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)),
+        // In the order they were made: the last of the others is the one before.
+        keys.filter((k) => k !== CACHE).slice(0, -1).map((k) => caches.delete(k)),
       ))
       .then(() => self.clients.claim()),
   );
@@ -54,6 +61,10 @@ async function cacheFirst(request, fallbackPath) {
   const cached = await cache.match(request)
     || (fallbackPath && await cache.match(fallbackPath));
   if (cached) return cached;
+  if (new URL(request.url).pathname.startsWith('/assets/')) {
+    const before = await caches.match(request);
+    if (before) return before;
+  }
   try {
     const response = await fetch(request);
     if (response.ok) cache.put(request, response.clone());

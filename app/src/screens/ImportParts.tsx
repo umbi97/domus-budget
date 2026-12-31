@@ -20,6 +20,8 @@ export interface Work {
   /** What was said about single movements, where it is not what is proposed. */
   ticks: Map<string, boolean>
   people: string[]
+  /** Something was done in it that would have to be done again. */
+  worked?: boolean
 }
 
 export type OnRead = (file: string, table: Table) => Promise<void>

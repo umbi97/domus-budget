@@ -30,3 +30,47 @@ test('every file of a new version is fetched past the HTTP cache', async () => {
   assert.ok(paths.some((path) => /^\/assets\/.*\.js$/.test(path)), 'the app itself');
   assert.ok(requested.every((request) => request.cache === 'reload'));
 });
+
+// A page that is waiting for somebody to finish typing runs the version before,
+// and may ask for one of its files for the first time.
+function worker(caches) {
+  const handlers = {};
+  const fetched = [];
+  runInNewContext(source, {
+    self: { addEventListener: (name, handler) => { handlers[name] = handler; }, clients: { claim: async () => {} } },
+    URL,
+    Response: { error: () => 'error' },
+    fetch: async (request) => { fetched.push(request.url); return { ok: false }; },
+    caches: {
+      keys: async () => [...caches.keys()],
+      delete: async (name) => caches.delete(name),
+      open: async (name) => ({ match: async (request) => caches.get(name)?.[request.url ?? request] }),
+      match: async (request) => [...caches.values()].map((one) => one[request.url]).find(Boolean),
+    },
+  });
+  const run = async (name, event) => {
+    let result;
+    handlers[name]({ ...event, waitUntil: (promise) => { result = promise; }, respondWith: (promise) => { result = promise; } });
+    return result;
+  };
+  return { run, fetched };
+}
+const current = source.match(/const CACHE = '([^']+)'/)[1];
+const get = (path) => ({ request: { method: 'GET', mode: 'no-cors', url: `https://home.test${path}` } });
+
+test('the version before is kept, and those before it are not', async () => {
+  const caches = new Map([['domus-a', {}], ['domus-b', {}], [current, {}]]);
+  await worker(caches).run('activate');
+  assert.deepEqual([...caches.keys()], ['domus-b', current]);
+  const first = new Map([[current, {}]]);
+  await worker(first).run('activate');
+  assert.deepEqual([...first.keys()], [current]);
+});
+
+test('only files whose name says what is in them come from the version before', async () => {
+  const [guide, script] = ['https://home.test/assets/help.en-OLD.js', 'https://home.test/boot.js'];
+  const { run, fetched } = worker(new Map([['domus-b', { [guide]: 'the old guide', [script]: 'the old script' }], [current, {}]]));
+  assert.equal(await run('fetch', get('/assets/help.en-OLD.js')), 'the old guide');
+  await run('fetch', get('/boot.js'));
+  assert.deepEqual(fetched, [script]);
+});

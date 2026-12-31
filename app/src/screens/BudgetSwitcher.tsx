@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { listBudgets, pendingCountFor, removeBudget, setActiveBudget } from '../core/db.js'
 import { t } from '../core/i18n.js'
+import { reload } from '../core/unsaved.js'
 import { Icon } from '../components/Icon'
 import { Button, Confirm, Dialog, Stamp } from '../components/ui'
 import { AddBudgetSheet, AttachCodeSheet } from '../forms/Pair'
@@ -28,7 +29,7 @@ export function BudgetSwitcher({ onClose }: { onClose: () => void }) {
 
   const remove = async (budget: Budget) => {
     await removeBudget(budget.key)
-    if (budget.key === current.key) return location.reload()
+    if (budget.key === current.key) return reload()
     setRemoving(null)
     toast(t('budgets.removed', { name: budget.name }))
     await read()

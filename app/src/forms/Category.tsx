@@ -18,13 +18,13 @@ interface Part {
 /** One category with everything in it, changed as a whole and saved once. */
 export function CategorySheet({ category, onClose }: { category?: Tables['categories']; onClose: () => void }) {
   const { categories, transactions, recurrences } = useReplica()
-  const { root, errors, passes, saving, once } = useForm()
   const [name, setName] = useState(category?.name ?? '')
   const [icon, setIcon] = useState(category?.icon ?? '')
   const [parts, setParts] = useState<Part[]>(() => (
     (category?.parts ?? (category?.subcategories ?? []).map((one) => ({ name: one })))
       .map((one) => ({ ...one, was: one.name }))))
   const [adding, setAdding] = useState('')
+  const { root, errors, passes, saving, once, changed } = useForm({ name, icon, parts, adding })
 
   const used = category ? filedUnder(transactions, category) : 0
   const usedPart = ({ was }: Part) => (category && was ? filedUnder(transactions, category, was) : 0)
@@ -88,6 +88,7 @@ export function CategorySheet({ category, onClose }: { category?: Tables['catego
     <Dialog
       title={category ? category.name : t('settings.categories.new')}
       onClose={onClose}
+      changed={changed}
       footer={(
         <Button variant="primary" block icon="check" loading={saving} onClick={submit}>{t('common.save')}</Button>
       )}

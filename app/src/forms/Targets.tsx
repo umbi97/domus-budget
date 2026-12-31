@@ -23,13 +23,14 @@ export function TargetsSheet({ person, flows, onClose }: {
   onClose: () => void
 }) {
   const { targets, categories, users } = useReplica()
-  const { root, errors, passes, saving, once } = useForm()
   // As it was opened, whatever arrives or strikes midnight in the meantime: what
   // is written is the difference from this.
   const [month] = useState(() => monthOf(todayIso()))
   const [was] = useState(() => targetsIn(targets, person, month))
   const [typed, setTyped] = useState(() => (
     new Map([...was].map(([id, cents]) => [id, formatAmountInput(cents)]))))
+  const { root, errors, passes, saving, once, changed: edited } = useForm(
+    [...typed].filter(([, text]) => text.trim()))
   const { months, cents: usually } = useMemo(() => usual(flows, month), [flows, month])
 
   const listed = categories.filter((one) => one.id)
@@ -68,6 +69,7 @@ export function TargetsSheet({ person, flows, onClose }: {
     <Dialog
       title={name ? t('targets.titleOf', { name }) : t('targets.title')}
       onClose={onClose}
+      changed={edited}
     >
       <div className="form" ref={root}>
         <p className="quiet">

@@ -1,6 +1,7 @@
 import { refreshSession } from '../core/pairing.js'
 import { catchUp, materializeDue } from '../core/recurring.js'
 import { startSyncLoop, stopSyncLoop, syncEvents } from '../core/sync.js'
+import { reload, whenFree } from '../core/unsaved.js'
 import { debounce, todayIso } from '../core/util.js'
 import { loadBudget } from './budget'
 import { loadLastSync } from './connection'
@@ -37,7 +38,8 @@ export async function startEngine(budget: Budget) {
   // A code revoked or changed is noticed here rather than on the first refused
   // write. A server that does not answer is ordinary, and changes nothing.
   refreshSession(budget).then(async (outcome) => {
-    if (outcome === 'changed') location.reload()
+    // As it is until then: another role would take a form from under somebody.
+    if (outcome === 'changed') return whenFree(reload)
     if (outcome === 'revoked') stopSyncLoop()
     await loadBudget()
   })

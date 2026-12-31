@@ -9,6 +9,9 @@ const store = createStore(readReplica)
 
 export const refresh: () => Promise<void> = store.refresh
 
+/** The same, for what is not a component. */
+export const held = () => store.current() as unknown as Replica
+
 /** Everything the device holds of the active budget. Loaded before the first
     screen is drawn, so no screen has to think about it not being there. */
 export function useReplica(): Replica {

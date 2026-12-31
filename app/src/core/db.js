@@ -13,6 +13,7 @@
 import { uuid, nowIso } from './util.js';
 import { APP_ID } from './config.js';
 import { t } from './i18n.js';
+import { reload } from './unsaved.js';
 
 // The order is the push order. `categories` precedes `transactions` so a
 // category created offline is pushed before the movements that reference it in
@@ -107,7 +108,8 @@ function forgetGenerations(meta) {
 // A new version of the database waits until every page that has the old one open
 // lets go of it. One left open in another tab never does: `tell` is called when
 // that is what the app is waiting for. Not at once, because the installed app
-// loads all its pages again when it updates, and they are gone in a moment.
+// loads its pages again when it updates, and most are gone in a moment: one
+// where somebody is typing stays until they have finished.
 let tellBlocked = () => {};
 export function whenBlocked(tell) { tellBlocked = tell; }
 
@@ -209,7 +211,7 @@ export async function setActiveBudget(key) {
   );
   // A reload is the whole teardown: caches, in-memory view state, sync
   // timers and any request still in flight for the previous budget.
-  location.reload();
+  reload();
 }
 
 // Drops a budget and everything it owns from this device. The one that is open

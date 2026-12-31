@@ -16,7 +16,6 @@ import { useForm } from './useForm'
 
 export function AssetSheet({ asset, onClose }: { asset?: Asset; onClose: () => void }) {
   const { assets } = useReplica()
-  const { root, errors, passes, saving, once } = useForm()
 
   const [name, setName] = useState(asset?.name ?? '')
   const [symbol, setSymbol] = useState(asset?.symbol ?? '')
@@ -28,6 +27,8 @@ export function AssetSheet({ asset, onClose }: { asset?: Asset; onClose: () => v
   const [owner, setOwner] = useState(asset?.user_id ?? '')
   const [icon, setIcon] = useState(asset?.icon ?? '')
   const [notes, setNotes] = useState(asset?.notes ?? '')
+  const { root, errors, passes, saving, once, changed } = useForm(
+    { name, symbol, assetClass, tracked, account, owner, icon, notes })
 
   const submit = () => once(async () => {
     if (!passes([['name', !!name.trim(), t('asset.error.name')]])) return
@@ -51,6 +52,7 @@ export function AssetSheet({ asset, onClose }: { asset?: Asset; onClose: () => v
     <Dialog
       title={asset ? asset.name : t('investments.newAsset')}
       onClose={onClose}
+      changed={changed}
       footer={(
         <Button variant="primary" block icon="check" loading={saving} onClick={submit}>
           {asset ? t('add.saveChanges') : t('common.save')}
@@ -132,7 +134,6 @@ export function AssetSheet({ asset, onClose }: { asset?: Asset; onClose: () => v
 
 export function PriceSheet({ asset, onClose }: { asset: Asset; onClose: () => void }) {
   const { valuations } = useReplica()
-  const { root, errors, passes, saving, once } = useForm()
   // A day that has a price already shows it, rather than an empty field that
   // would replace it without a word.
   const known = (day: string) => {
@@ -141,6 +142,7 @@ export function PriceSheet({ asset, onClose }: { asset: Asset; onClose: () => vo
   }
   const [date, setDate] = useState(todayIso())
   const [price, setPriceText] = useState(() => known(todayIso()))
+  const { root, errors, passes, saving, once, changed } = useForm({ date, price })
   const tracked = isTracked(asset)
 
   const submit = () => once(async () => {
@@ -158,6 +160,7 @@ export function PriceSheet({ asset, onClose }: { asset: Asset; onClose: () => vo
     <Dialog
       title={t('valuation.title', { name: asset.name })}
       onClose={onClose}
+      changed={changed}
       footer={(
         <Button variant="primary" block icon="check" loading={saving} onClick={submit}>
           {t('common.save')}

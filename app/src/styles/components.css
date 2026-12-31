@@ -333,9 +333,13 @@ select.input {
   flex: none;
 }
 
-.segmented__item:hover:not([aria-checked='true']) {
-  color: var(--ink);
-  background: var(--state-hover);
+/* Only with a real pointer. After a tap Safari leaves the hover on whatever comes
+   to be under the finger, and here that would look like a second choice. */
+@media (hover: hover) {
+  .segmented__item:hover:not([aria-checked='true']) {
+    color: var(--ink);
+    background: var(--state-hover);
+  }
 }
 
 .segmented__item[aria-checked='true'] {
