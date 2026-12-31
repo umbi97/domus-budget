@@ -7,7 +7,7 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
-## 1.8.1 (not released yet)
+## 1.8.1 (2026-12-31)
 
 DOMUS was tested on a real iPhone for the first time, in Safari and from the Home
 Screen. This release fixes what that found.
