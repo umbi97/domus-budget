@@ -78,7 +78,7 @@ async function begin(installed) {
   /** The swipe from the left edge. The simulator can miss one:
       nothing at all happens then, and it is made again. One that does something
       wrong has happened, and is not repeated. */
-  const back = async () => {
+  const back = async (rest = 700) => {
     await phone.read(`window.__went = false; addEventListener('popstate', () => { window.__went = true; }, { once: true }); return true;`);
     let tries = 0;
     for (let went = false; !went && tries < 8;) {
@@ -87,7 +87,7 @@ async function begin(installed) {
       went = await phone.until('window.__went !== false', 'a step back', 5000).catch(() => false);
       if (!went && tries < 8) { lost += 1; console.log('a swipe the simulator missed, made again'); }
     }
-    await wait(700);
+    await wait(rest);
     return tries;
   };
   /** A busy iPhone misses more of them: the checks begin after three in a row that were not. */

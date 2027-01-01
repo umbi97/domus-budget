@@ -35,9 +35,54 @@ export function both(check) {
     await wait(12000);
     await back();
     assert.deepEqual(await state(), { windows: 2, screen: LEDGER, subject: 'No hurry' }, 'it asks again');
+    // For three seconds the glass shows another page, and DOMUS feels no touch.
+    await wait(3000);
     await phone.tap('Discard');
     await windowsClosed();
     assert.equal((await state()).screen, LEDGER);
+  });
+
+  // Where there is no step left for the swipe, Safari goes to the page before.
+  // DOMUS is back at once, but for three seconds the glass shows the other page.
+  check('a touch on the picture of another page changes nothing', async ({ phone, fresh, go, openEntry, write, back, state }) => {
+    const chosen = () => phone.read(`return button('Income').getAttribute('aria-checked');`);
+    const since = () => phone.read('return performance.now() - window.__swiped;');
+    for (let tries = 1; ; tries += 1) {
+      await fresh('Stats');
+      await go('Ledger');
+      await openEntry();
+      await write('Subject', 'Not seen');
+      const { x, y } = await phone.place(`return button('Income');`);
+      await phone.read(`
+        addEventListener('popstate', () => { window.__swiped = performance.now(); window.__touched = null; });
+        addEventListener('touchstart', () => { window.__touched ??= performance.now(); }, { capture: true, passive: true });
+        return true;`);
+      await wait(12000);
+      await back();
+      await wait(12000);
+      await back(0);
+      // While the swipe is still coming to rest the iPhone keeps the touches for itself.
+      await wait(Math.max(0, 900 - await since()));
+      await phone.touch(x, y);
+      await wait(400);
+      const after = await phone.read('return window.__touched && window.__touched - window.__swiped;');
+      if (after !== null && after < 3200) break;
+      // A Mac that stands still can be late, and then this says nothing.
+      const why = after === null ? 'a touch that never came' : `a touch that came too late, after ${Math.round(after)} ms`;
+      if (tries === 3) throw new Error(`${why}, three times`);
+      console.log(`${why}: once more`);
+    }
+    assert.equal(await chosen(), 'false', 'nobody could see what was touched');
+    assert.deepEqual(await state(), { windows: 1, screen: LEDGER, subject: 'Not seen' });
+
+    await wait(Math.max(0, 3600 - await since()));
+    const then = await phone.picture();
+    await phone.tap('Income');
+    assert.equal(await chosen(), 'true', 'afterwards it counts');
+    await phone.tap('Expense');
+    await wait(3000);
+    const not = await phone.unlike(then, await phone.picture());
+    assert.ok(not < 0.02, `when touches count again, the glass has to show the page: ${Math.round(not * 100)}% of it was something else`);
   });
 
   check('after "Keep writing" the keyboard opens again, below the field', async ({ phone, fresh, openEntry, write, back }) => {

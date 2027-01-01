@@ -17,6 +17,7 @@
 /* Inside a sheet the buttons stay in sight, however long the form is. */
 .form__foot {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s-2);
   justify-content: flex-end;
 }
@@ -227,8 +228,8 @@
 
 .skip {
   position: fixed;
-  top: var(--s-2);
-  left: var(--s-2);
+  top: calc(env(safe-area-inset-top, 0px) + var(--s-2));
+  left: calc(env(safe-area-inset-left, 0px) + var(--s-2));
   z-index: 100;
   padding: var(--s-2) var(--s-4);
   background: var(--action);
@@ -397,6 +398,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-2);
+}
+
+/* One that is longer than the line, with large type, takes two. */
+.acts > .btn {
+  padding-block: var(--s-1);
+  white-space: normal;
 }
 
 .pair {

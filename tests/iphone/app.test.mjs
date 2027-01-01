@@ -15,6 +15,7 @@ check('with the phone on its side nothing is under the notch', async ({ phone, f
     for (const screen of ['add', 'movements', 'stats', 'investments', 'settings', 'help']) {
       under.push(...await phone.read(`
         location.hash = '#/${screen}'; await tick(700);
+        $('.skip').focus(); await tick(100); // only then it is there
         const probe = document.createElement('div');
         probe.style.cssText = 'position:fixed;top:0;left:env(safe-area-inset-left);right:env(safe-area-inset-right)';
         document.body.append(probe); const { left, right } = probe.getBoundingClientRect(); probe.remove();

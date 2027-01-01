@@ -714,7 +714,7 @@ export default {
   // --- investimenti: la schermata -----------------------------------------
   'investments.value': 'Valore oggi',
   'investments.invested': 'Investito',
-  'investments.gain': 'Guadagno/perdita',
+  'investments.gain': 'Guadagno/\u200Bperdita', // may go to a new line there
   // L’importo è il massimo versato in un solo momento.
   'investments.gainRatio': '{percent} su {amount} versati',
   'investments.aYear': '{percent} l’anno',

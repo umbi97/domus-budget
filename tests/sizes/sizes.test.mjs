@@ -22,16 +22,11 @@ const SCREENS = ['add', 'movements', 'stats', 'investments', 'settings', 'help']
 // and the widths of a small tablet, where the wide layout has least room.
 const SIZES = [[320, 568], [375, 667], [390, 844], [393, 852], [402, 874], [414, 896], [430, 932], [440, 956],
   [844, 390], [768, 1024], [896, 414], [1000, 700]];
-// Not 320 as well: an amount of four figures has no room for its currency there.
-const LARGE_TEXT_SIZES = [[375, 667], [414, 896]];
+const LARGE_TEXT_SIZES = [[320, 568], [375, 667], [414, 896]];
 
 // Seen, and small enough to wait. Whoever repairs one takes it out of here.
-const KNOWN = [
-  /^it investments, letters twice as large, at 375: one over the other: 0 \/ dic 25$/,
-  // Two date fields next to each other want more room than there is. Only where
-  // WebKit draws them as an iPhone does: on a Mac, not on Windows or Linux.
-  /^(en|it) stats, letters twice as large, at (375|414): cut by the edge of <main class="main">: /,
-];
+/** @type {RegExp[]} */
+const KNOWN = [];
 
 // Runs on the page. `large` is for letters twice as large.
 const FAULTS = (large) => {
@@ -40,26 +35,38 @@ const FAULTS = (large) => {
   const ENDS_IN_DOTS = '.row__text, .counter-head__name, .counter-head__role';
   const GIVES_WAY = large ? '.counter-head__name, .counter-head__role' : ':not(*)';
 
+  const CONTROLS = 'button, a[href], input, select, textarea, summary';
+
   const faults = new Set();
   const root = [...document.querySelectorAll('dialog[open]')].pop() ?? document.body;
   const shown = (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden' && !node.closest('.sr-only');
   const name = (node) => (node.getAttribute('aria-label') || node.textContent || node.placeholder || node.className?.toString() || node.tagName).trim().replace(/\s+/g, ' ').slice(0, 40);
-  const scrolls = (node) => { for (let up = node.parentElement; up && up !== document.body; up = up.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(up).overflowX)) return true; return false; };
+  const scrolls = (node) => { for (let up = node.parentElement; up && up !== document.body && up !== root; up = up.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(up).overflowX)) return true; return false; };
   const all = [...root.querySelectorAll('*')].filter(shown);
 
   if (document.documentElement.scrollWidth > innerWidth) faults.add(`the page is wider than the screen: ${document.documentElement.scrollWidth}`);
   for (const node of all) {
     const box = node.getBoundingClientRect(); const style = getComputedStyle(node); const text = node.children.length === 0 && node.textContent.trim();
-    if (box.right > innerWidth + 1 && !node.closest('svg') && !scrolls(node)) faults.add(`past the edge: ${name(node)}`);
+    if ((box.right > innerWidth + 1 || (box.left < -1 && box.right > 0)) && !node.closest('svg') && !scrolls(node)) faults.add(`past the edge: ${name(node)}`);
     if (text && !node.closest('svg') && /hidden|clip/.test(style.overflowX) && node.scrollWidth > node.clientWidth + 1 && !node.matches(ENDS_IN_DOTS)) faults.add(`cut: ${name(node)} (${node.clientWidth} of ${node.scrollWidth})`);
-    if (text && !node.closest('svg')) {
+    // Also what is not words alone: a button, a menu, a stamp with an icon in it.
+    const says = node.matches(CONTROLS) || [...node.childNodes].some((one) => one.nodeType === 3 && one.textContent.trim());
+    if (says && !node.closest('svg')) {
       for (let up = node.parentElement; up && up !== root; up = up.parentElement) {
         const edge = up.getBoundingClientRect();
         if (/hidden|clip/.test(getComputedStyle(up).overflowX) && (box.right > edge.right + 1 || box.left < edge.left - 1)) { faults.add(`cut by the edge of <${up.localName} class="${up.className}">: ${name(node)}`); break; }
       }
     }
+    if (text && node.matches('.total-cell *') && box.right > node.closest('.total-cell').getBoundingClientRect().right) faults.add(`out of its box: ${name(node)}`);
     if (text.length > 4 && !node.closest('svg') && style.position !== 'absolute' && !node.matches(GIVES_WAY) && box.width < 1.5 * parseFloat(style.fontSize)) faults.add(`squeezed: ${name(node)}`);
-    if (node.matches('button, a[href], input, select, textarea, summary') && !node.closest('p, li') && !node.matches('.check input') && Math.min(box.width, box.height) < 24) faults.add(`too small to touch: ${name(node)} (${Math.round(box.width)} by ${Math.round(box.height)})`);
+    if (node.matches(CONTROLS) && !node.closest('p, li') && !node.matches('.check input') && Math.min(box.width, box.height) < 24) faults.add(`too small to touch: ${name(node)} (${Math.round(box.width)} by ${Math.round(box.height)})`);
+    if (node.matches('input[type=date]')) {
+      // What is cut inside a field does not show from outside: its least width does.
+      // On a Mac, that is: elsewhere WebKit draws a date as a line of text.
+      const least = (type) => { const free = node.cloneNode(); free.type = type; free.style.cssText = 'position:absolute;width:min-content;min-width:0'; node.after(free); const { width } = free.getBoundingClientRect(); free.remove(); return width; };
+      const wants = least('date');
+      if (wants !== least('text') && box.width < wants - 1) faults.add(`no room for the date: ${name(node)} (${Math.round(box.width)} of ${Math.round(wants)})`);
+    }
     if (node.localName === 'svg' && !large && !node.querySelector('text') && parseFloat(style.width) < 10) faults.add(`crushed icon in: ${name(node.parentElement)}`);
   }
   const marks = [...root.querySelectorAll('svg text')].filter(shown).map((node) => [node.textContent, node.getBoundingClientRect()]);
@@ -118,6 +125,16 @@ for (const lang of ['en', 'it']) {
 
     for (const screen of SCREENS) { await go(screen, ''); await look(screen, screen); }
     for (const screen of SCREENS) { await go(screen, '200%'); await look(`${screen}, letters twice as large`, `${screen}-large`, { sizes: LARGE_TEXT_SIZES, large: true }); }
+
+    // The one window with two dates side by side.
+    await go('movements', '');
+    await page.getByRole('button', { name: /^(Filters|Filtri)/ }).click();
+    await look('filters', 'filters');
+    await go('movements', '200%');
+    await look('filters, letters twice as large', 'filters-large', { sizes: LARGE_TEXT_SIZES, large: true });
+    await page.keyboard.press('Escape');
+    // Its step of the history goes a moment later, and would take the next screen with it.
+    await page.waitForFunction(() => !document.querySelector('dialog[open]') && !history.state?.windows);
 
     // The longest names a chart has, and as many as fit: "May–Aug 25" and the four after it.
     await go('stats', '');

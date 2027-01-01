@@ -606,6 +606,17 @@ li:has(> .row) {
   }
 }
 
+/* On the smallest screens there is not enough room beside the icon either. */
+@container entry (max-width: 10rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .row__right {
+    grid-column: 1;
+  }
+}
+
 .amount {
   font-weight: 600;
   white-space: nowrap;
@@ -939,6 +950,7 @@ li:has(> .row) {
 
 .dialog__foot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--s-2);
   padding: var(--s-3) var(--s-4) calc(var(--s-3) + env(safe-area-inset-bottom, 0px));
