@@ -103,6 +103,7 @@
 
 .scope {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
 }
 
@@ -150,7 +151,7 @@
 
 .series__inside {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
   gap: var(--s-2) var(--s-3);
   padding: var(--s-2) 0 0 1.875rem;
   color: var(--ink-2);
@@ -245,6 +246,7 @@
 }
 
 .ranked > li {
+  container: bar / inline-size;
   border-bottom: var(--hair) solid var(--rule-2);
 }
 
@@ -291,6 +293,20 @@ button.ranked__row[aria-expanded='true'] > svg {
 .ranked__body {
   flex: 1;
   min-width: 0;
+}
+
+/* Large type on the smallest screens: the icon goes above, and an amount has the
+   whole width. */
+@container bar (max-width: 10rem) {
+  .ranked__row {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .ranked__body {
+    flex: 1 0 100%;
+    order: 1;
+  }
 }
 
 /* With large type the amount goes under the name, not in its place. */

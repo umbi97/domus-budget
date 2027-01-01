@@ -13,16 +13,26 @@ afterEach(() => { mock.timers.reset(); });
 
 // Somebody touching the page of the last browser made.
 let touch;
+// The names of what the page hears of one touch, when Safari or another browser
+// has just drawn `swiped` by itself.
+let swiped;
+const A_TOUCH = ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'mouseup', 'click'];
 
 function browser(steps = [{ hash: '#/movements', state: null }], takes = 5) {
   const listeners = [];
-  const tell = (name) => listeners.forEach(([wanted, listener]) => {
-    if (wanted === name) listener();
-  });
+  /** Returns whether everybody heard of it, and it did what it usually does. */
+  const tell = (name, more = {}) => {
+    let stopped = false; let prevented = false;
+    const event = { detail: 1, ...more, stopImmediatePropagation: () => { stopped = true; }, preventDefault: () => { prevented = true; } };
+    for (const [wanted, listener] of [...listeners]) if (wanted === name && !stopped) listener(event);
+    return !stopped && !prevented;
+  };
   let at = steps.length - 1;
-  const arrive = () => tell('popstate');
+  swiped = false;
+  const arrive = () => tell('popstate', { hasUAVisualTransition: swiped });
   touch = () => tell('click');
   const page = {
+    GestureEvent: class {},
     setTimeout: (...args) => setTimeout(...args),
     clearTimeout: (timer) => clearTimeout(timer),
     addEventListener: (name, listener) => listeners.push([name, listener]),
@@ -55,6 +65,7 @@ function browser(steps = [{ hash: '#/movements', state: null }], takes = 5) {
   };
   return {
     page,
+    tell,
     back: () => page.history.go(-1),
     // Which page, how many windows its step says, and how far one can go back.
     where: () => [steps[at].hash, steps[at].state?.windows ?? 0, at],
@@ -304,4 +315,65 @@ test('a browser that allows no more steps leaves the window as it was', () => {
   const one = open(windowsOf(page));
   settled();
   assert.equal(one.open, true);
+});
+
+// For three seconds after such a swipe an iPhone shows its picture of the other
+// page, and the window under it feels the touches.
+function swipedAway({ swipe = true, safari = true } = {}) {
+  const made = browser([{ hash: '#/stats', state: null }, { hash: '#/movements', state: null }]);
+  if (!safari) delete made.page.GestureEvent;
+  const windows = windowsOf(made.page);
+  const one = open(windows, { asks: true });
+  const heard = [];
+  for (const name of A_TOUCH) made.page.addEventListener(name, () => heard.push(name));
+  settled();
+  swiped = swipe;
+  made.page.history.go(-2);
+  settled();
+  /** What the app hears of a finger that comes down, and goes up `held` later. */
+  const finger = (held = 0) => {
+    heard.length = 0;
+    const did = made.tell('pointerdown');
+    mock.timers.tick(held);
+    return [did && A_TOUCH.slice(1).every((name) => made.tell(name)), heard.length];
+  };
+  return { ...made, windows, one, heard, finger };
+}
+
+test('a touch on the picture of another page is for nobody', () => {
+  const { one, finger } = swipedAway();
+  assert.deepEqual([one.open, one.asked], [true, 1]);
+  assert.deepEqual(finger(), [false, 0]);
+  mock.timers.tick(2500); // 3.1 seconds from the swipe
+  assert.deepEqual(finger(), [false, 0], 'up to the end');
+  mock.timers.tick(500);
+  assert.deepEqual(finger(), [true, A_TOUCH.length], 'and then the page feels again');
+});
+
+test('nor is one that began on the picture and ends after it', () => {
+  const { finger } = swipedAway();
+  assert.deepEqual(finger(5000), [false, 0]);
+  assert.deepEqual(finger(), [true, A_TOUCH.length]);
+});
+
+test('a key pressed meanwhile is for the page', () => {
+  const { tell, finger, heard } = swipedAway();
+  finger();
+  assert.equal(tell('click', { detail: 0 }), true);
+  assert.deepEqual(heard, ['click']);
+});
+
+test('without a picture every touch counts at once', () => {
+  assert.deepEqual(swipedAway({ swipe: false }).finger(), [true, A_TOUCH.length], 'the back button');
+  assert.deepEqual(swipedAway({ safari: false }).finger(), [true, A_TOUCH.length], 'a browser that takes it away at once');
+
+  // A swipe that only closes the window: the page under it is the one drawn.
+  const { page, back, tell } = browser();
+  const one = open(windowsOf(page));
+  settled();
+  swiped = true;
+  back();
+  settled();
+  assert.equal(one.open, false);
+  assert.equal(A_TOUCH.every((name) => tell(name)), true);
 });

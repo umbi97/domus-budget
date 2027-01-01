@@ -7,6 +7,44 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
+## 1.9.1 (2027-01-01)
+
+Small repairs, most of them for whoever reads DOMUS with large letters. They were
+found by the new checks on a simulated iPhone. With letters at normal size nothing
+looks different.
+
+### Updating to this version
+
+- The three steps in the [installation guide](docs/INSTALL.md#updating) are
+  enough, and nobody has to enter a code again.
+- Neither the server nor the budget file changes, so going back to 1.9.0 only
+  takes putting the earlier files back.
+- A device on 1.9.0 waits with it until no window is open and nothing is being
+  typed. One that is older loads it as soon as it arrives.
+
+### With large letters
+
+- **Two dates next to each other take a line each** when there is no room for both,
+  in *Statistics* and in the filters of the ledger. On an iPhone the second one ran
+  off the screen, and some of the periods above it with it.
+- **Amounts are whole on the smallest screens.** In the ledger, in the targets and
+  in the list of investments the icon goes above, and the amount has the whole
+  width. The "€" of four-digit amounts used to be cut.
+- On the same screens the order of the ledger, the *Refund* mark, *New operation*
+  and the buttons of a window no longer run off the edge.
+- In a chart the names under the axis have a line of their own. "0" used to touch
+  the first date.
+
+### On an iPhone
+
+- **A touch no longer reaches what cannot be seen.** Swiping back twice with a
+  window open, without touching anything in between, leaves the picture of another
+  screen on the iPhone for about three seconds. Touches went to the window hidden
+  under it. Now they do nothing until the window can be seen again. This needs iOS
+  18 or later.
+- With a keyboard attached, the link *Skip to the content* is no longer under the
+  notch or the clock.
+
 ## 1.9.0 (2026-12-31)
 
 What you are typing is no longer thrown away: not by an update, not by going back
