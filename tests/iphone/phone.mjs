@@ -379,6 +379,8 @@ export async function connect({ udid, url }) {
         A quick one: of 67 like this the iPhone missed none, of 68 that took 0.7 seconds 15. */
     swipeBack: () => edge.swipe(0.001, 0.5, 0.9, 0.5, 0.2),
     tap: async (label) => { const spot = await place(`return button(${JSON.stringify(label)});`); await press(spot.x, spot.y); },
+    /** A touch at a place found before, whatever the page makes of it. */
+    touch: (x, y) => native('tap', glass(x, y)),
     tapField: async (label) => { const spot = await place(`return field(${JSON.stringify(label)});`); await press(spot.x, spot.y); },
     /** One finger along the glass, in points of the glass itself. It moves from the instant it lands. */
     drag: async (from, to, seconds = 0.35, steps = 6) => {
@@ -394,6 +396,19 @@ export async function connect({ udid, url }) {
     },
     turn: async (orientation) => { await ask('POST', `${at}/orientation`, { orientation }); map = null; await wait(1500); },
     shot: async (name) => { mkdirSync(SHOTS, { recursive: true }); writeFileSync(`${SHOTS}/${name}.png`, Buffer.from(await ask('GET', `${at}/screenshot`), 'base64')); },
+    /** What is on the glass now, to be compared with another moment. */
+    picture: () => ask('GET', `${at}/screenshot`),
+    /** How much of two pictures is not the same, from 0 to 1. The page itself
+        looks, because it can open a picture. The clock at the top is left out. */
+    unlike: (one, other) => read(`
+      const open = async (text) => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0))]));
+        const sheet = Object.assign(document.createElement('canvas'), { width: 100, height: 200 }).getContext('2d', { willReadFrequently: true });
+        sheet.drawImage(image, 0, 0, 100, 200); return sheet.getImageData(0, 20, 100, 180).data;
+      };
+      const [a, b] = [await open('${one}'), await open('${other}')]; let not = 0;
+      for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) not += 1;
+      return not / (a.length / 4);`),
     close: async () => { edge?.stop(); await ask('DELETE', at).catch(() => {}); await stopAppium(); },
   };
   return phone;

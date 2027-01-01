@@ -399,7 +399,7 @@ function FilterSheet({ type, filters, onApply, onClose }: {
   )
   const pair = (label: string, [one, other]: [Key, string][], type_: 'date' | 'text') => (
     <Field label={label}>
-      <div className="pair">
+      <div className={type_ === 'date' ? 'pair pair--dates' : 'pair'}>
         {[one, other].map(([key, name]) => (
           <Input
             key={key}

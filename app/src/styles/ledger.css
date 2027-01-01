@@ -46,6 +46,7 @@
 
 .sort {
   width: auto;
+  max-width: 100%;
   flex: 0 1 auto;
 }
 
@@ -64,6 +65,15 @@
 .pair > .input {
   flex: 1;
   min-width: 0;
+}
+
+/* An iPhone cuts a date that has no room: with large type they take a line each. */
+.pair--dates {
+  flex-wrap: wrap;
+}
+
+.pair--dates > .input {
+  flex-basis: 8rem;
 }
 
 .chips {
@@ -122,9 +132,15 @@
   min-width: 0;
 }
 
+.total-cell > .legend {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .total-cell__value {
   display: block;
-  font-size: var(--t-lg);
+  /* No larger than the strip can hold: only large type on a small screen is. */
+  font-size: min(var(--t-lg), 12cqi);
   font-weight: 650;
   letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
@@ -133,7 +149,7 @@
 
 @media (min-width: 48rem) {
   .total-cell__value {
-    font-size: var(--t-xl);
+    font-size: min(var(--t-xl), 12cqi);
   }
 }
 
@@ -170,6 +186,13 @@
     var(--rule) 0 3px,
     transparent 3px 7px
   );
+}
+
+/* With the icon above there is nothing beside it to tear off. */
+@container entry (max-width: 10rem) {
+  .sheet .row > .glyph::after {
+    content: none;
+  }
 }
 
 /* --- load more sentinel ---------------------------------------------------

@@ -97,7 +97,6 @@ interface Place {
 
 const HEIGHT = 240
 const TOP = 10
-const BOTTOM = 26
 
 /** In real pixels: a stretched drawing would stretch its hairlines and its type. */
 function Plot({ labels, values, says, bands, reading, children }: {
@@ -134,7 +133,9 @@ function Plot({ labels, values, says, bands, reading, children }: {
   const [low, high] = [ticks[0], ticks[ticks.length - 1]]
   const left = Math.max(...ticks.map((tick) => onAxis(tick).length)) * letter + 10
   const plotWidth = width - left - 10
-  const plotHeight = HEIGHT - TOP - BOTTOM
+  // Under the plot the names have a line of their own, as tall as the letters are.
+  const grown = letter / 6.5
+  const plotHeight = HEIGHT - TOP - (9.5 + 16.5 * grown)
   const band = plotWidth / count
   const x = (index: number) => left + (bands ? (index + 0.5) * band : (index / Math.max(1, count - 1)) * plotWidth)
   const y = (cents: number) => TOP + ((high - cents) / (high - low)) * plotHeight
@@ -193,7 +194,7 @@ function Plot({ labels, values, says, bands, reading, children }: {
           {ticks.map((tick) => (
             <g key={tick}>
               <line className={tick ? 'chart__grid' : 'chart__axis'} x1={left} x2={left + plotWidth} y1={y(tick)} y2={y(tick)} />
-              <text className="chart__label" x={left - 8} y={y(tick) + 3.5} textAnchor="end">{onAxis(tick)}</text>
+              <text className="chart__label" x={left - 8} y={y(tick) + 3.5 * grown} textAnchor="end">{onAxis(tick)}</text>
             </g>
           ))}
           {labels.map((label, index) => ((count - 1 - index) % step ? null : (

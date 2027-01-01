@@ -166,7 +166,7 @@ function PeriodField({ preset, period, onPreset, onDates }: {
           value={preset}
           onChange={onPreset}
         />
-        <div className="pair scope__dates">
+        <div className="pair pair--dates scope__dates">
           <Input
             type="date"
             aria-label={t('stats.period.from')}

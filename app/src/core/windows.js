@@ -11,6 +11,10 @@
 // if going back still lands on another page, the page is put back before anybody
 // draws the other one: it would take the window away, with what is typed in it.
 //
+// After such a swipe an iPhone goes on showing its picture of the other page for
+// three seconds, and the touches go to the window nobody can see. Until the
+// picture has gone they are not for it, and nothing hears of them.
+//
 // The state of a step says how many windows are open there, so the history can
 // always be put in agreement with the screen, whatever happened in between.
 
@@ -25,6 +29,10 @@ const LOST = 1000;
 const LATE = 10000;
 /** Safari counts ten seconds from the last touch. */
 const RECENT = 5000;
+/** Between 2.7 and 3.3 seconds, on iOS 26 and 27. */
+const PICTURE = 3500;
+/** Everything a finger does to a page, except moving it. */
+const TOUCHES = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchend', 'click'];
 
 /** @param {Window} page */
 export function windowsOf(page) {
@@ -35,6 +43,12 @@ export function windowsOf(page) {
   /** How many windows there are where the step given up as lost was going. */
   let late = -1;
   let touched = -Infinity;
+  /** Until when what is on the glass is not this page. */
+  let hidden = -Infinity;
+  // Nobody else has these.
+  const isSafari = !!(/** @type {any} */ (page).GestureEvent);
+  /** Whether the finger came down on the picture. */
+  let onPicture = false;
   /** The page the windows are over. */
   let under = '';
   const here = () => page.history.state?.[DEPTH] ?? 0;
@@ -73,11 +87,24 @@ export function windowsOf(page) {
     }, { capture: true });
   }
 
-  page.addEventListener('popstate', () => {
+  for (const name of TOUCHES) {
+    page.addEventListener(name, (event) => {
+      if (name === 'pointerdown') onPicture = Date.now() < hidden;
+      // A click with no finger or mouse in it comes from the keyboard.
+      if (!onPicture || (name === 'click' && !event.detail)) return;
+      event.preventDefault(); // no field takes the cursor, no keyboard comes up
+      event.stopImmediatePropagation();
+    }, { capture: true, passive: false });
+  }
+
+  page.addEventListener('popstate', (event) => {
     if (open.length && page.location.href !== under) {
       try {
         page.history.pushState({ [DEPTH]: 0 }, '', under);
       } catch { /* as above */ }
+      // Only a swipe has a picture, and says so: a button has none. Other browsers
+      // take theirs away at once.
+      if (event.hasUAVisualTransition && isSafari) hidden = Date.now() + PICTURE;
     }
     const ours = travelling;
     if (ours) {
