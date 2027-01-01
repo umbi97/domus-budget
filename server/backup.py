@@ -1,4 +1,4 @@
-"""Copies of everything in the data folder, and putting one back.
+"""Copies of every budget and of who may open it, and putting one back.
 
     python manage.py backup                    # into data/backups
     python manage.py backup E:\\domus --keep 12
@@ -11,7 +11,8 @@ SQLite's own backup, which gives a complete copy whatever else is going on, and
 both commands can be used with the server running.
 
 A backup is one zip holding the files as they are: registry.db and
-budgets/<id>.db. No format to outlive, and any SQLite tool opens them.
+budgets/<id>.db. No format to outlive, and any SQLite tool opens them. The
+payments waiting on somebody's phone are left out on purpose: see inbox.py.
 """
 
 import os

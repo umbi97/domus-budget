@@ -27,6 +27,7 @@ from pathlib import Path
 
 import backup
 import db
+import inbox
 import quotes
 import registry
 
@@ -245,6 +246,7 @@ def cmd_revoke_code(args) -> int:
         dropped = registry.revoke_code(args.id)
     except ValueError as exc:
         sys.exit(str(exc))
+    inbox.tidy()
     print(f"Code {args.id} revoked. Devices disconnected: {dropped}.")
     if dropped:
         print("Data already downloaded stays on those devices: revoking "
@@ -273,6 +275,7 @@ def cmd_revoke_device(args) -> int:
         sys.exit("Pass at least 6 characters of the token (the TOKEN column "
                  "of 'python manage.py devices').")
     dropped = registry.revoke_session(args.token)
+    inbox.tidy()
     print(f"Devices disconnected: {dropped}.")
     return 0
 
