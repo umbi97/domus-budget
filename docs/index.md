@@ -64,6 +64,10 @@ once which column is which, and give each name a category. Everything is shown
 before it is saved, and what the ledger has already is not added twice. The file
 is read on your device and goes nowhere.
 
+On an iPhone, card payments can also come from the bank's notifications. A
+shortcut you make yourself hands them to your own server, and each waits for your
+answer: add it now, later, or not at all.
+
 ## Can a couple or a family share one budget?
 
 That is what it was built for. An expense can belong to several people: the
@@ -97,8 +101,9 @@ Worth knowing before you install it:
 - **It needs a machine left running** for devices to sync with each other. If it
   is off you keep working offline and everything lines up when it returns.
 - **No automatic connection to banks or cards** — entries are typed in by hand, or
-  come from a file you download and check yourself. That is also why there is
-  nothing to authorise with any outside service.
+  come from a file you download and check yourself, or from a notification your own
+  iPhone passes on and you confirm. That is also why there is nothing to authorise
+  with any outside service.
 - **Read-only prevents changes, it does not hide data.** A connected device
   holds a complete copy of the budget; revoking its code stops its access from
   that moment on but erases nothing remotely.

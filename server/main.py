@@ -9,15 +9,19 @@ it reaches and whether it may write to it. Tokens are traded for an access
 code once, at pairing (POST /api/pair), and last until revoked.
 """
 
+import json
 import time
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import inbox
 import quotes
 import registry
 from db import (NewerDatabase, budget_db_path, get_connection,
@@ -39,6 +43,7 @@ APP_NAME = "DOMUS"
 app = FastAPI(title=APP_NAME, docs_url=None, redoc_url=None)
 
 registry.init_registry()
+inbox.tidy()
 
 # A budget of many years is several megabytes the first time a phone asks for it,
 # and about one compressed: the difference counts away from the home Wi-Fi. The
@@ -130,6 +135,17 @@ class PairRequest(BaseModel):
     device_name: str = ""
 
 
+class InboxRequest(BaseModel):
+    on: bool
+    # What the device had before, if it had any: see registry.open_inbox.
+    key: str | None = Field(default=None, min_length=32, max_length=100)
+    box: str | None = Field(default=None, min_length=24, max_length=100)
+
+
+class ExchangeRequest(BaseModel):
+    decided: list[str] = Field(default_factory=list, max_length=5000)
+
+
 def _client_key(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
@@ -148,13 +164,24 @@ def _pair_retry_after(key: str) -> int:
     return int(PAIR_WINDOW_SECONDS - (now - failures[0])) + 1
 
 
-def _session_or_401(authorization: str):
+def _bearer_or_401(authorization: str) -> str:
     scheme, _, token = (authorization or "").partition(" ")
-    if scheme.lower() != "bearer" or not token:
+    if scheme.lower() != "bearer" or not token.strip():
         raise HTTPException(status_code=401, detail="missing token")
-    session = registry.resolve_token(token.strip())
+    return token.strip()
+
+
+def _session_or_401(authorization: str):
+    session = registry.resolve_token(_bearer_or_401(authorization))
     if session is None:
         raise HTTPException(status_code=401, detail="invalid token")
+    return session
+
+
+def _editor_or_403(authorization: str):
+    session = _session_or_401(authorization)
+    if session["role"] != "editor":
+        raise HTTPException(status_code=403, detail="read-only device")
     return session
 
 
@@ -253,6 +280,61 @@ def get_quotes(symbols: str = "", currency: str = "EUR",
         raise HTTPException(status_code=501, detail="quotes not enabled")
     except quotes.QuotesUnavailable:
         raise HTTPException(status_code=502, detail="provider unreachable")
+
+
+# --- payments handed in by a phone: see inbox.py -------------------------
+
+@app.post("/api/inbox/key")
+def inbox_key(request: InboxRequest, authorization: str = Header(None)) -> dict:
+    """Turn it on or off for the device that asks, which gets the key to give to
+    its shortcut."""
+    token_hash = _editor_or_403(authorization)["token_hash"]
+    if not request.on:
+        registry.close_inbox(token_hash)
+        inbox.tidy()
+        return {"key": None, "box": None}
+    key, box = registry.open_inbox(token_hash, request.key, request.box)
+    return {"key": key, "box": box}
+
+
+@app.post("/api/inbox/exchange")
+def inbox_exchange(request: ExchangeRequest,
+                   authorization: str = Header(None)) -> dict:
+    """What the phone has decided, for what is still waiting for it."""
+    box = registry.inbox_of(_editor_or_403(authorization)["token_hash"])
+    if box is None:
+        return {"on": False, "waiting": [], "heard_at": None}
+    return {"on": True, **inbox.exchange(box, request.decided)}
+
+
+@app.post("/api/inbox", response_class=PlainTextResponse)
+async def deliver_payments(request: Request,
+                           authorization: str = Header(None)) -> str:
+    """What a shortcut sends. The only request its key is good for."""
+    box = await run_in_threadpool(registry.inbox_for_key,
+                                  _bearer_or_401(authorization))
+    if box is None:
+        raise HTTPException(status_code=401, detail="invalid key")
+    # Read here and not by FastAPI, which would take in any length of it, and
+    # only once it is known whose it is.
+    body = bytearray()
+    async for part in request.stream():
+        body += part
+        if len(body) > inbox.MAX_BYTES:
+            raise HTTPException(status_code=413, detail="too long")
+    try:
+        payments = json.loads(body)["payments"]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        payments = None
+    if not isinstance(payments, str):
+        raise HTTPException(status_code=400,
+                            detail="send JSON with a text called payments")
+    try:
+        await run_in_threadpool(inbox.deliver, box, payments)
+    except inbox.Full:
+        raise HTTPException(status_code=507, detail="too many undecided")
+    await run_in_threadpool(inbox.tidy)
+    return inbox.RECEIVED
 
 
 # Mounted last so /api/* wins; html=True serves index.html at /

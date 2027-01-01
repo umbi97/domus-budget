@@ -114,6 +114,10 @@ current access role at all times. No navigation pattern is prescribed by the bri
   recognised across files, devices and entries typed by hand; nothing written before a
   final confirmation, and the whole file undoable. The ledger as listed goes out as an
   Excel or CSV file.
+- **Payments from notifications** — on an iPhone, a shortcut the household makes hands
+  the bank's card notifications to its own server; each payment waits on the phone it
+  came from until somebody adds it, puts it off or leaves it out. Name and category are
+  proposed from past entries, repeats are shown once, and likely duplicates are named.
 - **Statistics** — period presets and custom ranges, optional single-member filter;
   income/expense/balance top line with prior-period comparison; category and subcategory
   breakdown with share-of-total and trend; multi-category trend comparison at monthly,
@@ -138,7 +142,8 @@ current access role at all times. No navigation pattern is prescribed by the bri
 ### Constraints and non-goals
 
 - **No bank linking or transaction aggregation.** Entries are typed, or come from a file
-  somebody downloaded, chose and checked: always deliberate.
+  somebody downloaded, chose and checked, or from a notification their own phone passed on
+  and they confirmed: always deliberate, and never recorded by itself.
 - **No gamification, no engagement-driving notifications.** The tone is calm and
   utilitarian.
 - **Effectively single-currency per household.** Plain values plus a display-currency

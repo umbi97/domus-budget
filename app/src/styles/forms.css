@@ -443,6 +443,8 @@
 
 .guide {
   border-bottom: var(--hair) solid var(--rule-2);
+  /* Opened from a link, it begins below the bar at the top. */
+  scroll-margin-top: var(--head-h);
 }
 
 .guide:last-child {

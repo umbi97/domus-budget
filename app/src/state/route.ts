@@ -7,8 +7,13 @@ import { windows } from './windows'
 export const ROUTES = ['add', 'movements', 'stats', 'investments', 'settings', 'help'] as const
 export type Route = (typeof ROUTES)[number]
 
+/** The screen, and the part of it to begin with if the address says one:
+    #/help/payments. */
+const words = () => location.hash.replace(/^#\/?/, '').split('/')
+export const part = (): string | undefined => words()[1]
+
 function current(): Route {
-  const name = location.hash.replace(/^#\/?/, '')
+  const [name] = words()
   return ROUTES.find((route) => route === name) ?? 'add'
 }
 

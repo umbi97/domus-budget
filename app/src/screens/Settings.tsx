@@ -30,12 +30,13 @@ import { toast } from '../state/toast'
 import type { Member, Recurrence, Tables } from '../state/types'
 import { BudgetSwitcher } from './BudgetSwitcher'
 import { ConnectionSheet } from './ConnectionSheet'
+import { PaymentSettings } from './PaymentSettings'
 
 const SECTIONS = {
   members: { icon: 'people', label: 'settings.section.members', Body: Members },
   categories: { icon: 'tag', label: 'settings.categories.title', Body: Categories },
   repetitions: { icon: 'repeat', label: 'settings.recurrences.title', Body: Repetitions },
-  device: { icon: 'phone', label: 'settings.section.device', Body: Device },
+  device: { icon: 'phone', label: 'settings.section.device', Body: ThisDevice },
   budget: { icon: 'server', label: 'settings.budget.title', Body: BudgetAndSync },
   about: { icon: 'help', label: 'settings.section.about', Body: About },
 } satisfies Record<string, { icon: IconName; label: string; Body: () => ReactNode }>
@@ -274,6 +275,15 @@ function Repetitions() {
 const symbolOf = (code: string) => new Intl.NumberFormat(undefined, {
   style: 'currency', currency: code, maximumFractionDigits: 0,
 }).formatToParts(0).find((part) => part.type === 'currency')?.value ?? code
+
+function ThisDevice() {
+  return (
+    <>
+      <Device />
+      <PaymentSettings />
+    </>
+  )
+}
 
 /** Kept in this browser and sent nowhere, so somebody who may only read a
     budget can still change all of it. */

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 
-const { hold, isFree, isLosing, reload, watchLeaving, whenFree } = await import(
+const { hold, isFree, isLosing, reload, watchLeaving, whenFree, whenStill } = await import(
   '../../app/src/core/unsaved.js');
 
 const listeners = {};
@@ -147,4 +147,23 @@ test('the first install loads nothing again', () => {
   const app = startUp({ controlled: false, __appBooted: true, __whenFree: (go) => go() });
   app.update();
   assert.equal(app.reloads(), 0);
+});
+
+test('what moves the page waits until the hands are off it', () => {
+  mock.timers.reset();
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() + 60_000 });
+  whenStill(() => { done += 1; });
+  assert.equal(done, 1, 'nobody is touching it');
+
+  watchLeaving(page);
+  listeners.pointerdown();
+  whenStill(() => { done += 1; });
+  looks(3);
+  listeners.pointerdown();
+  looks(3);
+  assert.equal(done, 1, 'an amount is being typed on the pad');
+  looks(1);
+  assert.equal(done, 2);
+  looks(10);
+  assert.equal(done, 2, 'and once is enough');
 });

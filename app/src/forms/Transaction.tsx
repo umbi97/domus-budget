@@ -7,7 +7,7 @@ import { kindOf, sizeOf, stored } from '../core/kinds.js'
 import { divide, EQUALLY, peopleIn, peopleOf, splitBy, splitOf, type Split } from '../core/split.js'
 import { formatMoney, todayIso } from '../core/util.js'
 import { Button, Field, Segmented } from '../components/ui'
-import { save, useReplica } from '../state/replica'
+import { save, useReplica, type Draft } from '../state/replica'
 import type { Kind, Transaction } from '../state/types'
 import { AmountInput, CategoryFields, DateInput, PeopleField, Suggested, useFiling } from './fields'
 import { endsAfter, ONCE, RepeatFields, startRepeating, type Repeat } from './Repeat'
@@ -15,12 +15,18 @@ import { PartsField, SplitChoice, whatIsWrong } from './Split'
 import type { FormProps } from './types'
 import { useForm } from './useForm'
 
-export function TransactionForm({ existing, cents: typed, kind: chosen, onSaved, aside, draft, onDraft }:
-FormProps<Transaction> & { kind?: Kind }) {
+export function TransactionForm({
+  existing, cents: typed, kind: chosen, onSaved, aside, draft, onDraft, record,
+}: FormProps<Transaction> & {
+  kind?: Kind
+  /** Writes it, for one that comes from something that happened: that happened
+      once, so there is no repeating it. */
+  record?: (values: Draft<'transactions'>) => Promise<unknown>
+}) {
   const { users, categories } = useReplica()
 
-  const [ownKind, setKind] = useState<Kind>(existing ? kindOf(existing) : 'expense')
-  const [amount, setAmount] = useState(existing ? formatAmountInput(sizeOf(existing)) : '')
+  const [ownKind, setKind] = useState<Kind>(existing ? kindOf(existing) : draft?.kind ?? 'expense')
+  const [amount, setAmount] = useState(existing ? formatAmountInput(sizeOf(existing)) : draft?.amount ?? '')
   const [date, setDate] = useState(existing?.date ?? draft?.date ?? todayIso())
   const [subject, setSubject] = useState(existing?.subject ?? draft?.subject ?? '')
   const [description, setDescription] = useState(existing?.description ?? draft?.description ?? '')
@@ -85,7 +91,8 @@ FormProps<Transaction> & { kind?: Kind }) {
       return onSaved(t('add.recurrenceCreated'))
     }
     const shares = splitBy(values.amount_cents, parts!)
-    await writing(() => save('transactions', { ...values, date, shares }, existing))
+    const entry = { ...values, date, shares }
+    await writing(() => (record ? record(entry) : save('transactions', entry, existing)))
     onSaved(existing ? t('movements.saved') : t('add.savedAmount', { amount: formatMoney(cents) }))
   })
 
@@ -165,7 +172,7 @@ FormProps<Transaction> & { kind?: Kind }) {
       <Field label={t('add.date')} name="date" error={errors.date}>
         {(control) => <DateInput control={control} value={date} onChange={setDate} quick />}
       </Field>
-      {existing ? null : <RepeatFields value={repeat} onChange={setRepeat} error={errors.end} />}
+      {existing || record ? null : <RepeatFields value={repeat} onChange={setRepeat} error={errors.end} />}
       <div className="form__foot">
         {aside}
         <Button variant="primary" icon="check" loading={saving} disabled={!users.length} onClick={submit}>

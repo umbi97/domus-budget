@@ -430,3 +430,38 @@ def test_keeping_the_newest_deletes_only_old_backups(tmp_path):
 def test_two_backups_in_the_same_second_are_two_files(tmp_path):
     new_budget()
     assert backup.create(tmp_path / "usb") != backup.create(tmp_path / "usb")
+
+
+# --- the keys of the shortcuts: see inbox.py ------------------------------------
+
+def hand_in(key, text="paid 2,40 EUR c/o BAR"):
+    return TestClient(main.app).post(
+        "/api/inbox", json={"payments": text},
+        headers={"Authorization": f"Bearer {key}"})
+
+
+def test_a_shortcut_goes_on_with_a_new_machine(tmp_path, monkeypatch):
+    new_budget()
+    key, box = registry.open_inbox(registry._token_hash(device()))
+    assert hand_in(key).status_code == 200
+    made = backup.create(tmp_path)
+    with zipfile.ZipFile(made) as archive:
+        assert sorted(archive.namelist()) == ["budgets/home.db", "registry.db"]
+
+    use(tmp_path / "new machine", monkeypatch)
+    assert hand_in(key).status_code == 401
+    put_back(made)
+    assert hand_in(key).status_code == 200
+    assert registry.inbox_for_key(key) == box
+
+
+def test_a_backup_from_before_there_were_any(tmp_path, monkeypatch):
+    new_budget()
+    token = device()
+    with closing(registry.connect()) as conn, conn:
+        conn.execute("DROP TABLE inbox_keys")
+    made = backup.create(tmp_path)
+    use(tmp_path / "new machine", monkeypatch)
+    put_back(made)
+    assert registry.resolve_token(token)["budget_id"] == "home"
+    assert registry.live_inboxes() == set()

@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon'
 import { Button, Confirm, Dialog, Stamp } from '../components/ui'
 import { AddBudgetSheet, AttachCodeSheet } from '../forms/Pair'
 import { useBudget } from '../state/budget'
+import { abandon } from '../state/inbox'
 import { toast } from '../state/toast'
 import type { Budget } from '../state/types'
 
@@ -28,6 +29,7 @@ export function BudgetSwitcher({ onClose }: { onClose: () => void }) {
   useEffect(() => { read() }, [read])
 
   const remove = async (budget: Budget) => {
+    abandon(budget)
     await removeBudget(budget.key)
     if (budget.key === current.key) return reload()
     setRemoving(null)

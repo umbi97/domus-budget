@@ -66,6 +66,10 @@ una volta che cosa c'è in ogni colonna, e dai una categoria a ogni nome. Vedi t
 prima di salvare, e quello che c'è già non viene aggiunto due volte. Il file viene
 letto sul tuo dispositivo e non va da nessuna parte.
 
+Su un iPhone, i pagamenti con carta possono arrivare anche dalle notifiche della
+banca. Un comando rapido che crei tu li consegna al tuo server, e ognuno aspetta la
+tua risposta: inserirlo ora, più tardi o per niente.
+
 ## Si può condividere un bilancio in famiglia?
 
 È il motivo per cui esiste. Una spesa può essere di più persone: l'importo si
@@ -100,8 +104,9 @@ Meglio saperlo prima di installarlo:
 - **Serve una macchina accesa** perché i dispositivi si sincronizzino fra loro.
   Se è spenta si continua a lavorare offline e tutto si allinea al suo ritorno.
 - **Nessun collegamento automatico a banche o carte**: i movimenti si inseriscono
-  a mano, o arrivano da un file che scarichi e controlli tu. È anche il motivo per
-  cui non c'è nulla da autorizzare a nessun servizio esterno.
+  a mano, o arrivano da un file che scarichi e controlli tu, o da una notifica che
+  il tuo iPhone inoltra e che tu confermi. È anche il motivo per cui non c'è nulla
+  da autorizzare a nessun servizio esterno.
 - **La sola lettura impedisce le modifiche, non nasconde i dati.** Un
   dispositivo collegato tiene una copia completa del bilancio: revocargli il
   codice gli toglie l'accesso da quel momento in poi, ma non cancella nulla a

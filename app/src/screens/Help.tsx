@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FALLBACK_LANG, getLanguage, t } from '../core/i18n.js'
 import { Icon } from '../components/Icon'
+import { part } from '../state/route'
 
 /* Blocks are data and never markup, so a translation cannot bring any HTML in. */
 type Block =
@@ -17,12 +18,16 @@ const LOADERS: Record<string, () => Promise<{ default: unknown }>> = {
 
 export function HelpScreen() {
   const [sections, setSections] = useState<Section[] | null>([])
+  const [wanted] = useState(part)
   useEffect(() => {
     const load = LOADERS[getLanguage() ?? FALLBACK_LANG]
     // It is on this device with the rest of the app, so failing to load means a
     // broken copy and not a missing network.
     load().then((module) => setSections(module.default as Section[]), () => setSections(null))
   }, [])
+  useEffect(() => {
+    if (sections?.length && wanted) document.getElementById(wanted)?.scrollIntoView()
+  }, [sections, wanted])
   return (
     <div className="page page--narrow">
       <div>
@@ -32,7 +37,7 @@ export function HelpScreen() {
       {sections?.length ? (
         <div className="panel">
           {sections.map(({ id, title, blocks }) => (
-            <details key={id} className="guide">
+            <details key={id} id={id} className="guide" open={id === wanted}>
               <summary>
                 <h2>{title}</h2>
                 <Icon name="chevron-down" size={15} />
