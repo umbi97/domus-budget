@@ -146,6 +146,58 @@ accepts. They are not a substitute for opening the app — **anything touching t
 interface still has to be driven in a real browser against a demo budget**, in
 both languages.
 
+### On an iPhone
+
+DOMUS is used mostly on phones, and an iPhone does things no other browser shows.
+Two more checks look at that. They run on GitHub for every pull request that
+changes `webapp/`, `server/` or the checks themselves, and every Monday, because
+a new iOS can break what nobody has touched. Nothing waits for them.
+
+| Check | What it looks at | Takes |
+|---|---|---|
+| **Screen sizes**, `tests/sizes/` | every screen at twelve sizes in both languages, and with letters twice as large: anything past the edge, cut, printed over something else, or too small for a finger | 2 minutes |
+| **iOS 27** and **iOS 26**, `tests/iphone/` | a simulated iPhone, once in Safari and once with DOMUS on its Home Screen: the back swipe, the keyboard, the notch, exports, an update that arrives while somebody is typing | 8 to 20 minutes |
+
+**When one fails**, its page on GitHub says at the top, in a sentence for each
+failure, what was expected and what happened. The pictures of that moment are at
+the bottom of the same page, under *Artifacts*, for seven days: in Safari one can
+show the page before, which the iPhone keeps on the glass for three seconds after
+a back swipe. To see it on your own computer:
+
+```
+cd tests/sizes
+npm ci && npx playwright install webkit
+node --test sizes.test.mjs               # any computer; the pictures go in shots/
+
+cd tests/iphone                          # only on a Mac with Xcode
+npm ci
+node simulator.mjs                       # makes the iPhone, and prints three lines to run
+node --test safari.test.mjs              # then app.test.mjs, not both at once
+```
+
+Both start a server of their own with an invented budget. On Windows, where Python
+answers to another name, set `PYTHON="py -3.11"` first. With `PICTURES=all` the
+iPhone keeps a picture of every check, not only of those that fail.
+
+- **A check that has failed is never run again on its own.** What is made again is
+  only what the simulator loses: the start, a touch the page never felt, a swipe
+  after which nothing at all happened. The log counts them near its end.
+- **They start once the Mac is quiet.** A new iPhone keeps it busy for minutes, and
+  a busy one misses swipes: that is what most false alarms were. If a check fails
+  now and then, look first at how long the log says it took to be quiet.
+- **A new check has to be seen failing.** `DOMUS_ROOT=/path/to/another/copy` tries
+  another version: a check goes in once it fails on the one that had the fault and
+  passes on this one.
+- **`KNOWN`, in `sizes.test.mjs`, lists faults that are there and wait.** Whoever
+  repairs one takes it off the list.
+
+A simulator is not a phone. It does not show how quick DOMUS is, it does not have
+the suggestions of the real keyboard, and at least one fault of the real one, a
+field left behind the keyboard, does not happen on it. Before a release that
+changes windows, touches or the keyboard, try DOMUS on a real iPhone as well.
+
+### What goes where
+
 **Whatever can be wrong goes in `app/src/core/`**, which has no interface in it:
 money, dates, filters, who may do what. The tests import it, and they do. A figure
 worked out inside a component is a figure nothing can check.
@@ -202,5 +254,5 @@ it blank, and that has to be in the changelog.
 3. Merge `dev` into `main`, then tag that merge: `git tag -a v1.0.0 -m "1.0.0"`
    and `git push origin v1.0.0`.
 
-There are no automatic tests for the screens. What they show comes from the engine,
-which has them; whether they show it well takes a pair of eyes.
+The checks on the iPhone say that a screen works and that nothing on it is cut.
+Whether it shows things well still takes a pair of eyes.

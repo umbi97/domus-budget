@@ -1,0 +1,135 @@
+name: iphone
+
+# Not for every change: a simulated iPhone takes its time, and only what is
+# served to it can look different on it. Once a week too, because a new iOS can
+# break what nobody has touched.
+on:
+  pull_request:
+    paths:
+      - 'webapp/**'
+      - 'server/**'
+      - 'tests/iphone/**'
+      - 'tests/sizes/**'
+      - 'tests/server.mjs'
+      - '.github/workflows/iphone.yml'
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A second start replaces the first.
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    name: ${{ matrix.ios }}, ${{ matrix.where }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ios: [iOS 27, iOS 26]
+        where: [Safari, installed app]
+        include:
+          - ios: iOS 27
+            mac: xcode-27
+            xcode: /Applications/Xcode_27.2.app
+          - ios: iOS 26
+            mac: macos-26
+            xcode: /Applications/Xcode_26.6.app
+          - where: Safari
+            file: safari.test.mjs
+          - where: installed app
+            file: app.test.mjs
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: ${{ matrix.xcode }}/Contents/Developer
+      SHOTS: ${{ github.workspace }}/shots
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tests/iphone/package-lock.json
+
+      - name: Install
+        run: |
+          pip install -r server/requirements.txt
+          npm ci --prefix tests/iphone
+
+      # Both keep a small Mac busy while a new iPhone writes its first files:
+      # Spotlight, and what collects the messages of every program.
+      - name: Switch off what the tests do not need
+        run: |
+          sudo mdutil -a -i off
+          sudo launchctl unload -w /System/Library/LaunchDaemons/com.apple.diagnosticd.plist
+
+      - name: Fetch what presses on the glass, already built
+        working-directory: tests/iphone
+        run: |
+          npx appium driver run xcuitest download-wda -- --outdir="$RUNNER_TEMP/wda" --kind=sim --platform=ios
+          app=$(find "$RUNNER_TEMP/wda" -name '*-Runner.app' -maxdepth 4 | head -1)
+          test -n "$app"
+          echo "WDA=$app" >> "$GITHUB_ENV"
+
+      - name: Start the simulated iPhone
+        run: node tests/iphone/simulator.mjs
+
+      - name: Try DOMUS
+        working-directory: tests/iphone
+        run: node --test --test-reporter=spec --test-force-exit ${{ matrix.file }}
+
+      - name: Keep what crashed
+        if: failure()
+        run: cp -R ~/Library/Logs/DiagnosticReports "$SHOTS/crashes" || true
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ${{ matrix.ios }}, ${{ matrix.where }}
+          path: shots
+          retention-days: 7
+
+  # On a Mac, because WebKit draws a date field there as an iPhone does.
+  sizes:
+    name: Screen sizes
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      SHOTS: ${{ github.workspace }}/shots
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tests/sizes/package-lock.json
+      - name: Install
+        run: |
+          pip install -r server/requirements.txt
+          cd tests/sizes
+          npm ci
+          npx playwright install webkit
+      - name: Every screen at every size
+        working-directory: tests/sizes
+        run: node --test --test-reporter=spec sizes.test.mjs
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: Screen sizes
+          path: shots
+          retention-days: 7
