@@ -50,6 +50,9 @@ CLAUDE.md
 # Screenshots taken from a real budget rather than the demo one
 docs/screenshots/*.local.png
 
+# What the checks on the iPhone and the screen sizes leave behind
+shots/
+
 # Jekyll's local build of the docs/ site. GitHub Pages builds it server-side;
 # a local `jekyll serve` would otherwise leave a copy of the whole site here.
 docs/_site/
