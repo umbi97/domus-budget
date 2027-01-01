@@ -1,0 +1,13 @@
+{
+  "name": "domus-size-tests",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Safari's engine, to look at every screen at the sizes of an iPhone. Nothing here is part of DOMUS.",
+  "dependencies": {
+    "playwright-webkit": "1.66.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

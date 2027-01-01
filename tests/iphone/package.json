@@ -1,0 +1,14 @@
+{
+  "name": "domus-iphone-tests",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "What drives the simulated iPhone. Nothing here is part of DOMUS.",
+  "dependencies": {
+    "appium": "4.2.0",
+    "appium-xcuitest-driver": "13.17.6"
+  },
+  "engines": {
+    "node": ">=24.15"
+  }
+}
