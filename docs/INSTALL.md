@@ -354,7 +354,10 @@ and, if you can, stop a laptop suspending while it is plugged in.
 Everything is in **one folder**, `data/`:
 
 - `budgets/home.db`, `budgets/parents.db`, … — one file per budget, the data;
-- `registry.db` — budget names, access codes and connected devices.
+- `registry.db` — budget names, access codes and connected devices;
+- `inbox.db` — payments from a bank's notifications that somebody has still to
+  decide about, if a phone uses them. Backups leave it out: once added, a payment
+  is in the budget like any other entry.
 
 **Do not back it up by copying the folder while the server is running.** The
 latest entries are kept in a second file beside each budget, and a copy that
@@ -618,6 +621,7 @@ Worth knowing before you enable it:
 | An invoice is stamped **Number already used** | Two offline devices used the same number | Open it from the *Ledger*, under *Invoices*, and change the number |
 | `manage.py` says there are no budgets, but the app works | The data is in a folder that `manage.py` was not told about | See [Keeping the data somewhere else](#keeping-the-data-somewhere-else) |
 | `manage.py` says a file cannot be read, or the app stops syncing after the computer lost power | A database is damaged | [Put the last backup back](#putting-one-back): the damaged file is kept in `data/backups` |
+| A card payment does not appear in *Entry* | The iPhone could not reach the server, or the bank words it differently from the filter in the shortcut | *Settings → This device* says when the shortcut last got through. If it cannot reach the server, the payment waits on the iPhone and comes with the next one: start the shortcut by hand to have it now |
 | `pip is not recognized` | Python installed without "Add Python to PATH" | Reinstall Python with that option ticked |
 | The antivirus quarantines `run_server.bat` (Avast and AVG call it **IDP.generic**) | A false positive from a behavioural heuristic: the file starts Python listening on the network, and that is the shape of thing it watches for | Read the file first — it is eleven lines, all of them in plain sight. Then restore it from the antivirus quarantine and add the project folder as an exception |
 | Amounts look wrong by a factor of 100 | The app's language does not match how you type numbers | *Settings → This device*. The amount field reads `1,234.56` and `1.234,56` in either language, but a lone separator follows the language you have chosen |

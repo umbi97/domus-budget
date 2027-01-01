@@ -33,6 +33,10 @@ const PREFIX = 'import-';
 /** Whether an entry came from a file. The id is all that says so. */
 export const isImported = (id) => id.startsWith(PREFIX);
 
+/** What the ids of entries from a bank's notification start with: notice.js. */
+export const NOTICE = 'notice-';
+export const isNoticed = (id) => id.startsWith(NOTICE);
+
 // Not for keeping anything secret, only for telling texts apart: 53 bits of
 // each, with two different seeds. Browsers have a proper one, but they refuse it
 // to a page that did not come over HTTPS, and at home many do not.
@@ -49,6 +53,9 @@ function digest(text, seed) {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36).padStart(11, '0');
 }
 
+/** What a text is known by, always the same and never that of another. */
+export const fingerprint = (text) => `${digest(text, 1)}${digest(text, 2)}`;
+
 /**
  * Gives every movement the id its entry will have, worked out from what it says.
  * So the same file, or another that covers some of the same days, gives the same
@@ -64,8 +71,7 @@ export function identify(items, budget) {
     const says = [budget, item.day, item.cents, item.name, item.details].join('\n').toLowerCase();
     const place = (seen.get(says) ?? 0) + 1;
     seen.set(says, place);
-    const text = `${says}\n${place}`;
-    return { ...item, id: `${PREFIX}${digest(text, 1)}${digest(text, 2)}` };
+    return { ...item, id: `${PREFIX}${fingerprint(`${says}\n${place}`)}` };
   });
 }
 
@@ -74,6 +80,7 @@ export function identify(items, budget) {
 // An entry is written down on the day, and the bank takes up to a few to count
 // it. Two imported ones were both dated by the bank.
 const NEAR = 5;
+const nearFile = (row) => (isImported(row.id) ? 0 : NEAR);
 
 const dayNumber = (iso) => Date.parse(`${iso}T00:00:00Z`) / 864e5;
 
@@ -86,12 +93,14 @@ const dayNumber = (iso) => Date.parse(`${iso}T00:00:00Z`) / 864e5;
  * the transfer that paid them would be the same money again.
  * @param {Movement[]} items
  * @param {{ transactions: any[], invoices: any[], contracts: any[] }} replica
- * @param {{ gone?: Set<string>, currency?: string }} [more]
+ * @param {{ gone?: Set<string>, currency?: string, near?: (row: { id: string }) => number }} [more]
  *   `gone` holds the ids of entries that were deleted; `currency` is that of the
- *   budget.
+ *   budget; `near` is how many days an entry can be away, below zero for never.
  * @returns {Map<string, Finding>}
  */
-export function findings(items, { transactions, invoices, contracts }, { gone, currency } = {}) {
+export function findings(
+  items, { transactions, invoices, contracts }, { gone, currency, near = nearFile } = {},
+) {
   const found = new Map();
   const here = new Set(transactions.map((row) => row.id));
   for (const item of items) {
@@ -103,9 +112,7 @@ export function findings(items, { transactions, invoices, contracts }, { gone, c
   const offer = (table, row, date, cents) => {
     if (!date || (table === 'transactions' && found.has(row.id))) return;
     if (!byCents.has(cents)) byCents.set(cents, []);
-    byCents.get(cents).push({
-      table, row, day: dayNumber(date), near: isImported(row.id) ? 0 : NEAR,
-    });
+    byCents.get(cents).push({ table, row, day: dayNumber(date), near: near(row) });
   };
   for (const row of transactions) {
     offer('transactions', row, row.date,
@@ -190,9 +197,9 @@ export function recall(transactions) {
     };
     exact[way].set(key, memory);
     names[way].set(key, memory);
-    // The text of the bank is in the description of what was imported: whatever
+    // The text of the bank is in the description of what came from it: whatever
     // name it was given, the next one with that text gets it as well.
-    if (isImported(row.id)) {
+    if (isImported(row.id) || isNoticed(row.id)) {
       const said = keyOf((row.description ?? '').split(BETWEEN)[0]);
       if (said) exact[way].set(said, memory);
     }
@@ -335,7 +342,7 @@ const LONGEST = 2000;
 /**
  * What the bank wrote, next to the name the entry has. Nothing it already says.
  * @param {string} subject
- * @param {Movement} item
+ * @param {{ name: string, details: string }} item
  */
 export const descriptionOf = (subject, { name, details }) => (
   [name === subject ? '' : name, details].filter(Boolean).join(BETWEEN));

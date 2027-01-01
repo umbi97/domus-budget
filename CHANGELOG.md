@@ -7,6 +7,54 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
+## 1.10.0 (2027-01-01)
+
+Card payments can come into DOMUS from the bank's own notifications, on an iPhone.
+Each one waits for somebody to say whether to add it.
+
+### Updating to this version
+
+- The three steps in the [installation guide](docs/INSTALL.md#updating) are
+  enough, and nobody has to enter a code again. **The server has to be started
+  again**, as step 2 says: until then the new part cannot be turned on.
+- Nobody has to use it. It is off until somebody turns it on, one phone at a time.
+- Budget files do not change. `registry.db` gains a table, and a new file,
+  `data/inbox.db`, appears once the first phone has turned this on. Going back to
+  1.9.1 only takes putting the earlier files back: it ignores both.
+
+### Payments from the bank's notifications
+
+- **When you pay by card, the payment appears in *Entry***, with the amount, the
+  shop, the card and the time. There are three answers: *Add now*, *Later* and
+  *Don't add*. Nothing is recorded by itself.
+- **Add now opens the entry already filled in**, with the name and the category you
+  used the last time at that shop. What you are typing in the meantime is not
+  touched.
+- **Later** puts it with the waiting payments, in *Entry*, until you decide. It works
+  offline too.
+- A payment the bank announces twice is shown once, and a notification opened again
+  days later does not bring back what you have already decided.
+- If a payment looks like an entry you have, DOMUS says which one. A bank file
+  imported later recognises the payments added this way.
+- It needs an iPhone with iOS 27 or later and a shortcut, which takes about ten
+  minutes to make. The steps are in *Guide → Payments from the bank's
+  notifications*, and it is turned on in *Settings → This device*.
+- It was tried with UniCredit's card payments. Nothing in it is made for one bank,
+  but each has its own words: what DOMUS cannot read is left for you to fill in.
+
+### Where the payments go
+
+- **Only to your own server**, and no bank account is linked. They wait for the phone
+  they came from: the other phones see a payment only once it is an entry.
+- The text from the bank is erased from the server as soon as you decide.
+- The key in the shortcut can hand payments in and nothing else. It stops working
+  when you turn this off, and when the phone or its code is revoked.
+
+### Also
+
+- In *Settings → This device* the appearance no longer runs off the edge on the
+  smallest screens with very large letters.
+
 ## 1.9.1 (2027-01-01)
 
 Small repairs, most of them for whoever reads DOMUS with large letters. They were

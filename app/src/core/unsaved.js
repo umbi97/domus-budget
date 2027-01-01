@@ -61,6 +61,20 @@ export function whenFree(action) {
   setTimeout(look, EVERY);
 }
 
+/** Long enough between one key of the pad and the next. */
+const STILL = 4000;
+let touchedAt = -Infinity;
+
+/**
+ * Runs `action` once nobody has touched the page for a moment: for what comes by
+ * itself and moves what is on the screen, from under a finger on its way down.
+ * @param {() => void} action
+ */
+export function whenStill(action) {
+  if (Date.now() - touchedAt >= STILL) action();
+  else setTimeout(() => whenStill(action), EVERY);
+}
+
 let leaving = false;
 
 /** Loads the page again because somebody asked for something that takes it: what
@@ -72,7 +86,10 @@ export function reload() {
 
 /** Closing the tab is not ours to stop, but a browser on a computer can ask. */
 export function watchLeaving(page = window) {
-  const touch = () => { untouched = false; };
+  const touch = () => {
+    untouched = false;
+    touchedAt = Date.now();
+  };
   for (const name of ['pointerdown', 'keydown']) page.addEventListener(name, touch, { capture: true });
   page.addEventListener('beforeunload', (event) => {
     if (!leaving && isLosing()) event.preventDefault();

@@ -62,6 +62,9 @@ Disponibile in inglese e in italiano, si cambia dalle Impostazioni.
   qualsiasi banca o carta, dai una categoria a ogni nome una volta sola, e guarda
   tutto prima di salvare. Quello che c'è già non viene aggiunto due volte. Il file
   viene letto sul tuo dispositivo: nessun conto bancario collegato.
+- **I pagamenti con carta dalle notifiche della banca**, su iPhone. Un comando
+  rapido li consegna al tuo server, e ognuno aspetta la tua risposta: inserirlo
+  ora, più tardi o per niente. Il comando lo crei tu, in una decina di minuti.
 - **Inserimento in pochi secondi.** L'importo accetta le formule (`12,5+3,2`),
   soggetto e descrizione si completano da soli sui movimenti passati, e
   categoria e sottocategoria vengono proposte in base all'ultima volta che hai
@@ -108,8 +111,9 @@ Meglio saperlo prima di scaricarlo:
 - **Serve una macchina accesa** perché i dispositivi si sincronizzino fra loro.
   Se è spenta si continua a lavorare offline e tutto si allinea al suo ritorno.
 - **Nessun collegamento automatico a banche o carte**: i movimenti si
-  inseriscono a mano, o arrivano da un file che scarichi tu. È anche il motivo per
-  cui non c'è nulla da autorizzare a nessun servizio esterno.
+  inseriscono a mano, o arrivano da un file che scarichi tu, o da una notifica che
+  il tuo iPhone inoltra e che tu confermi. È anche il motivo per cui non c'è nulla
+  da autorizzare a nessun servizio esterno.
 - **Anche i prezzi degli investimenti si inseriscono a mano**, per default. C'è
   un'unica eccezione che puoi attivare: `python manage.py quotes --enable`
   permette al *tuo* server di cercare i prezzi degli asset a cui hai dato un

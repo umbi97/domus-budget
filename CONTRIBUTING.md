@@ -122,6 +122,11 @@ the code.
 - **An amount is divided in one way.** `app/src/core/split.js` does it for the
   forms and the repetitions, and `server/split.py` for entries edited by apps from
   before 1.5, which know only equal parts. `tests/split-cases.json` tests both.
+- **A payment from a notification is only a proposal.** `server/inbox.py` keeps the
+  text for the phone it came from and never reads it; `app/src/core/notice.js` reads
+  it, without knowing any bank; and only a person makes an entry of it. The id of the
+  entry comes from what the payment is, so the same one cannot be added twice. Real
+  notifications have names and card numbers in them: tests use invented ones.
 - **How it looks is written down** in [DESIGN.md](DESIGN.md), with the reasons.
   Colours, sizes and spaces come from `app/src/styles/tokens.css`, in both themes;
   a value written into a component is one the other theme does not know about.

@@ -136,6 +136,36 @@ for (const lang of ['en', 'it']) {
     // Its step of the history goes a moment later, and would take the next screen with it.
     await page.waitForFunction(() => !document.querySelector('dialog[open]') && !history.state?.windows);
 
+    // Payments to decide about, as a shortcut hands them in: one read in full, one
+    // put off, and one with nothing in it that DOMUS can read.
+    await go('settings', '');
+    await page.getByRole('radio', { name: /^(This device|Questo dispositivo)$/ }).click();
+    const opened = page.waitForResponse(/inbox\/key/);
+    await page.getByRole('button', { name: /^(Turn on|Attiva)$/ }).click();
+    const { key } = await (await opened).json();
+    await look('settings with payments on', 'settings-payments');
+    await go('settings', '200%');
+    await look('settings with payments on, letters twice as large', 'settings-payments-large', { sizes: LARGE_TEXT_SIZES, large: true });
+    const card = (amount, shop) => `\nCard payment\n\nautorizzato pagamento ${amount} carta di debito XX1234 c/o ${shop} 18/11/26 09:10 .\n=====\n`;
+    const sent = await fetch(`http://${server.address}/api/inbox`, { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: JSON.stringify({
+      payments: `${card('1.234,56 EUR', `LA BOTTEGA DEI SAPORI ${lang}`)}${card('43,04 USD', `SUPERMARKET ${lang}`)}\n\n\nA very long line from a bank that says nothing of use about what was paid, or where, or when it was ${lang}\n=====` }) });
+    assert.equal(sent.status, 200);
+    await go('add', '');
+    await page.reload();   // nobody has touched it: what arrives is shown at once
+    await page.locator('.payment').waitFor();
+    await look('a new payment', 'payment');
+    await page.getByRole('button', { name: /^(Later|Più tardi)$/ }).click();
+    await page.getByRole('button', { name: /^(Later|Più tardi)$/ }).click();
+    await look('payments put off', 'payments-waiting');
+    await page.waitForFunction(() => !document.querySelector('.toast'));
+    await go('add', '200%');
+    await look('payments put off, letters twice as large', 'payments-waiting-large', { sizes: LARGE_TEXT_SIZES, large: true });
+    await go('add', '');
+    await page.getByRole('button', { name: /^(Add now|Inserisci ora)$/ }).last().click();
+    await look('the entry of a payment', 'payment-entry');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('dialog[open]') && !history.state?.windows);
+
     // The longest names a chart has, and as many as fit: "May–Aug 25" and the four after it.
     await go('stats', '');
     await page.locator('input[type=date]').first().fill('2025-05-01');
