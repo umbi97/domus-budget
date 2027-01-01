@@ -11,6 +11,7 @@ import { Onboarding, OpenElsewhere } from './screens/Onboarding'
 import { loadBudget } from './state/budget'
 import { loadDraft } from './state/draft'
 import { startEngine } from './state/engine'
+import { loadInbox } from './state/inbox'
 import { held, refresh } from './state/replica'
 import { startTheme } from './state/theme'
 
@@ -44,7 +45,7 @@ async function start() {
   }
   // What is on this device first, and all of it: no server is waited for.
   await refresh()
-  await loadDraft(held())
+  await Promise.all([loadDraft(held()), loadInbox(budget)])
   root.render(<StrictMode><App /></StrictMode>)
   startEngine(budget)
 }

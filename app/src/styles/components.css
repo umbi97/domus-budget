@@ -323,7 +323,9 @@ select.input {
   font-weight: 600;
   font-stretch: 92%;
   letter-spacing: 0.02em;
-  white-space: nowrap;
+  /* A choice goes to a line of its own before its words do: two lines are for one
+     that is longer than the screen, in very large type. */
+  white-space: normal;
   transition:
     background-color var(--dur-1) var(--ease),
     color var(--dur-1) var(--ease);

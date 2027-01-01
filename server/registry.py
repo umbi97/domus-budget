@@ -70,6 +70,18 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS idx_sessions_budget ON sessions(budget_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_code ON sessions(code_id);
 
+-- What a shortcut on somebody's phone hands payments in with: see inbox.py. It
+-- is not a session, so no other request takes it: whoever has it can add to what
+-- waits on that phone, and can read neither that nor the budget. Without the
+-- session it belongs to it is worth nothing, so revoking a device or a code is
+-- enough, also with a version of manage.py that has never heard of this table.
+CREATE TABLE IF NOT EXISTS inbox_keys (
+    key_hash   TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    box        TEXT NOT NULL UNIQUE,      -- where its payments wait
+    created_at TEXT NOT NULL
+);
+
 -- Settings of the server itself, not of any budget: whether price quotes are
 -- fetched, and from where. It is configuration, not household data, so this
 -- file is still the one budget data never flows into. It lives here rather than
@@ -208,6 +220,10 @@ def adopt_budget(backup: Path | None, source_id: str, budget_id: str) -> None:
                                        " WHERE code_id = ?", (old_id,)):
                 _insert(conn, "sessions", {**session, "budget_id": budget_id,
                                            "code_id": new_id})
+                for key in old.execute("SELECT * FROM inbox_keys"
+                                       " WHERE token_hash = ?",
+                                       (session["token_hash"],)):
+                    _insert(conn, "inbox_keys", dict(key))
         for setting in old.execute("SELECT * FROM server_settings"):
             conn.execute("INSERT OR IGNORE INTO server_settings (key, value)"
                          " VALUES (?, ?)", (setting["key"], setting["value"]))
@@ -403,6 +419,86 @@ def revoke_session(token_hash_prefix: str) -> int:
         )
         conn.commit()
         return cur.rowcount
+    finally:
+        conn.close()
+
+
+# --- keys that only hand something in ------------------------------------
+
+def open_inbox(token_hash: str, key: str = None, box: str = None) -> tuple:
+    """(key, box) for a device, which from now on has one of each.
+
+    A device that was given a new code has a new session, and the shortcut on it
+    still has the old key: so it says what it had, and gets the same back. The
+    shortcut only ever knows the key. `box` stays with the app, which is why both
+    are asked for: a key that got out cannot be used to collect the payments.
+    """
+    conn = connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        mine = conn.execute("SELECT box FROM inbox_keys WHERE token_hash = ?",
+                            (token_hash,)).fetchone()
+        if key and box:
+            taken = conn.execute(
+                "SELECT 1 FROM inbox_keys WHERE (key_hash = ?) <> (box = ?)",
+                (_token_hash(key), box)).fetchone()
+            if taken:
+                key = box = None
+        if not (key and box):
+            key = secrets.token_urlsafe(32)
+            box = mine["box"] if mine else secrets.token_urlsafe(24)
+        conn.execute("DELETE FROM inbox_keys WHERE token_hash = ? OR box = ?",
+                     (token_hash, box))
+        conn.execute("INSERT INTO inbox_keys (key_hash, token_hash, box,"
+                     " created_at) VALUES (?, ?, ?, ?)",
+                     (_token_hash(key), token_hash, box, now_iso()))
+        conn.commit()
+        return key, box
+    finally:
+        conn.close()
+
+
+def close_inbox(token_hash: str) -> None:
+    conn = connect()
+    try:
+        conn.execute("DELETE FROM inbox_keys WHERE token_hash = ?",
+                     (token_hash,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+# A key counts for as long as its session does, and only where that may write.
+_LIVE_INBOX = ("SELECT k.box FROM inbox_keys k"
+               " JOIN sessions s ON s.token_hash = k.token_hash"
+               " JOIN budgets b ON b.id = s.budget_id"
+               " WHERE s.role = 'editor'")
+
+
+def inbox_for_key(key: str) -> str | None:
+    """Where what comes with this key goes, or None."""
+    return _inbox("k.key_hash", _token_hash(key)) if key else None
+
+
+def inbox_of(token_hash: str) -> str | None:
+    """Where the payments of this device wait, or None while it has none."""
+    return _inbox("k.token_hash", token_hash)
+
+
+def _inbox(column: str, value: str) -> str | None:
+    conn = connect()
+    try:
+        row = conn.execute(f"{_LIVE_INBOX} AND {column} = ?",
+                           (value,)).fetchone()
+        return row["box"] if row else None
+    finally:
+        conn.close()
+
+
+def live_inboxes() -> set:
+    conn = connect()
+    try:
+        return {row["box"] for row in conn.execute(_LIVE_INBOX)}
     finally:
         conn.close()
 

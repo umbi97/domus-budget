@@ -25,8 +25,12 @@ one person: there is no bounty, and no guaranteed fix window. Fixes land in
 - Obtaining a token without a valid access code, or keeping access after the
   code or device has been revoked.
 - Writing to a budget with a `viewer` token.
+- Doing anything with a shortcut's key except handing payments in, using one that
+  was turned off or whose device was revoked, or reading the payments that wait for
+  another device.
 - Code execution in the web app from data that syncs between devices —
-  category names, subcategories, subjects, notes and the like.
+  category names, subcategories, subjects, notes and the like — or from the text of
+  a notification.
 - Anything that lets an unauthenticated caller on the LAN read budget data.
 - Making the server issue a request to an address of the caller's choosing
   through `/api/quotes`. The caller sends symbols and a currency code and nothing
@@ -65,6 +69,9 @@ These are known and documented properties of the design, not bugs:
   never learns quantities, amounts, who owns what or anything else in the budget,
   and no budget data is sent in the request. It is a deliberate trade you opt
   into, and everything works with it off: prices can always be typed in.
+- **Somebody who has a shortcut's key can hand in invented payments.** Each one is
+  shown to a person and none is recorded by itself, so the harm is a nuisance. The
+  key is in the shortcut in plain sight: sharing the shortcut shares the key.
 - Anything requiring physical access to an unlocked, already-paired phone.
 
 ## How access works
@@ -82,6 +89,12 @@ Worth knowing before testing. There are no user accounts and no passwords.
   reaches and whether it may write there, and the budget file path is derived
   from the session row rather than from anything in the request. There is no
   endpoint that lists budgets.
+- A device that may write can ask for a **key** for its shortcut, of the same kind
+  as a token and hashed in the same way. It is good for one request,
+  `POST /api/inbox`, and only while the session it belongs to is. What it brings is
+  kept in `inbox.db`, apart from the budgets, for that device alone. The text goes
+  as soon as somebody decides; a mark with nothing readable in it stays for 30 days,
+  so that the same payment does not come back.
 - Failed pairings are capped at 5 per client address per 15 minutes, and every
   answer is slowed to a floor of 0.7s. This state is in-process, so the server
   must run as a **single worker** — `run_server.sh` and `run_server.bat` do.

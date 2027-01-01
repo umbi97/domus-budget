@@ -577,6 +577,95 @@
   font-size: var(--t-base);
 }
 
+/* --- a payment to decide about -------------------------------------------- */
+
+.payment {
+  flex-direction: column;
+  margin: var(--s-4);
+}
+
+.payment__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  width: 100%;
+  min-width: 0;
+  margin-bottom: var(--s-2);
+}
+
+.payment__what {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--s-4);
+  overflow-wrap: anywhere;
+}
+
+.payment__facts,
+.payment__said {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+
+/* Enough to know which one it is: all of it is in the window. */
+.payment__said {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+
+.payment__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  width: 100%;
+}
+
+/* The three answers take one line on a phone, as wide as their words. */
+.payment__acts > .btn {
+  flex: 1 1 auto;
+  padding-inline: var(--s-2);
+}
+
+.payment__bank blockquote {
+  margin-top: var(--s-1);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  overflow-wrap: anywhere;
+}
+
+.payment > .payment__text > .payment__what {
+  font-size: var(--t-lg);
+}
+
+@media (min-width: 64rem) {
+  .payment {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    margin: 0;
+  }
+
+  .payment > .payment__text {
+    margin-bottom: 0;
+  }
+
+  .payment .payment__what {
+    justify-content: flex-start;
+  }
+
+  .payment__acts {
+    flex: none;
+    width: auto;
+  }
+
+  .payment__acts > .btn {
+    padding-inline: var(--s-4);
+  }
+}
+
 .entry-read {
   padding: var(--s-4) var(--s-4) 0;
 }

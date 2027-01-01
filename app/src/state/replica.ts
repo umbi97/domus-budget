@@ -22,15 +22,18 @@ export function useReplica(): Replica {
 export type Draft<T extends TableName> = Omit<Tables[T], keyof Row>
 
 /** Saves a new record, or an edit of `existing`, and shows it. Sending it is
-    left to the sync, whether the server is there or not. */
+    left to the sync, whether the server is there or not. A new one that comes
+    from something known has its `id` from there: it cannot be recorded twice. */
 export async function save<T extends TableName>(
   table: T,
   values: Draft<T>,
   existing?: Tables[T] | null,
+  id?: string,
 ): Promise<Tables[T]> {
   const stored = await write(table, {
     ...filed(table, values, existing, (store.current() as unknown as Replica).categories),
     ...rowMeta(existing ?? null),
+    ...(id ? { id } : {}),
     device_id: await deviceId(),
   } as unknown as Tables[T])
   await refresh()

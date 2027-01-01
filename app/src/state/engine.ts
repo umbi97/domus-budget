@@ -5,6 +5,7 @@ import { reload, whenFree } from '../core/unsaved.js'
 import { debounce, todayIso } from '../core/util.js'
 import { loadBudget } from './budget'
 import { loadLastSync } from './connection'
+import { startInbox } from './inbox'
 import { refresh } from './replica'
 import type { Budget } from './types'
 
@@ -44,6 +45,7 @@ export async function startEngine(budget: Budget) {
     await loadBudget()
   })
 
+  startInbox()
   startSyncLoop()
   if (await catchUp()) await refresh()
 }

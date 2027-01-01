@@ -365,7 +365,10 @@ alimentato.
 Tutto sta in **una sola cartella**, `data/`:
 
 - `budgets/casa.db`, `budgets/genitori.db`, … — un file per bilancio, i dati;
-- `registry.db` — nomi dei bilanci, codici di accesso e dispositivi collegati.
+- `registry.db` — nomi dei bilanci, codici di accesso e dispositivi collegati;
+- `inbox.db` — i pagamenti dalle notifiche della banca su cui qualcuno deve ancora
+  decidere, se un telefono li usa. I backup non lo comprendono: una volta inserito,
+  un pagamento sta nel bilancio come ogni altra voce.
 
 **Non fare il backup copiando la cartella mentre il server è acceso.** I movimenti
 più recenti stanno in un secondo file accanto a ogni bilancio, e una copia che
@@ -636,6 +639,7 @@ Da sapere prima di attivarlo:
 | Una fattura ha il timbro **Numero già usato** | Due dispositivi offline hanno usato lo stesso numero | Aprila da *Movimenti*, in *Fatture*, e cambia il numero |
 | `manage.py` dice che non ci sono bilanci, ma l'app funziona | I dati sono in una cartella che `manage.py` non conosce | Vedi [Tenere i dati da un'altra parte](#tenere-i-dati-da-unaltra-parte) |
 | `manage.py` dice che un file non si legge, o l'app non si sincronizza più dopo che è mancata la corrente | Un database è danneggiato | [Ripristina l'ultimo backup](#ripristinarne-uno): il file danneggiato viene conservato in `data/backups` |
+| Un pagamento con carta non compare in *Inserisci* | L'iPhone non ha raggiunto il server, o la banca lo scrive in modo diverso dal filtro del comando rapido | *Impostazioni → Questo dispositivo* dice quando il comando è arrivato l'ultima volta. Se non raggiunge il server, il pagamento aspetta sull'iPhone e arriva con il successivo: per averlo subito avvia il comando a mano |
 | `pip non è riconosciuto` | Python installato senza «Add Python to PATH» | Reinstalla Python spuntando quell'opzione |
 | L'antivirus mette in quarantena `run_server.bat` (Avast e AVG lo chiamano **IDP.generic**) | Un falso positivo di un'euristica di comportamento: il file avvia Python in ascolto sulla rete, ed è proprio lo schema che l'antivirus tiene d'occhio | Prima leggi il file: sono undici righe, tutte in chiaro. Poi ripristinalo dalla quarantena e aggiungi la cartella del progetto fra le eccezioni dell'antivirus |
 | Gli importi risultano sbagliati di cento volte | La lingua dell'app non corrisponde a come scrivi i numeri | *Impostazioni → Questo dispositivo*. Il campo importo legge sia `1.234,56` sia `1,234.56` in entrambe le lingue, ma un separatore da solo segue la lingua che hai scelto |
