@@ -1,0 +1,82 @@
+{
+  "about": "What a shortcut writes, and the payments in it: server/inbox.py and app/src/core/inbox.js have to give the same ids, or a payment taken from the file on the phone comes once more from the server. Everything in it is invented.",
+  "cases": [
+    {
+      "what": "one payment, as the shortcut writes it",
+      "text": "\n2 gen 2027, 01:12\nPagamento con carta\n\nBANCA: autorizzato pagamento 12,50 EUR carta XX1234 c/o BAR DELL’ANGOLO 02/01/27 01:12 .\n=====",
+      "payments": [
+        {
+          "id": "84abf7dacdf62f2ed3377940ab5eeefd",
+          "text": "2 gen 2027, 01:12\nPagamento con carta\n\nBANCA: autorizzato pagamento 12,50 EUR carta XX1234 c/o BAR DELL’ANGOLO 02/01/27 01:12 ."
+        }
+      ]
+    },
+    {
+      "what": "two, with a line after each",
+      "text": "2 gen 2027, 01:12\nPagamento con carta\n\nBANCA: autorizzato pagamento 12,50 EUR carta XX1234 c/o BAR DELL’ANGOLO 02/01/27 01:12 .\n=====\n2 gen 2027, 18:40\nPagamento con carta\n\nBANCA: autorizzato pagamento 1.040,00 EUR carta XX1234 c/o FERRAMENTA 02/01/27 18:40 . Info <tel>800000</tel>\n=====\n",
+      "payments": [
+        {
+          "id": "84abf7dacdf62f2ed3377940ab5eeefd",
+          "text": "2 gen 2027, 01:12\nPagamento con carta\n\nBANCA: autorizzato pagamento 12,50 EUR carta XX1234 c/o BAR DELL’ANGOLO 02/01/27 01:12 ."
+        },
+        {
+          "id": "e35696de83ada680978c06a0bf46af42",
+          "text": "2 gen 2027, 18:40\nPagamento con carta\n\nBANCA: autorizzato pagamento 1.040,00 EUR carta XX1234 c/o FERRAMENTA 02/01/27 18:40 . Info <tel>800000</tel>"
+        }
+      ]
+    },
+    {
+      "what": "alike to the letter they are still two",
+      "text": "2 gen 2027, 01:12\nPagamento con carta\n\nBANCA: autorizzato pagamento 12,50 EUR carta XX1234 c/o BAR DELL’ANGOLO 02/01/27 01:12 .\n=====\n2 gen 2027, 01:12\nPagamento con carta\n\nBANCA: autorizzato pagamento 12,50 EUR carta XX1234 c/o BAR DELL’ANGOLO 02/01/27 01:12 .\n=====\n",
+      "payments": [
+        {
+          "id": "84abf7dacdf62f2ed3377940ab5eeefd",
+          "text": "2 gen 2027, 01:12\nPagamento con carta\n\nBANCA: autorizzato pagamento 12,50 EUR carta XX1234 c/o BAR DELL’ANGOLO 02/01/27 01:12 ."
+        },
+        {
+          "id": "c1bf63ffee1759153c6441aff77ef60e",
+          "text": "2 gen 2027, 01:12\nPagamento con carta\n\nBANCA: autorizzato pagamento 12,50 EUR carta XX1234 c/o BAR DELL’ANGOLO 02/01/27 01:12 ."
+        }
+      ]
+    },
+    {
+      "what": "lines end as on Windows, and there is a zero",
+      "text": "2 gen 2027, 01:12\r\nPagamento con carta\n\nBANCA: autorizzato pagamento 12,50 EUR carta XX1234 c/o BAR DELL’ANGOLO 02/01/27 01:12 .\r\n=====\r\n2 gen 2027, 18:40\r\nPagamento con carta\n\nBANCA: autorizzato pagamento 1.040,00 EUR carta XX1234 c/o FERRAMENTA 02/01/27 18:40 . Info <tel>800000</tel>\u0000\r\n=====\r\n",
+      "payments": [
+        {
+          "id": "84abf7dacdf62f2ed3377940ab5eeefd",
+          "text": "2 gen 2027, 01:12\nPagamento con carta\n\nBANCA: autorizzato pagamento 12,50 EUR carta XX1234 c/o BAR DELL’ANGOLO 02/01/27 01:12 ."
+        },
+        {
+          "id": "e35696de83ada680978c06a0bf46af42",
+          "text": "2 gen 2027, 18:40\nPagamento con carta\n\nBANCA: autorizzato pagamento 1.040,00 EUR carta XX1234 c/o FERRAMENTA 02/01/27 18:40 . Info <tel>800000</tel>"
+        }
+      ]
+    },
+    {
+      "what": "nothing in between, and a longer line with spaces",
+      "text": "=====\n=====\n\n  2 gen 2027, 18:40\nPagamento con carta\n\nBANCA: autorizzato pagamento 1.040,00 EUR carta XX1234 c/o FERRAMENTA 02/01/27 18:40 . Info <tel>800000</tel>  \n  ========  \n\n",
+      "payments": [
+        {
+          "id": "e35696de83ada680978c06a0bf46af42",
+          "text": "2 gen 2027, 18:40\nPagamento con carta\n\nBANCA: autorizzato pagamento 1.040,00 EUR carta XX1234 c/o FERRAMENTA 02/01/27 18:40 . Info <tel>800000</tel>"
+        }
+      ]
+    },
+    {
+      "what": "a line of = with words in it is not the line",
+      "text": "2 gen 2027, 01:12\nPagamento con carta\n\nBANCA: autorizzato pagamento 12,50 EUR carta XX1234 c/o BAR DELL’ANGOLO 02/01/27 01:12 .\n===== no\n====\n",
+      "payments": [
+        {
+          "id": "c6d9e7cbc9ef771ba7c215e56346b347",
+          "text": "2 gen 2027, 01:12\nPagamento con carta\n\nBANCA: autorizzato pagamento 12,50 EUR carta XX1234 c/o BAR DELL’ANGOLO 02/01/27 01:12 .\n===== no"
+        }
+      ]
+    },
+    {
+      "what": "an emptied file",
+      "text": "=====",
+      "payments": []
+    }
+  ]
+}

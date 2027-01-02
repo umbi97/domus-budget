@@ -72,6 +72,9 @@ These are known and documented properties of the design, not bugs:
 - **Somebody who has a shortcut's key can hand in invented payments.** Each one is
   shown to a person and none is recorded by itself, so the harm is a nuisance. The
   key is in the shortcut in plain sight: sharing the shortcut shares the key.
+- **Payments that could not be handed in are in a text file on that iPhone**, which
+  the shortcut writes and empties once they have arrived. DOMUS reads it only when
+  somebody chooses it, and keeps nothing of a file that is not the shortcut's.
 - Anything requiring physical access to an unlocked, already-paired phone.
 
 ## How access works

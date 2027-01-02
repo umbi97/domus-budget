@@ -24,3 +24,9 @@ export function leftOver({ state, pending, refused }) {
     refused: rung === 'refused' ? 0 : refused,
   };
 }
+
+/** Whether the server is out of reach. While it is being asked once more that is
+    not known yet, and it stays as it was: what is said about it must not come and
+    go with every attempt. */
+export const awayAfter = (away, state) => (
+  state === 'syncing' ? away : state === 'offline' || state === 'unreachable');
