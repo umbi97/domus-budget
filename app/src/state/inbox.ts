@@ -92,8 +92,9 @@ export function settle(payment: Payment): () => void {
 export const canTakeKept = !!globalThis.crypto?.subtle
 
 /** Takes the payments the shortcut has kept on this phone, with no need for the
-    server. How many nobody had been asked about, or null if it is another file. */
-export async function takeKept(file: File): Promise<number | null> {
+    server. How many there are, and of those how many nobody had been asked about,
+    or null if it is another file. */
+export async function takeKept(file: File): Promise<{ all: number; fresh: number } | null> {
   if (file.size > MOST_KEPT) return null
   const notices = await noticesIn(await file.text(), nowIso())
   if (!notices) return null
@@ -101,7 +102,7 @@ export async function takeKept(file: File): Promise<number | null> {
   const count = ({ waiting }: Inbox) => paymentsIn(waiting, name, own).length
   const before = count(inbox)
   change(received(inbox, { waiting: notices, heard_at: null }, [], { budget: name, own, here: isIn }))
-  return count(inbox) - before
+  return { all: notices.length, fresh: count(inbox) - before }
 }
 
 /* --- the server -------------------------------------------------------------- */

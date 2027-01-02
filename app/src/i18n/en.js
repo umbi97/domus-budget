@@ -583,6 +583,7 @@ export default {
   'payments.kept.missing': 'Is a card payment missing? It may still be on the iPhone.',
   'payments.kept.take': 'Get it from the iPhone',
   'payments.kept.found': { one: '{count} payment found', other: '{count} payments found' },
+  'payments.kept.none': 'There is no payment in the file: the shortcut has none to hand in.',
   'payments.kept.nothingNew': 'Nothing new: DOMUS already knows what is in the file.',
   'payments.kept.wrongFile': 'This is not the shortcut’s file. Look for domus-payments.txt.',
   'payments.error.oldServer': 'The server does not know about this yet. It has to be updated first.',

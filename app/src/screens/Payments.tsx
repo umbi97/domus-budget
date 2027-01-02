@@ -175,10 +175,10 @@ export function useKeptPayments(): { input?: ReactNode; above?: ReactNode; below
   const away = useAway()
   const { input, choose } = useFile('.txt,text/plain', async (file) => {
     const found = await takeKept(file).catch(() => null)
-    if (found === null) toast(t('payments.kept.wrongFile'), 'err')
-    else if (!found) toast(t('payments.kept.nothingNew'))
+    if (!found) toast(t('payments.kept.wrongFile'), 'err')
+    else if (!found.fresh) toast(t(found.all ? 'payments.kept.nothingNew' : 'payments.kept.none'))
     else {
-      toast(t('payments.kept.found', { count: found }))
+      toast(t('payments.kept.found', { count: found.fresh }))
       window.scrollTo(0, 0)
     }
   })

@@ -578,6 +578,7 @@ export default {
   'payments.kept.missing': 'Manca un pagamento con la carta? Può essere rimasto sull’iPhone.',
   'payments.kept.take': 'Prendilo dall’iPhone',
   'payments.kept.found': { one: '{count} pagamento trovato', other: '{count} pagamenti trovati' },
+  'payments.kept.none': 'Nel file non c’è nessun pagamento: il comando rapido non ne ha da consegnare.',
   'payments.kept.nothingNew': 'Niente di nuovo: DOMUS conosce già quello che c’è nel file.',
   'payments.kept.wrongFile': 'Questo non è il file del comando rapido. Cerca domus-pagamenti.txt.',
   'payments.error.oldServer': 'Il server non conosce ancora questa funzione. Prima va aggiornato.',
