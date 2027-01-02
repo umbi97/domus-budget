@@ -125,7 +125,9 @@ the code.
 - **A payment from a notification is only a proposal.** `server/inbox.py` keeps the
   text for the phone it came from and never reads it; `app/src/core/notice.js` reads
   it, without knowing any bank; and only a person makes an entry of it. The id of the
-  entry comes from what the payment is, so the same one cannot be added twice. Real
+  entry comes from what the payment is, so the same one cannot be added twice. The
+  app and the server give a text the same id, as a payment can come from the file on
+  the phone and from the server: `tests/notice-cases.json` tests both. Real
   notifications have names and card numbers in them: tests use invented ones.
 - **How it looks is written down** in [DESIGN.md](DESIGN.md), with the reasons.
   Colours, sizes and spaces come from `app/src/styles/tokens.css`, in both themes;

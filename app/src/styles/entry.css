@@ -577,6 +577,31 @@
   font-size: var(--t-base);
 }
 
+/* --- payments still on the phone ------------------------------------------ */
+
+/* A remark, and not a notice: the server may be away every evening, and most of
+   the times nobody has paid anything. */
+.kept {
+  padding: var(--s-3) var(--s-4) 0;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+
+.kept > .link {
+  display: inline-block;
+}
+
+.stubs > .kept {
+  padding: 0;
+}
+
+@media (min-width: 64rem) {
+  .kept {
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+}
+
 /* --- a payment to decide about -------------------------------------------- */
 
 .payment {

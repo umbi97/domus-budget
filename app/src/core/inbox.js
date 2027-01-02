@@ -6,6 +6,10 @@
 //
 // What the server says is waiting is added to, and never replaces, what is here:
 // a payment goes only when somebody decides, also if the server has lost it.
+//
+// With the server out of reach the shortcut keeps its payments, and writes them in
+// a file as well. Taken from there they are the same ones, with the same ids, and
+// nobody is asked again when the server brings them in the end.
 
 import { paymentId, readNotice } from './notice.js';
 
@@ -78,6 +82,43 @@ export function received(inbox, reply, told, { budget, own, here }) {
     decided: [...decided, ...over.map((one) => one.id)],
   };
 }
+
+/* --- what the shortcut has kept -------------------------------------------- */
+
+// The line it writes after each payment, as in server/inbox.py.
+const BETWEEN = /(?:^|\n)[ \t]*={3,}[ \t]*(?=\n|$)/;
+/** What the server takes in one request, and keeps of one payment. */
+export const MOST_KEPT = 2 * 1024 * 1024;
+const LONGEST = 2000;
+
+async function markOf(text) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((one) => one.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+
+/**
+ * The payments in the file of the shortcut, with the ids the server gives them:
+ * `_named` in server/inbox.py does the same, and tests/notice-cases.json tests
+ * both. Null if it is another file, and nothing of that is to be kept.
+ * @param {string} text
+ * @param {string} at  When it was read.
+ * @returns {Promise<Notice[] | null>}
+ */
+export async function noticesIn(text, at) {
+  const clean = text.replaceAll('\r\n', '\n').replaceAll('\0', '');
+  if (!BETWEEN.test(clean)) return null;
+  const seen = new Map();
+  const found = [];
+  for (const piece of clean.split(BETWEEN).map((part) => part.trim())) {
+    if (!piece) continue;
+    const place = (seen.get(piece) ?? 0) + 1;
+    seen.set(piece, place);
+    found.push({ id: await markOf(`${piece}\n${place}`), text: piece.slice(0, LONGEST), at });
+  }
+  return found;
+}
+
+/* --- what somebody decides -------------------------------------------------- */
 
 const ofPayment = ({ notices }) => (notice) => notices.includes(notice.id);
 

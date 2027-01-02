@@ -166,6 +166,15 @@ for (const lang of ['en', 'it']) {
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('dialog[open]') && !history.state?.windows);
 
+    // With the server out of reach, above everything that is typed.
+    await page.route('**/api/**', (route) => route.abort());
+    await page.reload();
+    await page.locator('.entry-layout > .kept').waitFor();
+    await look('the server does not answer', 'kept');
+    await go('add', '200%');
+    await look('the server does not answer, letters twice as large', 'kept-large', { sizes: LARGE_TEXT_SIZES, large: true });
+    await page.unroute('**/api/**');
+
     // The longest names a chart has, and as many as fit: "May–Aug 25" and the four after it.
     await go('stats', '');
     await page.locator('input[type=date]').first().fill('2025-05-01');

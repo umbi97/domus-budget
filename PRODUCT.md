@@ -116,7 +116,8 @@ current access role at all times. No navigation pattern is prescribed by the bri
   Excel or CSV file.
 - **Payments from notifications** — on an iPhone, a shortcut the household makes hands
   the bank's card notifications to its own server; each payment waits on the phone it
-  came from until somebody adds it, puts it off or leaves it out. Name and category are
+  came from until somebody adds it, puts it off or leaves it out. With the server off,
+  it can be taken from a file the shortcut leaves on the phone. Name and category are
   proposed from past entries, repeats are shown once, and likely duplicates are named.
 - **Statistics** — period presets and custom ranges, optional single-member filter;
   income/expense/balance top line with prior-period comparison; category and subcategory

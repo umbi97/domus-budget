@@ -7,6 +7,35 @@ Numbers follow one rule: the last one moves for fixes, the middle one for
 something new, and the first one when updating needs more than the three steps in
 the [installation guide](docs/INSTALL.md#updating).
 
+## 1.11.0 (2027-01-02)
+
+A card payment made while the server is off can be added at once, from the iPhone.
+
+### Updating to this version
+
+- The three steps in the [installation guide](docs/INSTALL.md#updating) are
+  enough. Budget files and the server's own files do not change, and going back to
+  1.10.0 only takes putting the earlier files back.
+- Whoever already has the shortcut for card payments adds two steps to it: 8 and
+  12 in *Guide → Payments from the bank's notifications*. Without them it goes on
+  working as before.
+
+### Payments from the bank's notifications
+
+- **With the server off or out of reach, *Entry* says so** and offers *Get it from
+  the iPhone*. The shortcut now also writes what it could not send in a file on the
+  phone: choose it, and the payment appears with the usual three answers. Until now
+  nothing was said, and the payment only came with the next one.
+- When the same payment reaches the server later, DOMUS recognises it and does not
+  ask again, whatever was decided in the meantime.
+- If the server is back and a payment is still missing, the same button is at the
+  bottom of *Entry*.
+
+### Fixed
+
+- With very large letters on a narrow phone, the state of the connection at the top
+  ran off the screen when the server was away.
+
 ## 1.10.0 (2027-01-01)
 
 Card payments can come into DOMUS from the bank's own notifications, on an iPhone.
