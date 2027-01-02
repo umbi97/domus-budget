@@ -7,6 +7,7 @@ The shop, the card and the bank are invented, and so are the amounts.
 import json
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -16,6 +17,9 @@ import inbox
 import main
 import manage
 import registry
+
+SHARED = json.loads((Path(__file__).resolve().parents[1]
+                     / "notice-cases.json").read_text(encoding="utf-8"))
 
 COFFEE = ("29 dic 2026, 14:10\nCard payment\n\n"
           "BANK: paid 2,40 EUR card XX1234 c/o BAR 0418 ROMA 29/12/26 14:10 .")
@@ -106,6 +110,17 @@ def test_two_that_are_alike_are_two(client, phone):
     assert texts(ask(client, phone)) == [COFFEE, COFFEE]
     send(client, key, COFFEE, COFFEE)
     assert len(ask(client, phone)["waiting"]) == 2
+
+
+@pytest.mark.parametrize("case", SHARED["cases"],
+                         ids=[one["what"] for one in SHARED["cases"]])
+def test_the_ids_are_the_ones_the_app_gives(client, phone, case):
+    """It can have taken the same payments from the file on the phone."""
+    key = turn_on(client, phone)["key"]
+    answer = post(client, "/api/inbox", key, {"payments": case["text"]})
+    assert answer.text == inbox.RECEIVED
+    assert [{"id": one["id"], "text": one["text"]}
+            for one in ask(client, phone)["waiting"]] == case["payments"]
 
 
 def test_once_decided_the_text_is_gone_and_stays_away(client, phone, tmp_path):

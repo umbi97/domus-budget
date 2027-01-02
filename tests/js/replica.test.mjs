@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { newDevice, newServer } from './household.mjs';
 
 const { createStore } = await import('../../app/src/core/replica.js');
-const { rungOf, leftOver } = await import('../../app/src/core/connection.js');
+const { awayAfter, rungOf, leftOver } = await import('../../app/src/core/connection.js');
 
 // --- the copy in memory -----------------------------------------------------
 
@@ -75,6 +75,16 @@ test('what stops everything is said before what is left over', () => {
   assert.equal(rungOf(at('code_required')), 'code');
   assert.equal(rungOf(at('syncing', 2)), 'syncing');
   assert.equal(rungOf(at('idle')), 'idle');
+});
+
+test('a server out of reach stays so until it answers', () => {
+  const after = (...states) => states.reduce(awayAfter, false);
+  assert.equal(after('syncing'), false);
+  for (const state of ['offline', 'unreachable']) {
+    assert.equal(after('syncing', state), true);
+    assert.equal(after(state, 'syncing'), true, 'asking again is not an answer');
+    for (const answer of ['synced', 'read_only', 'conflict', 'revoked']) assert.equal(after(state, 'syncing', answer), false);
+  }
 });
 
 test('nothing is said twice, and nothing is left out', () => {

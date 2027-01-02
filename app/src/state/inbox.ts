@@ -2,11 +2,12 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { activeBudget, getMeta, setMeta } from '../core/db.js'
 import { getCurrency, t } from '../core/i18n.js'
 import {
-  decide, empty, putOff, received, restored, toTell, undo, type Inbox,
+  decide, empty, MOST_KEPT, noticesIn, putOff, received, restored, toTell, undo, type Inbox,
 } from '../core/inbox.js'
 import { paymentsIn, type Payment } from '../core/notice.js'
 import { syncEvents } from '../core/sync.js'
 import { whenStill } from '../core/unsaved.js'
+import { nowIso } from '../core/util.js'
 import { held, useReplica } from './replica'
 import type { Budget } from './types'
 
@@ -82,6 +83,26 @@ export function settle(payment: Payment): () => void {
   const before = inbox
   change(decide(inbox, payment))
   return () => change(undo(inbox, payment, before))
+}
+
+/* --- the file of the shortcut -------------------------------------------------- */
+
+/** Whether its payments can be told apart here. A page that came over http has not
+    got what it takes, and does not open without its server anyway. */
+export const canTakeKept = !!globalThis.crypto?.subtle
+
+/** Takes the payments the shortcut has kept on this phone, with no need for the
+    server. How many there are, and of those how many nobody had been asked about,
+    or null if it is another file. */
+export async function takeKept(file: File): Promise<{ all: number; fresh: number } | null> {
+  if (file.size > MOST_KEPT) return null
+  const notices = await noticesIn(await file.text(), nowIso())
+  if (!notices) return null
+  const own = getCurrency()
+  const count = ({ waiting }: Inbox) => paymentsIn(waiting, name, own).length
+  const before = count(inbox)
+  change(received(inbox, { waiting: notices, heard_at: null }, [], { budget: name, own, here: isIn }))
+  return { all: notices.length, fresh: count(inbox) - before }
 }
 
 /* --- the server -------------------------------------------------------------- */

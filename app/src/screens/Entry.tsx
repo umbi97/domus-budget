@@ -28,21 +28,25 @@ import { go, type Route } from '../state/route'
 import { toast } from '../state/toast'
 import type { Recurrence, Replica } from '../state/types'
 import { Around, type Changed } from '../state/unsaved'
-import { NewPayment, WaitingPayments } from './Payments'
+import { NewPayment, useKeptPayments, WaitingPayments } from './Payments'
 
 export function EntryScreen() {
   const editable = useCanEdit()
   const { users } = useReplica()
   const working = editable && users.length > 0
+  const kept = useKeptPayments()
   return (
     <div className="entry-layout">
       <h1 className="sr-only">{t('nav.add')}</h1>
       {working ? <NewPayment /> : null}
+      {working ? kept.input : null}
+      {working ? kept.above : null}
       {!editable ? <ReadOnly /> : users.length ? <Composer /> : <NobodyYet />}
       <div className="stubs">
         {working ? <WaitingPayments /> : null}
         {editable ? <Renewals /> : null}
         <Today />
+        {working ? kept.below : null}
       </div>
     </div>
   )

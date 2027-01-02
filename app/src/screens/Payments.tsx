@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { formatAmountInput } from '../core/formula.js'
 import { getCurrency, getLocale, t } from '../core/i18n.js'
 import { recall, type Finding } from '../core/importing.js'
@@ -6,10 +6,12 @@ import { lookAlikes, noteOf, proposal, type Payment } from '../core/notice.js'
 import { formatDateLong, formatMoney } from '../core/util.js'
 import { Button, Dialog } from '../components/ui'
 import { TransactionForm } from '../forms/Transaction'
+import { useFile } from '../lib/file'
 import { describe, type Entry } from '../lib/labels'
 import { when } from '../lib/when'
+import { useAway } from '../state/connection'
 import { placeNow } from '../state/imports'
-import { later, settle, usePayments } from '../state/inbox'
+import { canTakeKept, later, settle, takeKept, usePayments, useShortcut } from '../state/inbox'
 import { save, useReplica } from '../state/replica'
 import { toast } from '../state/toast'
 
@@ -161,6 +163,34 @@ export function WaitingPayments() {
       {entering ? <PaymentSheet offer={entering} onClose={() => setEntering(null)} /> : null}
     </>
   )
+}
+
+/* --- the ones still on the phone ------------------------------------------------ */
+
+/** What the shortcut could not hand in, from the file it writes: DOMUS cannot look
+    by itself. Said where it is seen if the server does not answer, and otherwise
+    further down: one can have been left behind since. */
+export function useKeptPayments(): { input?: ReactNode; above?: ReactNode; below?: ReactNode } {
+  const shortcut = useShortcut()
+  const away = useAway()
+  const { input, choose } = useFile('.txt,text/plain', async (file) => {
+    const found = await takeKept(file).catch(() => null)
+    if (!found) toast(t('payments.kept.wrongFile'), 'err')
+    else if (!found.fresh) toast(t(found.all ? 'payments.kept.nothingNew' : 'payments.kept.none'))
+    else {
+      toast(t('payments.kept.found', { count: found.fresh }))
+      window.scrollTo(0, 0)
+    }
+  })
+  if (!shortcut || !canTakeKept) return {}
+  const line = (
+    <p className="kept">
+      {t(away ? 'payments.kept.away' : 'payments.kept.missing')}
+      {' '}
+      <button type="button" className="link" onClick={choose}>{t('payments.kept.take')}</button>
+    </p>
+  )
+  return { input, [away ? 'above' : 'below']: line }
 }
 
 /* --- its entry ------------------------------------------------------------------ */

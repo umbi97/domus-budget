@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { t } from '../core/i18n.js'
 import { MAX_ROWS, openFile, type Item, type Layout, type Table } from '../core/statement.js'
 import { Unreadable } from '../core/unreadable.js'
@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon'
 import { RowLine } from '../components/RowLine'
 import { Button } from '../components/ui'
 import { useForm } from '../forms/useForm'
+import { useFile } from '../lib/file'
 import { signed } from '../lib/labels'
 import type { Reading } from '../state/imports'
 
@@ -34,7 +35,6 @@ export function FilePicker({ label, primary, onRead }: {
   primary?: boolean
   onRead: OnRead
 }) {
-  const input = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   const { saving, once } = useForm()
   const open = (file: File) => once(async () => {
@@ -46,25 +46,15 @@ export function FilePicker({ label, primary, onRead }: {
       setError(t(`import.unreadable.${problem.reason}`, { count: MAX_ROWS }))
     }
   })
+  const { input, choose } = useFile(KINDS, open)
   return (
     <div>
-      <input
-        ref={input}
-        type="file"
-        accept={KINDS}
-        hidden
-        onChange={(event) => {
-          const [file] = event.target.files ?? []
-          // The same file again, after it was corrected, is another choice.
-          event.target.value = ''
-          if (file) open(file)
-        }}
-      />
+      {input}
       {primary ? (
-        <Button variant="primary" icon="receipt" loading={saving} onClick={() => input.current?.click()}>
+        <Button variant="primary" icon="receipt" loading={saving} onClick={choose}>
           {label}
         </Button>
-      ) : <button type="button" className="link" onClick={() => input.current?.click()}>{label}</button>}
+      ) : <button type="button" className="link" onClick={choose}>{label}</button>}
       <p className="field-error" role="alert" hidden={!error}>
         {error ? <Icon name="alert" size={14} /> : null}
         {error}

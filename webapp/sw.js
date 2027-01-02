@@ -25,16 +25,16 @@
 // from the files themselves, so any change to the app moves it. Its prefix
 // mirrors APP_ID in app/src/core/config.js and server/main.py; nothing imports
 // across those three, so they are kept in step by hand.
-const CACHE = 'domus-12977452b087';
+const CACHE = 'domus-857d6ee19256';
 
 const SHELL = [
   '/',
   '/assets/archivo-latin-ext-wdth-normal-7khWdh9v.woff2',
   '/assets/archivo-latin-wdth-normal-DY7AcnAa.woff2',
-  '/assets/help.en-Dm079wpX.js',
-  '/assets/help.it-DgADVkbB.js',
-  '/assets/index-Cx4CKJHD.css',
-  '/assets/index-z1Rdg8rP.js',
+  '/assets/help.en-J-PpGfmn.js',
+  '/assets/help.it-tVk7VqKa.js',
+  '/assets/index-D55ayOI8.js',
+  '/assets/index-DFRE7S6E.css',
   '/assets/martian-mono-latin-400-normal-DZsjfPjH.woff2',
   '/assets/martian-mono-latin-600-normal-BlUmYrg6.woff2',
   '/boot.js',
